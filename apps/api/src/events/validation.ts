@@ -117,18 +117,18 @@ function parsePage(query: Record<string, unknown>): PageRequest {
 
 /** Page 0, page -2 and page "second" all mean the first page, not an error. */
 function requestedPage(value: unknown): number {
-  const raw = unsignedIntegerText(value);
-  return raw !== undefined && raw >= 1 ? raw : 1;
+  const parsed = wholeNumber(text(value));
+  return parsed !== undefined && parsed >= 1 ? parsed : 1;
 }
 
 function requestedPageSize(value: unknown): number {
-  const raw = unsignedIntegerText(value);
+  const parsed = wholeNumber(text(value));
 
-  if (raw === undefined || raw < 1) {
+  if (parsed === undefined || parsed < 1) {
     return DEFAULT_PAGE_SIZE;
   }
 
-  return Math.min(raw, MAX_PAGE_SIZE);
+  return Math.min(parsed, MAX_PAGE_SIZE);
 }
 
 function asRecord(raw: unknown): Record<string, unknown> {
@@ -209,27 +209,26 @@ function optionalInstant(value: unknown, field: string): Date | undefined {
 }
 
 function optionalPaise(value: unknown, field: string): number | undefined {
-  const raw = unsignedIntegerText(value);
-
-  if (raw === undefined) {
-    if (text(value) === undefined) {
-      return undefined;
-    }
-
-    throw invalid(field, "must be a whole number of paise, zero or more");
-  }
-
-  return raw;
-}
-
-/** Query-string values arrive as text; only a run of digits is a whole number. */
-function unsignedIntegerText(value: unknown): number | undefined {
   const raw = text(value);
-  if (raw === undefined || !/^\d+$/.test(raw)) {
+  if (raw === undefined) {
     return undefined;
   }
 
-  const parsed = Number(raw);
+  const paise = wholeNumber(raw);
+  if (paise === undefined) {
+    throw invalid(field, "must be a whole number of paise, zero or more");
+  }
+
+  return paise;
+}
+
+/** Query-string values arrive as text; only a run of digits is a whole, safe number. */
+function wholeNumber(text: string | undefined): number | undefined {
+  if (text === undefined || !/^\d+$/.test(text)) {
+    return undefined;
+  }
+
+  const parsed = Number(text);
   return Number.isSafeInteger(parsed) ? parsed : undefined;
 }
 
