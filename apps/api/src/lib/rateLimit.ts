@@ -17,21 +17,29 @@ export function createMemoryRateLimiter(options: MemoryRateLimiterOptions): Rate
   const windows = new Map<string, Window>();
 
   return {
-    check: async (key) => {
-      const at = now();
-      const window = windows.get(key);
-
-      if (window === undefined || at >= window.resetAt) {
-        windows.set(key, { count: 1, resetAt: at + windowMs });
-        return true;
-      }
-
-      if (window.count >= limit) {
-        return false;
-      }
-
-      window.count += 1;
-      return true;
-    },
+    check: async (key) => consume(windows, key, limit, windowMs, now()),
   };
+}
+
+/** Fixed window per key: the first check opens it, and it reopens once it has elapsed. */
+function consume(
+  windows: Map<string, Window>,
+  key: string,
+  limit: number,
+  windowMs: number,
+  at: number,
+): boolean {
+  const window = windows.get(key);
+
+  if (window === undefined || at >= window.resetAt) {
+    windows.set(key, { count: 1, resetAt: at + windowMs });
+    return true;
+  }
+
+  if (window.count >= limit) {
+    return false;
+  }
+
+  window.count += 1;
+  return true;
 }
