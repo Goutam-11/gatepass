@@ -11,6 +11,13 @@
   "name": "gatepass",
   "main": "apps/api/src/worker.ts",
   "compatibility_date": "2026-08-04",
+  // The API is database-bound: every request pays a round trip to Neon in
+  // ap-southeast-1. Smart Placement runs the Worker near the database instead
+  // of near the visitor, which measured 42 ms/query versus 700-1331 ms when
+  // the request landed in a distant colo (see docs/PLAN.md §2 latency row).
+  "placement": {
+    "mode": "smart"
+  },
   "observability": {
     "enabled": true
   }
