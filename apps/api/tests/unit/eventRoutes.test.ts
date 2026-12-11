@@ -1,0 +1,462 @@
+import { createServer, type Server } from "node:http";
+import { once } from "node:events";
+import { beforeAll, afterAll, beforeEach, describe, expect, it } from "vitest";
+import { createApp } from "../../src/app.js";
+import { fixedClock } from "../../src/lib/clock.js";
+import { signAccessToken } from "../../src/lib/tokens.js";
+import { FakeEventRepository } from "../support/fakeEvents.js";
+import { FakeUserRepository } from "../support/fakeUsers.js";
+
+const SECRET = "unit-test-secret-that-is-long-enough";
+const NOW = fixedClock("2026-12-11T12:00:00.000Z");
+
+type HttpResult = { status: number; body: Record<string, unknown> | null };
+
+type Call = {
+  token?: string;
+  body?: unknown;
+};
+
+let server: Server;
+let baseUrl: string;
+let events: FakeEventRepository;
+
+let tokenOrganizerA: string;
+let tokenOrganizerB: string;
+let tokenUser: string;
+let tokenAdmin: string;
+
+let eventA: { id: string; code: string };
+let eventB: { id: string; code: string };
+let pastEvent: { id: string; code: string };
+
+async function call(method: string, path: string, options: Call = {}): Promise<HttpResult> {
+  const headers: Record<string, string> = {};
+  if (options.token !== undefined) {
+    headers.authorization = `Bearer ${options.token}`;
+  }
+  if (options.body !== undefined) {
+    headers["content-type"] = "application/json";
+  }
+
+  const response = await fetch(`${baseUrl}${path}`, {
+    method,
+    headers,
+    ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+  });
+
+  const text = await response.text();
+
+  return {
+    status: response.status,
+    body: text.length === 0 ? null : (JSON.parse(text) as Record<string, unknown>),
+  };
+}
+
+const errorCode = (result: HttpResult): unknown =>
+  (result.body as { error?: { code?: unknown } } | null)?.error?.code;
+
+function createBody(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    code: "GP-NEW-EVENT",
+    name: "Newly Minted",
+    venue: "Jawahar Kala Kendra, Jaipur",
+    category: "concert",
+    startsAt: "2027-06-01T13:30:00.000Z",
+    pricePaise: 149900,
+    seatsTotal: 240,
+    ...overrides,
+  };
+}
+
+/** One snapshot of the event fields an attacker must not be able to move. */
+function snapshot(event: (typeof events.rows)[number]) {
+  return { ...event };
+}
+
+beforeAll(async () => {
+  events = new FakeEventRepository();
+
+  server = createServer(
+    createApp({
+      databaseUrl: "",
+      jwtSecret: SECRET,
+      users: new FakeUserRepository(),
+      events,
+      clock: NOW,
+    }),
+  ).listen(0);
+  await once(server, "listening");
+
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    throw new Error("expected a TCP address");
+  }
+  baseUrl = `http://127.0.0.1:${address.port}`;
+
+  tokenOrganizerA = await signAccessToken(
+    { id: "organizer-a", role: "ORGANIZER", email: "a@gatepass.test" },
+    SECRET,
+  );
+  tokenOrganizerB = await signAccessToken(
+    { id: "organizer-b", role: "ORGANIZER", email: "b@gatepass.test" },
+    SECRET,
+  );
+  tokenUser = await signAccessToken(
+    { id: "user-1", role: "USER", email: "u@gatepass.test" },
+    SECRET,
+  );
+  tokenAdmin = await signAccessToken(
+    { id: "admin-1", role: "ADMIN", email: "admin@gatepass.test" },
+    SECRET,
+  );
+});
+
+afterAll(async () => {
+  server.closeAllConnections();
+  await new Promise<void>((resolve, reject) => {
+    server.close((error) => (error === undefined ? resolve() : reject(error)));
+  });
+});
+
+beforeEach(() => {
+  events.rows.length = 0;
+  events.createCalls = 0;
+  events.updateCalls = 0;
+  events.addSeatsCalls = 0;
+
+  eventA = events.seed({
+    code: "GP-A-ONE",
+    name: "Alpha Neon",
+    venue: "Jawahar Kala Kendra, Jaipur",
+    category: "concert",
+    startsAt: new Date("2027-02-01T00:00:00.000Z"),
+    pricePaise: 100000,
+    organizerId: "organizer-a",
+  });
+  eventB = events.seed({
+    code: "GP-B-ONE",
+    name: "Bravo Beats",
+    venue: "NSCI Dome, Mumbai",
+    category: "conference",
+    startsAt: new Date("2027-02-02T00:00:00.000Z"),
+    pricePaise: 200000,
+    organizerId: "organizer-b",
+  });
+  pastEvent = events.seed({
+    code: "GP-PAST",
+    name: "Yesterday Fest",
+    startsAt: new Date("2026-01-01T00:00:00.000Z"),
+    organizerId: "organizer-a",
+  });
+});
+
+describe("POST /api/events", () => {
+  it("returns 201 and takes the organizer from the token", async () => {
+    const result = await call("POST", "/api/events", {
+      token: tokenOrganizerA,
+      body: createBody({ code: " gp-new-event ", organizerId: "someone-else" }),
+    });
+
+    expect(result.status).toBe(201);
+    expect(result.body).toMatchObject({
+      code: "GP-NEW-EVENT",
+      organizerId: "organizer-a",
+      seatsTotal: 240,
+      seatsAvailable: 240,
+      currency: "INR",
+    });
+  });
+
+  it("answers 409 on a case-only duplicate code", async () => {
+    expect(eventA.code).toBe("GP-A-ONE");
+
+    const result = await call("POST", "/api/events", {
+      token: tokenOrganizerA,
+      body: createBody({ code: "gp-a-one" }),
+    });
+
+    expect(result.status).toBe(409);
+    expect(errorCode(result)).toBe("EVENT_CODE_TAKEN");
+  });
+
+  it("answers 400 with a field map for an invalid body", async () => {
+    const result = await call("POST", "/api/events", {
+      token: tokenOrganizerA,
+      body: createBody({ startsAt: "2026-01-01T00:00:00.000Z", pricePaise: -1 }),
+    });
+
+    expect(result.status).toBe(400);
+    expect(result.body).toMatchObject({ error: { code: "VALIDATION", fields: { pricePaise: expect.any(String) } } });
+  });
+
+  it("answers 401 without a token and 403 for a USER", async () => {
+    const anonymous = await call("POST", "/api/events", { body: createBody() });
+    const user = await call("POST", "/api/events", { token: tokenUser, body: createBody() });
+
+    expect(anonymous.status).toBe(401);
+    expect(errorCode(anonymous)).toBe("NOT_AUTHENTICATED");
+    expect(user.status).toBe(403);
+    expect(errorCode(user)).toBe("FORBIDDEN");
+  });
+
+  it("lets a platform ADMIN publish", async () => {
+    const result = await call("POST", "/api/events", {
+      token: tokenAdmin,
+      body: createBody({ code: "GP-ADMIN-ONE" }),
+    });
+
+    expect(result.status).toBe(201);
+    expect(result.body).toMatchObject({ organizerId: "admin-1" });
+  });
+});
+
+describe("GET /api/events", () => {
+  it("is public and returns the page envelope, upcoming only", async () => {
+    const result = await call("GET", "/api/events");
+
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({
+      meta: { page: 1, pageSize: 12, total: 2 },
+    });
+
+    const codes = (result.body?.data as { code: string }[]).map((row) => row.code);
+    expect(codes).toEqual(["GP-A-ONE", "GP-B-ONE"]);
+  });
+
+  it("accepts the same filters as search", async () => {
+    const result = await call("GET", "/api/events?q=bravo&category=conference&minPrice=150000");
+
+    expect(result.status).toBe(200);
+    expect((result.body?.data as { code: string }[]).map((row) => row.code)).toEqual(["GP-B-ONE"]);
+  });
+
+  it("clamps pageSize and a page beyond the end", async () => {
+    const oversized = await call("GET", "/api/events?pageSize=100");
+    const beyond = await call("GET", "/api/events?page=99&pageSize=1");
+
+    expect(oversized.body).toMatchObject({ meta: { pageSize: 48 } });
+    expect(beyond.body).toMatchObject({ meta: { page: 2, pageSize: 1 } });
+    expect((beyond.body?.data as { code: string }[]).map((row) => row.code)).toEqual(["GP-B-ONE"]);
+  });
+
+  it("answers 400 for an unparseable filter", async () => {
+    const result = await call("GET", "/api/events?category=rave");
+
+    expect(result.status).toBe(400);
+    expect(result.body).toMatchObject({ error: { code: "VALIDATION", fields: { category: expect.any(String) } } });
+  });
+});
+
+describe("GET /api/events/search", () => {
+  it("resolves each filter from the query string", async () => {
+    const byName = await call("GET", "/api/events/search?q=NEON");
+    const byVenue = await call("GET", "/api/events/search?venue=mumbai");
+    const byCategory = await call("GET", "/api/events/search?category=conference");
+    const byDate = await call(
+      "GET",
+      "/api/events/search?from=2027-02-02T00:00:00.000Z&to=2027-02-02T00:00:00.000Z",
+    );
+    const byPrice = await call("GET", "/api/events/search?minPrice=150000&maxPrice=250000");
+
+    for (const result of [byName, byVenue, byCategory, byDate, byPrice]) {
+      expect(result.status).toBe(200);
+      expect((result.body?.data as { code: string }[]).map((row) => row.code)).toEqual(["GP-B-ONE"]);
+    }
+  });
+
+  it("combines every filter into one result", async () => {
+    const result = await call(
+      "GET",
+      "/api/events/search?q=bravo&venue=mumbai&category=conference&from=2027-02-01T00:00:00.000Z&to=2027-02-28T00:00:00.000Z&minPrice=100000&maxPrice=300000",
+    );
+
+    expect(result.status).toBe(200);
+    expect((result.body?.data as { code: string }[]).map((row) => row.code)).toEqual(["GP-B-ONE"]);
+  });
+});
+
+describe("GET /api/events/mine", () => {
+  it("returns the caller's events, past ones included", async () => {
+    const result = await call("GET", "/api/events/mine", { token: tokenOrganizerA });
+
+    expect(result.status).toBe(200);
+    expect((result.body?.data as { code: string }[]).map((row) => row.code)).toEqual([
+      "GP-PAST",
+      "GP-A-ONE",
+    ]);
+    expect(result.body).toMatchObject({ meta: { total: 2 } });
+  });
+
+  it("answers 401 without a token", async () => {
+    const result = await call("GET", "/api/events/mine");
+
+    expect(result.status).toBe(401);
+    expect(errorCode(result)).toBe("NOT_AUTHENTICATED");
+  });
+});
+
+describe("PUT /api/events/:id", () => {
+  it("lets the owner apply a partial update", async () => {
+    const result = await call("PUT", `/api/events/${eventA.id}`, {
+      token: tokenOrganizerA,
+      body: { name: "Alpha Neon (Encore)" },
+    });
+
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({ name: "Alpha Neon (Encore)", code: "GP-A-ONE" });
+  });
+
+  it("answers 400 for an invalid partial body", async () => {
+    const pastDate = await call("PUT", `/api/events/${eventA.id}`, {
+      token: tokenOrganizerA,
+      body: { startsAt: "2020-01-01T00:00:00.000Z" },
+    });
+    const seats = await call("PUT", `/api/events/${eventA.id}`, {
+      token: tokenOrganizerA,
+      body: { seatsTotal: 500 },
+    });
+
+    expect(pastDate.status).toBe(400);
+    expect(pastDate.body).toMatchObject({ error: { fields: { startsAt: expect.any(String) } } });
+    expect(seats.status).toBe(400);
+    expect(seats.body).toMatchObject({ error: { fields: { seatsTotal: expect.any(String) } } });
+  });
+
+  it("answers 404 for an unknown event", async () => {
+    const result = await call("PUT", "/api/events/00000000-0000-0000-0000-000000000000", {
+      token: tokenOrganizerA,
+      body: { name: "Nowhere" },
+    });
+
+    expect(result.status).toBe(404);
+    expect(errorCode(result)).toBe("NOT_FOUND");
+  });
+});
+
+describe("DELETE /api/events/:id", () => {
+  it("lets the owner delete their event", async () => {
+    const result = await call("DELETE", `/api/events/${eventA.id}`, { token: tokenOrganizerA });
+
+    expect(result.status).toBe(204);
+    expect(result.body).toBeNull();
+    expect(events.rows.map((row) => row.code)).not.toContain("GP-A-ONE");
+  });
+
+  it("answers 404 for an unknown event", async () => {
+    const result = await call("DELETE", "/api/events/00000000-0000-0000-0000-000000000000", {
+      token: tokenOrganizerA,
+    });
+
+    expect(result.status).toBe(404);
+  });
+});
+
+describe("POST /api/events/:id/add-seats", () => {
+  it("raises both counters for the owner", async () => {
+    const result = await call("POST", `/api/events/${eventA.id}/add-seats`, {
+      token: tokenOrganizerA,
+      body: { seats: 25 },
+    });
+
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({ seatsTotal: 125, seatsAvailable: 125 });
+  });
+
+  it("answers 400 for a nonsense count", async () => {
+    const result = await call("POST", `/api/events/${eventA.id}/add-seats`, {
+      token: tokenOrganizerA,
+      body: { seats: 0 },
+    });
+
+    expect(result.status).toBe(400);
+    expect(result.body).toMatchObject({ error: { code: "VALIDATION", fields: { seats: expect.any(String) } } });
+  });
+});
+
+/**
+ * The single most valuable test in the submission: a second organizer with a
+ * perfectly valid ORGANIZER token must be refused on the first organizer's
+ * event by every mutation route, and the event must be byte-identical after.
+ */
+describe("IDOR — organizer B against organizer A's event", () => {
+  it("gets 403 on update, add-seats and delete, and changes nothing", async () => {
+    const before = snapshot(eventA);
+
+    const update = await call("PUT", `/api/events/${eventA.id}`, {
+      token: tokenOrganizerB,
+      body: { name: "Hijacked", pricePaise: 1 },
+    });
+    const addSeats = await call("POST", `/api/events/${eventA.id}/add-seats`, {
+      token: tokenOrganizerB,
+      body: { seats: 5 },
+    });
+    const remove = await call("DELETE", `/api/events/${eventA.id}`, { token: tokenOrganizerB });
+
+    expect([update.status, addSeats.status, remove.status]).toEqual([403, 403, 403]);
+    expect([update.body, addSeats.body, remove.body].map((body) => (body?.error as { code: string }).code)).toEqual([
+      "FORBIDDEN",
+      "FORBIDDEN",
+      "FORBIDDEN",
+    ]);
+
+    expect(events.rows.find((row) => row.id === eventA.id)).toEqual(before);
+    expect(events.updateCalls).toBe(0);
+    expect(events.addSeatsCalls).toBe(0);
+  });
+
+  it("is still refused when organizer B's request body is invalid", async () => {
+    const result = await call("PUT", `/api/events/${eventA.id}`, {
+      token: tokenOrganizerB,
+      body: { seatsTotal: 1 },
+    });
+
+    expect(result.status).toBe(403);
+    expect(errorCode(result)).toBe("FORBIDDEN");
+  });
+
+  it("is allowed when the platform ADMIN acts on the same event", async () => {
+    const result = await call("PUT", `/api/events/${eventA.id}`, {
+      token: tokenAdmin,
+      body: { name: "Curated" },
+    });
+
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({ name: "Curated", organizerId: "organizer-a" });
+  });
+});
+
+describe("every protected route", () => {
+  it("answers 401 without a token and 403 for a USER", async () => {
+    const routes: { method: string; path: string; body?: unknown }[] = [
+      { method: "POST", path: "/api/events", body: createBody() },
+      { method: "GET", path: "/api/events/mine" },
+      { method: "PUT", path: `/api/events/${eventA.id}`, body: { name: "x" } },
+      { method: "DELETE", path: `/api/events/${eventA.id}` },
+      { method: "POST", path: `/api/events/${eventA.id}/add-seats`, body: { seats: 1 } },
+    ];
+
+    for (const route of routes) {
+      const anonymous = await call(route.method, route.path, { body: route.body });
+      expect(anonymous.status, `${route.method} ${route.path} without a token`).toBe(401);
+      expect(errorCode(anonymous), `${route.method} ${route.path} without a token`).toBe(
+        "NOT_AUTHENTICATED",
+      );
+
+      const asUser = await call(route.method, route.path, { token: tokenUser, body: route.body });
+      expect(asUser.status, `${route.method} ${route.path} as USER`).toBe(403);
+      expect(errorCode(asUser), `${route.method} ${route.path} as USER`).toBe("FORBIDDEN");
+    }
+  });
+
+  it("answers 401 for a token with a bad signature", async () => {
+    const forged = await signAccessToken(
+      { id: "organizer-a", role: "ORGANIZER", email: "a@gatepass.test" },
+      "a-different-secret-entirely",
+    );
+
+    const result = await call("POST", "/api/events", { token: forged, body: createBody() });
+
+    expect(result.status).toBe(401);
+  });
+});
