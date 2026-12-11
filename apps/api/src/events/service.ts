@@ -139,7 +139,3 @@ async function paginate(
   return { data, meta: { page, pageSize: request.pageSize, total } };
 }
 
-/** Each behaviour lands in its own red → green → refactor cycle. */
-function notImplemented(): never {
-  throw new Error("not implemented");
-}

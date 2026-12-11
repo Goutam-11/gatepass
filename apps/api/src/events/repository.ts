@@ -92,9 +92,6 @@ async function translateDuplicateCode<T>(code: string, write: () => Promise<T>):
   }
 }
 
-function notImplemented(): never {
-  throw new Error("not implemented");
-}
 
 function toRecord({
   id,
