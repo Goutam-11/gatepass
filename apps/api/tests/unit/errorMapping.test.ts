@@ -19,10 +19,10 @@ const failingUsers: UserRepository = {
   updateRole: () => Promise.reject(DRIVER_FAILURE),
 };
 
-describe("unexpected error responses", () => {
-  let server: Server;
-  let baseUrl: string;
+let server: Server;
+let baseUrl: string;
 
+describe("unexpected error responses", () => {
   beforeAll(async () => {
     const app = createApp({
       databaseUrl: "",
@@ -60,4 +60,37 @@ describe("unexpected error responses", () => {
     expect(serialized).not.toContain("postgresql://");
     expect(body).toMatchObject({ error: { code: "INTERNAL_ERROR" } });
   });
+
+/**
+ * Body-parser failures are client mistakes with an HTTP status already attached;
+ * they must not fall into the "unexpected error" branch, which exists to hide
+ * driver detail. The raw fragment must not be echoed back either.
+ */
+describe("unreadable request bodies", () => {
+  it("answers 400 VALIDATION for malformed JSON instead of 500", async () => {
+    const response = await fetch(`${baseUrl}/api/auth/register`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: '{"email": "nobody@example.com", "password":',
+    });
+    const body = (await response.json()) as Record<string, unknown>;
+    const serialized = JSON.stringify(body);
+
+    expect(response.status).toBe(400);
+    expect(body).toMatchObject({ error: { code: "VALIDATION" } });
+    expect(serialized).not.toContain("nobody@example.com");
+  });
+
+  it("answers 413 when the body is over the cap", async () => {
+    const response = await fetch(`${baseUrl}/api/auth/register`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "big@example.com", password: "x".repeat(300 * 1024) }),
+    });
+    const body = (await response.json()) as Record<string, unknown>;
+
+    expect(response.status).toBe(413);
+    expect(body).toMatchObject({ error: { code: "VALIDATION" } });
+  });
+});
 });
