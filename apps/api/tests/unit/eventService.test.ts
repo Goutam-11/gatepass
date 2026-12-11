@@ -104,3 +104,109 @@ describe("createEvent", () => {
     await expect(service.create(ORGANIZER, CREATE_BODY)).rejects.toThrow("connection reset");
   });
 });
+
+const ORGANIZER_B: Actor = { id: "organizer-b", role: "ORGANIZER" };
+
+function seeded() {
+  const context = setup();
+  const event = context.events.seed({ code: "GP-NEON-NIGHTS" });
+  return { ...context, event };
+}
+
+describe("updateEvent", () => {
+  it("applies only the fields the owner sent", async () => {
+    const { events, service, event } = seeded();
+
+    const updated = await service.update(ORGANIZER, event.id, { name: "Neon Nights (Encore)" });
+
+    expect(updated).toMatchObject({ name: "Neon Nights (Encore)", venue: event.venue });
+    expect(events.updateCalls).toBe(1);
+  });
+
+  it("normalises a code the owner changes", async () => {
+    const { service, event } = seeded();
+
+    await expect(service.update(ORGANIZER, event.id, { code: " gp-2027 " })).resolves.toMatchObject(
+      { code: "GP-2027" },
+    );
+  });
+
+  it("maps a duplicate code to 409 on update", async () => {
+    const { events, service, event } = seeded();
+    events.seed({ code: "GP-TAKEN" });
+
+    const error = await rejection(service.update(ORGANIZER, event.id, { code: "gp-taken" }));
+
+    expect(error).toMatchObject({ code: "EVENT_CODE_TAKEN", status: 409 });
+    expect(event.code).toBe("GP-NEON-NIGHTS");
+  });
+
+  it("validates after the ownership check but before writing", async () => {
+    const { events, service, event } = seeded();
+
+    const error = await rejection(service.update(ORGANIZER, event.id, { pricePaise: -1 }));
+
+    expect(error.code).toBe("VALIDATION");
+    expect(events.updateCalls).toBe(0);
+  });
+});
+
+describe("deleteEvent", () => {
+  it("removes the owner's event", async () => {
+    const { events, service, event } = seeded();
+
+    await service.remove(ORGANIZER, event.id);
+
+    expect(events.rows).toHaveLength(0);
+  });
+
+  it("answers 404 for an event that does not exist", async () => {
+    const { service } = setup();
+
+    await expect(rejection(service.remove(ORGANIZER, "event-404"))).resolves.toMatchObject({
+      code: "NOT_FOUND",
+      status: 404,
+    });
+  });
+});
+
+describe("event ownership (IDOR)", () => {
+  it("refuses organizer B on organizer A's event with 403 and writes nothing", async () => {
+    const { events, service, event } = seeded();
+
+    const update = await rejection(service.update(ORGANIZER_B, event.id, { name: "Hijacked" }));
+    const remove = await rejection(service.remove(ORGANIZER_B, event.id));
+
+    expect(update).toMatchObject({ code: "FORBIDDEN", status: 403 });
+    expect(remove).toMatchObject({ code: "FORBIDDEN", status: 403 });
+    expect(event.name).toBe("Event GP-NEON-NIGHTS");
+    expect(events.rows).toHaveLength(1);
+    expect(events.updateCalls).toBe(0);
+  });
+
+  it("checks ownership before it validates the body, so a stranger learns nothing", async () => {
+    const { service, event } = seeded();
+
+    const error = await rejection(service.update(ORGANIZER_B, event.id, { seatsTotal: 5 }));
+
+    expect(error.code).toBe("FORBIDDEN");
+  });
+
+  it("lets a platform ADMIN mutate an event they do not own", async () => {
+    const { service, event } = seeded();
+
+    await expect(service.update(ADMIN, event.id, { name: "Curated" })).resolves.toMatchObject({
+      name: "Curated",
+      organizerId: "organizer-a",
+    });
+    await expect(service.remove(ADMIN, event.id)).resolves.toBeUndefined();
+  });
+
+  it("answers 404 rather than 403 when the event does not exist", async () => {
+    const { service } = setup();
+
+    await expect(rejection(service.update(ORGANIZER_B, "event-404", { name: "x" }))).resolves.toMatchObject(
+      { code: "NOT_FOUND", status: 404 },
+    );
+  });
+});
