@@ -15,7 +15,8 @@ export type ErrorCode =
   | "NOT_FOUND"
   | "FORBIDDEN"
   | "NOT_AUTHENTICATED"
-  | "EMAIL_TAKEN";
+  | "EMAIL_TAKEN"
+  | "INVALID_CREDENTIALS";
 
 export class DomainError extends Error {
   readonly code: ErrorCode;

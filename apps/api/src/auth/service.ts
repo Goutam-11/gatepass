@@ -1,5 +1,5 @@
 import { DomainError } from "../lib/errors.js";
-import { hashPassword } from "../lib/password.js";
+import { hashPassword, verifyPassword } from "../lib/password.js";
 import { signAccessToken } from "../lib/tokens.js";
 import { assertPasswordStrength, normalizeEmail } from "./credentials.js";
 import {
@@ -7,6 +7,7 @@ import {
   type AuthResult,
   type AuthService,
   type AuthServiceDeps,
+  type LoginInput,
   type PublicUser,
   type RegisterInput,
   type UserRecord,
@@ -39,8 +40,18 @@ export function createAuthService({ users, secret }: AuthServiceDeps): AuthServi
       return issueToken(user);
     },
 
-    async login(): Promise<AuthResult> {
-      throw new Error("not implemented");
+    async login({ email, password }: LoginInput): Promise<AuthResult> {
+      const user = await users.findByEmail(normalizeEmail(email));
+      const matches =
+        user !== null &&
+        typeof password === "string" &&
+        (await verifyPassword(password, user.passwordHash));
+
+      if (user === null || !matches) {
+        throw new DomainError("INVALID_CREDENTIALS", "Invalid email or password.", 401);
+      }
+
+      return issueToken(user);
     },
 
     async becomeOrganizer(): Promise<AuthResult> {
