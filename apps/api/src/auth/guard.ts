@@ -2,12 +2,13 @@ import type { NextFunction, Request, RequestHandler, Response } from "express";
 import { verifyAccessToken, type AccessTokenClaims, type Role } from "../lib/tokens.js";
 
 const BEARER_PREFIX = "Bearer ";
+const SESSION_INVALID = "Your session is not valid. Sign in again.";
 
 export function authenticate(secret: string): RequestHandler {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const claims = await bearerClaims(req.headers.authorization, secret);
     if (claims === null) {
-      reject(res, 401, "NOT_AUTHENTICATED", "Your session is not valid. Sign in again.");
+      rejectUnauthenticated(res);
       return;
     }
 
@@ -19,7 +20,7 @@ export function authenticate(secret: string): RequestHandler {
 export function requireRole(...roles: Role[]): RequestHandler {
   return (req: Request, res: Response, next: NextFunction): void => {
     if (req.user === undefined) {
-      reject(res, 401, "NOT_AUTHENTICATED", "Your session is not valid. Sign in again.");
+      rejectUnauthenticated(res);
       return;
     }
 
@@ -50,6 +51,10 @@ async function bearerClaims(
   } catch {
     return null;
   }
+}
+
+function rejectUnauthenticated(res: Response): void {
+  reject(res, 401, "NOT_AUTHENTICATED", SESSION_INVALID);
 }
 
 function reject(
