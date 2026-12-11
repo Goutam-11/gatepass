@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   assertEventCreate,
   assertEventUpdate,
+  assertSeatIncrease,
   parseEventQuery,
 } from "../../src/events/validation.js";
 import { fixedClock } from "../../src/lib/clock.js";
@@ -251,5 +252,30 @@ describe("parseEventQuery", () => {
         }),
       ).fields,
     ).toEqual({ to: "must be on or after from" });
+  });
+});
+
+describe("assertSeatIncrease", () => {
+  it("reads a whole, positive seat count", () => {
+    expect(assertSeatIncrease({ seats: 40 })).toBe(40);
+    expect(assertSeatIncrease({ seats: 10000 })).toBe(10000);
+  });
+
+  it.each([
+    ["a missing count", {}],
+    ["zero", { seats: 0 }],
+    ["a negative count", { seats: -3 }],
+    ["a fraction", { seats: 1.5 }],
+    ["text", { seats: "40" }],
+    ["a count over the per-request ceiling", { seats: 10001 }],
+  ])("rejects %s with a field error", (_label, body) => {
+    const error = domainErrorOf(() => assertSeatIncrease(body));
+
+    expect(error.code).toBe("VALIDATION");
+    expect(error.fields).toHaveProperty("seats");
+  });
+
+  it("rejects a body that is not an object", () => {
+    expect(domainErrorOf(() => assertSeatIncrease(null)).code).toBe("VALIDATION");
   });
 });

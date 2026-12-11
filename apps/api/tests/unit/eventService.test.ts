@@ -454,3 +454,57 @@ describe("myEvents", () => {
     });
   });
 });
+
+describe("addSeats", () => {
+  it("raises total and available together for the owner", async () => {
+    const { service, event } = seeded();
+
+    const updated = await service.addSeats(ORGANIZER, event.id, { seats: 40 });
+
+    expect(updated).toMatchObject({ seatsTotal: 140, seatsAvailable: 140 });
+  });
+
+  it("adds to a partly sold event without inventing availability", async () => {
+    const { service, event } = seeded();
+    event.seatsAvailable = 30;
+
+    const updated = await service.addSeats(ORGANIZER, event.id, { seats: 10 });
+
+    expect(updated).toMatchObject({ seatsTotal: 110, seatsAvailable: 40 });
+  });
+
+  it("refuses organizer B on organizer A's event with 403 and writes nothing", async () => {
+    const { events, service, event } = seeded();
+
+    const error = await rejection(service.addSeats(ORGANIZER_B, event.id, { seats: 10 }));
+
+    expect(error).toMatchObject({ code: "FORBIDDEN", status: 403 });
+    expect(events.addSeatsCalls).toBe(0);
+  });
+
+  it("lets a platform ADMIN add seats to any event", async () => {
+    const { service, event } = seeded();
+
+    await expect(service.addSeats(ADMIN, event.id, { seats: 5 })).resolves.toMatchObject({
+      seatsTotal: 105,
+      seatsAvailable: 105,
+    });
+  });
+
+  it("validates the count before writing", async () => {
+    const { events, service, event } = seeded();
+
+    const error = await rejection(service.addSeats(ORGANIZER, event.id, { seats: 0 }));
+
+    expect(error.code).toBe("VALIDATION");
+    expect(events.addSeatsCalls).toBe(0);
+  });
+
+  it("answers 404 when the event disappeared", async () => {
+    const { service } = setup();
+
+    await expect(rejection(service.addSeats(ORGANIZER, "event-404", { seats: 5 }))).resolves.toMatchObject(
+      { code: "NOT_FOUND", status: 404 },
+    );
+  });
+});

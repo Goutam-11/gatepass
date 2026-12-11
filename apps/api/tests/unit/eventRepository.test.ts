@@ -90,3 +90,67 @@ describe("createEventRepository().create", () => {
     });
   });
 });
+
+function prismaUpdating(seats: number): {
+  prisma: PrismaHandle;
+  calls: { where: { id: string }; data: Record<string, unknown> }[];
+} {
+  const calls: { where: { id: string }; data: Record<string, unknown> }[] = [];
+
+  const prisma = {
+    event: {
+      update: (args: { where: { id: string }; data: Record<string, unknown> }) => {
+        calls.push(args);
+        return Promise.resolve({
+          id: args.where.id,
+          code: "GP-NEON-NIGHTS",
+          name: "Neon Nights: Synthwave Live",
+          venue: "Jawahar Kala Kendra, Jaipur",
+          category: "concert",
+          startsAt: new Date("2027-02-14T13:30:00.000Z"),
+          pricePaise: 149900,
+          currency: "INR",
+          imageUrl: null,
+          seatsTotal: 100 + seats,
+          seatsAvailable: 100 + seats,
+          organizerId: "organizer-a",
+          createdAt: new Date("2026-12-11T12:00:00.000Z"),
+          updatedAt: new Date("2026-12-11T12:00:01.000Z"),
+        });
+      },
+    },
+    // add-seats must be a single statement, so an interactive transaction is a
+    // failure of this adapter, not an implementation detail.
+    $transaction: () => {
+      throw new Error("the HTTP adapter cannot open an interactive transaction");
+    },
+  } as unknown as PrismaHandle;
+
+  return { prisma, calls };
+}
+
+describe("createEventRepository().addSeats", () => {
+  it("increments both counters in one statement, with no transaction", async () => {
+    const seats = 40;
+    const { prisma, calls } = prismaUpdating(seats);
+
+    const updated = await createEventRepository(prisma).addSeats("event-1", seats);
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toEqual({
+      where: { id: "event-1" },
+      data: { seatsTotal: { increment: 40 }, seatsAvailable: { increment: 40 } },
+    });
+    expect(updated).toMatchObject({ seatsTotal: 140, seatsAvailable: 140 });
+  });
+
+  it("answers null when the row is gone, so the caller can render a 404", async () => {
+    const prisma = {
+      event: {
+        update: () => Promise.reject(Object.assign(new Error("Record not found"), { code: "P2025" })),
+      },
+    } as unknown as PrismaHandle;
+
+    await expect(createEventRepository(prisma).addSeats("event-1", 5)).resolves.toBeNull();
+  });
+});
