@@ -61,6 +61,8 @@ Built for the **Incubyte Software Craftsperson Apprentice assessment** (`Event T
 | Prisma transactions | `PrismaNeonHttp.startTransaction()` rejects | Interactive transactions are unavailable by design; D13's CTE statements are the only write path for inventory |
 | Worker bundle (Phase 1) | **1.59 MB gzip**, 54 ms startup | Free-plan cap is 3 MB gzip; Prisma's `compilerBuild = "small"` is the lever if the bundle grows |
 | Rate Limiting binding | native, wrangler ≥ 4.36, `period` ∈ {10, 60} s | Limits are approximate and enforced **per Cloudflare location**; strict global limits need a Durable Object |
+| Sandbox DNS | `*.aws.neon.tech` does not resolve from this machine (public DoH does answer) | `prisma migrate` cannot run here; migrations are generated locally and applied where DNS resolves — CI, or Neon's HTTPS `/sql` endpoint with an explicit resolver |
+| Neon latency | ~1.2 s per `SELECT 1` through Prisma+HTTP, measured on the deployed Worker | Profile in Phase 3 — query-compiler init, per-request client construction, region distance. `/api/health` gains a `ms` field so regressions are visible |
 
 ---
 
@@ -421,7 +423,7 @@ Cards lead with `imageUrl` at a 16:9 fixed ratio (`object-cover`, `aspect-video`
 | Phase | Work | Acceptance criterion |
 | --- | --- | --- |
 | **0. Foundation** | Repo, workspaces, tsconfig, ESLint/Prettier, CI skeleton, this plan | `npm test` passes in CI on an empty suite; `docs/PLAN.md` committed |
-| **1. Platform spike** | Express on Worker, one Prisma→Neon read, deployed | ✅ **Done 2026-12-11** — `https://gatepass.goutamkumar-sharmq.workers.dev/api/health` returns `503 {"ok":false,"db":"unconfigured"}` until the secret lands; then `{"ok":true,"db":"ok"}` |
+| **1. Platform spike** | Express on Worker, one Prisma→Neon read, deployed | ✅ **Done 2026-12-11** — live `/api/health` → `200 {"ok":true,"db":"ok"}` against the Neon branch; 1.59 MB gzip, 48–54 ms startup |
 | **2. Domain** | Money, code normalization, ticket validation, clock, error types — pure TDD | Every row of §6 backed by a unit test; no DB, no HTTP in this phase |
 | **3. Schema & repository** | Prisma schema, migration, constraints, repository + integration tests on a Neon schema | `prisma migrate deploy` succeeds twice (idempotent); unit + integration suites green |
 | **4. Auth** | Register, login, become-organizer, guards, rate limiting | `401` without token, `403` with wrong role, role change reflected in a new token; the 11th login attempt in a minute returns `429` |
