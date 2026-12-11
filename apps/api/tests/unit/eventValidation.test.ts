@@ -113,6 +113,20 @@ describe("assertEventCreate", () => {
     expect(tooLong.fields).toEqual({ imageUrl: "must be at most 2048 characters" });
   });
 
+  it("refuses a paise or seat count that would overflow Postgres int4", () => {
+    // 2 147 483 648 is int4 max + 1. Left unchecked, the insert or the search
+    // fails inside Postgres and the caller gets a 500 from a public endpoint.
+    expect(
+      domainErrorOf(() => assertEventCreate({ ...VALID_CREATE, pricePaise: 2_147_483_648 }, NOW))
+        .fields,
+    ).toEqual({ pricePaise: "must be at most 2147483647" });
+
+    expect(
+      domainErrorOf(() => assertEventCreate({ ...VALID_CREATE, seatsTotal: 2_147_483_648 }, NOW))
+        .fields,
+    ).toEqual({ seatsTotal: "must be at most 2147483647" });
+  });
+
   it("treats an omitted imageUrl as null", () => {
     expect(assertEventCreate({ ...VALID_CREATE, imageUrl: undefined }, NOW).imageUrl).toBeNull();
     expect(assertEventCreate({ ...VALID_CREATE, imageUrl: null }, NOW).imageUrl).toBeNull();
@@ -145,6 +159,12 @@ describe("assertEventUpdate", () => {
     expect(domainErrorOf(() => assertEventUpdate({ name: "" }, NOW)).fields).toEqual({
       name: "is required",
     });
+  });
+
+  it("refuses a price that would overflow Postgres int4", () => {
+    expect(domainErrorOf(() => assertEventUpdate({ pricePaise: 2_147_483_648 }, NOW)).fields).toEqual(
+      { pricePaise: "must be at most 2147483647" },
+    );
   });
 
   it("refuses to change seatsTotal through an update", () => {
@@ -237,6 +257,16 @@ describe("parseEventQuery", () => {
 
     expect(error.code).toBe("VALIDATION");
     expect(error.fields).toHaveProperty(field);
+  });
+
+  it("rejects a paise bound that would overflow Postgres int4", () => {
+    expect(
+      domainErrorOf(() => parseEventQuery({ minPrice: "2147483648" })).fields,
+    ).toEqual({ minPrice: "must be at most 2147483647" });
+
+    expect(
+      domainErrorOf(() => parseEventQuery({ maxPrice: "9999999999" })).fields,
+    ).toEqual({ maxPrice: "must be at most 2147483647" });
   });
 
   it("rejects an inverted price or date window", () => {

@@ -253,6 +253,15 @@ describe("GET /api/events", () => {
     expect((beyond.body?.data as { code: string }[]).map((row) => row.code)).toEqual(["GP-B-ONE"]);
   });
 
+  it("answers 400, not 500, for a filter bound Postgres cannot store", async () => {
+    const result = await call("GET", "/api/events/search?minPrice=9999999999");
+
+    expect(result.status).toBe(400);
+    expect(result.body).toMatchObject({
+      error: { code: "VALIDATION", fields: { minPrice: expect.any(String) } },
+    });
+  });
+
   it("answers 400 for an unparseable filter", async () => {
     const result = await call("GET", "/api/events?category=rave");
 
