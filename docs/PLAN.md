@@ -17,7 +17,7 @@ Built for the **Incubyte Software Craftsperson Apprentice assessment** (`Event T
 | D5 | Database | **Neon Free**, one project: the **pooled** (`-pooler`) URL is the Worker secret; the **direct** URL is used only by `prisma migrate` via `prisma.config.ts`; integration tests run on a dedicated `test` branch and truncate between tests |
 | D6 | Test boundary | Vitest; service unit tests against **faked repositories**; thin integration suite on the `test` branch |
 | D7 | Auth | Single JWT access token, 24 h, `Authorization: Bearer`, persisted in `localStorage`, signed with `jose` |
-| D8 | Password hashing | **PBKDF2-SHA256 via WebCrypto `deriveBits`, 600 000 iterations**, 16-byte salt (no native bcrypt/argon2 exists in `workerd`) |
+| D8 | Password hashing | **PBKDF2-SHA256 via WebCrypto `deriveBits`, 100 000 iterations** (the `workerd` ceiling — it rejects 600 000 with `NotSupportedError`), 16-byte salt, self-describing record so the count can be raised later |
 | D9 | Roles | `USER`, `ORGANIZER`, `ADMIN` — `ADMIN` is platform-wide, `ORGANIZER` is scoped to owned events |
 | D10 | Becoming an organizer | Register as `USER`, then `POST /api/auth/become-organizer` (idempotent; `USER → ORGANIZER`) |
 | D11 | Ownership | Owner **or** platform `ADMIN` may mutate an event; everyone else `403` |
@@ -62,8 +62,11 @@ Built for the **Incubyte Software Craftsperson Apprentice assessment** (`Event T
 | Worker bundle (Phase 1) | **1.59 MB gzip**, 54 ms startup | Free-plan cap is 3 MB gzip; Prisma's `compilerBuild = "small"` is the lever if the bundle grows |
 | Rate Limiting binding | native, wrangler ≥ 4.36, `period` ∈ {10, 60} s | Limits are approximate and enforced **per Cloudflare location**; strict global limits need a Durable Object |
 | Sandbox DNS | `*.aws.neon.tech` does not resolve from this machine (public DoH does answer) | `prisma migrate` cannot run here; migrations are generated locally and applied where DNS resolves — CI, or Neon's HTTPS `/sql` endpoint with an explicit resolver |
-| Neon latency | ~1.2 s per `SELECT 1` through Prisma+HTTP, measured on the deployed Worker | Profile in Phase 3 — query-compiler init, per-request client construction, region distance. `/api/health` gains a `ms` field so regressions are visible |
+| Query latency | Warm path **30–120 ms** when the Worker executes in the database's region (`?queries=5` reported steps of 6–52 ms); **569–2324 ms** when the same request executes in a distant colo (CDG → Singapore). Measured on the deployed Worker, so the cause is placement, not Prisma | `placement.mode = "smart"` co-locates the Worker with Neon; `/api/health` now returns `ms`, `steps` and `colo` so any regression is visible. Neon Free rejects `suspend_timeout_seconds` changes (HTTP 412), so the first query after idle still pays a compute wake — documented rather than hidden |
 | Integration hosting | The local resolver cannot reach `*.aws.neon.tech`; MCP `run_sql` proves the branch is reachable server-side | Integration specs run in **CI against the `test` branch** (`br-restless-feather-bijfnvzm`), not on this machine; unit specs stay local. This amends D24's "unit only in CI" |
+| WebCrypto PBKDF2 | **100 000 iteration ceiling** in `workerd` | OWASP's 600 000 is unreachable here (runtime throws at hashing time, never in Node). Record format embeds the count so an upgrade is additive; rate limiting carries the rest |
+| Prisma unique violations | Arrive as Postgres **SQLSTATE `23505`**, not the documented `P2002` | Duplicate detection matches both codes structurally — `instanceof PrismaClientKnownRequestError` does not survive bundling either, and that combination produced a 500 on duplicate registration in production |
+| Error responses | A driver error can embed the connection string | The 500 handler never echoes `error.message`; detail goes to Worker logs only. `/api/health` and `/api/auth/*` are public |
 
 ---
 
@@ -427,7 +430,7 @@ Cards lead with `imageUrl` at a 16:9 fixed ratio (`object-cover`, `aspect-video`
 | **1. Platform spike** | Express on Worker, one Prisma→Neon read, deployed | ✅ **Done 2026-12-11** — live `/api/health` → `200 {"ok":true,"db":"ok"}` against the Neon branch; 1.59 MB gzip, 48–54 ms startup |
 | **2. Domain** | Money, code normalization, ticket validation, clock, error types — pure TDD | Every row of §6 backed by a unit test; no DB, no HTTP in this phase |
 | **3. Schema & repository** | Prisma schema, migration, constraints, repository + integration tests on a Neon schema | Schema + initial migration committed; DDL applied to `production` via the Neon MCP (`prepare` → verify → `complete`) because this machine cannot resolve `*.aws.neon.tech`, and `_prisma_migrations` was written to match (checksum `74f57ffa…`, 20 steps) so `migrate deploy` stays consistent. **Next:** repository + integration specs, with the `test` branch migrated by CI |
-| **4. Auth** | Register, login, become-organizer, guards, rate limiting | `401` without token, `403` with wrong role, role change reflected in a new token; the 11th login attempt in a minute returns `429` |
+| **4. Auth** | Register, login, become-organizer, guards, rate limiting | ✅ register `201`, duplicate `409`, login `200`, wrong password `401`, weak password `400`, missing/bad token `401`, become-organizer `200` with a fresh `ORGANIZER` token — all verified against the live Worker. Rate limiting (D29) still outstanding |
 | **5. Events** | CRUD, ownership, search filters, `mine` | Organizer B gets `403` on organizer A's event; all six filters tested; duplicate code → `409` |
 | **6. Bookings** | `bookSeats`, `cancelBooking`, `add-seats`, `me` | Parallel double-book for the last seat yields exactly one `201`; double-cancel cannot inflate seats |
 | **7. SPA core** | Router, auth shell, dashboard, URL-synced filters, booking modal | Sold-out and started events are unbookable in the UI; filter state survives a page reload |
