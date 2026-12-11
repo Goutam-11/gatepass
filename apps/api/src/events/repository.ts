@@ -9,6 +9,8 @@ import {
   type NewEventRecord,
 } from "./types.js";
 
+const ORDER_BY = [{ startsAt: "asc" as const }, { id: "asc" as const }];
+
 export function createEventRepository(prisma: PrismaHandle): EventRepository {
   return {
     async create(input: NewEventRecord): Promise<EventRecord> {
@@ -70,7 +72,9 @@ export function createEventRepository(prisma: PrismaHandle): EventRepository {
     async page(query, { skip, take }): Promise<EventRecord[]> {
       const rows = await prisma.event.findMany({
         where: buildEventWhere(query),
-        orderBy: { startsAt: "asc" },
+        // A total order: id breaks startsAt ties so a row cannot appear on two
+        // pages (or vanish between them) while the user paginates.
+        orderBy: ORDER_BY,
         skip,
         take,
       });
