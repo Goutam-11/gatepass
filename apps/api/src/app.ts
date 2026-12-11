@@ -114,6 +114,22 @@ export function createApp(config: AppConfig): Express {
       return;
     }
 
+    // body-parser attaches a 4xx status to its own failures (malformed JSON,
+    // oversized body). Those are the client's problem, so they keep their status
+    // and a fixed message — never the parser's text, which quotes the body.
+    if (isRequestError(error)) {
+      res.status(error.status).json({
+        error: {
+          code: "VALIDATION",
+          message:
+            error.status === 413
+              ? "The request body is too large."
+              : "The request body could not be read.",
+        },
+      });
+      return;
+    }
+
     // Never echo an unexpected error's text: driver errors can embed the
     // connection string, and this endpoint is public. The detail goes to the
     // Worker log (visible to the account) instead of the response.
@@ -126,4 +142,14 @@ export function createApp(config: AppConfig): Express {
   });
 
   return app;
+}
+
+/** An error that already carries a 4xx status was caused by the request, not by us. */
+function isRequestError(error: unknown): error is { status: number } {
+  if (typeof error !== "object" || error === null) {
+    return false;
+  }
+
+  const { status } = error as { status?: unknown };
+  return typeof status === "number" && status >= 400 && status < 500;
 }
