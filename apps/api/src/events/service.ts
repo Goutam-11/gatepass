@@ -1,11 +1,13 @@
 import { DomainError } from "../lib/errors.js";
 import {
   DuplicateEventCodeError,
+  type Actor,
   type EventRecord,
   type EventService,
   type EventServiceDeps,
+  type EventRepository,
 } from "./types.js";
-import { assertEventCreate } from "./validation.js";
+import { assertEventCreate, assertEventUpdate } from "./validation.js";
 
 export function createEventService({ events, clock }: EventServiceDeps): EventService {
   return {
@@ -15,13 +17,47 @@ export function createEventService({ events, clock }: EventServiceDeps): EventSe
       return persistEvent(() => events.create({ ...draft, organizerId: actor.id }));
     },
 
+    async update(actor, id, input) {
+      const event = await requireMutableEvent(events, actor, id);
+      const patch = assertEventUpdate(input, clock.now());
+
+      return persistEvent(() => events.update(event.id, patch));
+    },
+
+    async remove(actor, id) {
+      const event = await requireMutableEvent(events, actor, id);
+      await events.remove(event.id);
+    },
+
     list: notImplemented,
     search: notImplemented,
     mine: notImplemented,
-    update: notImplemented,
-    remove: notImplemented,
     addSeats: notImplemented,
   };
+}
+
+/**
+ * D11: the owner or a platform ADMIN, and nothing else. The event is loaded
+ * first so "does not exist" (404) is distinguishable from "not yours" (403);
+ * ownership is settled before the request body is read, so a stranger cannot
+ * probe the schema with invalid payloads.
+ */
+async function requireMutableEvent(
+  events: EventRepository,
+  actor: Actor,
+  id: string,
+): Promise<EventRecord> {
+  const event = await events.findById(id);
+
+  if (event === null) {
+    throw new DomainError("NOT_FOUND", "No such event.", 404);
+  }
+
+  if (actor.role !== "ADMIN" && event.organizerId !== actor.id) {
+    throw new DomainError("FORBIDDEN", "You do not have access to this event.", 403);
+  }
+
+  return event;
 }
 
 /**
