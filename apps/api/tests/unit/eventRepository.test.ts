@@ -154,3 +154,17 @@ describe("createEventRepository().addSeats", () => {
     await expect(createEventRepository(prisma).addSeats("event-1", 5)).resolves.toBeNull();
   });
 });
+
+describe("createEventRepository().update", () => {
+  it("answers null when the row was deleted before the write", async () => {
+    const prisma = {
+      event: {
+        update: () => Promise.reject(Object.assign(new Error("Record not found"), { code: "P2025" })),
+      },
+    } as unknown as PrismaHandle;
+
+    await expect(
+      createEventRepository(prisma).update("event-1", { name: "Gone" }),
+    ).resolves.toBeNull();
+  });
+});

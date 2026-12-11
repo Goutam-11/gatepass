@@ -151,6 +151,17 @@ describe("updateEvent", () => {
   });
 });
 
+describe("updateEvent — the row vanished mid-request", () => {
+  it("answers 404 when the write finds nothing", async () => {
+    const { events, service, event } = seeded();
+    events.update = () => Promise.resolve(null);
+
+    await expect(rejection(service.update(ORGANIZER, event.id, { name: "Gone" }))).resolves.toMatchObject(
+      { code: "NOT_FOUND", status: 404 },
+    );
+  });
+});
+
 describe("deleteEvent", () => {
   it("removes the owner's event", async () => {
     const { events, service, event } = seeded();
