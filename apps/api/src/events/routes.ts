@@ -1,8 +1,8 @@
-import { Router, type Request } from "express";
-import { authenticate, currentUser, requireRole } from "../auth/guard.js";
+import { Router } from "express";
+import { authenticate, currentActor, requireRole } from "../auth/guard.js";
 import type { Clock } from "../lib/clock.js";
 import { createEventService } from "./service.js";
-import type { Actor, EventRepository } from "./types.js";
+import type { EventRepository } from "./types.js";
 
 export type EventRouterDeps = { events: EventRepository; secret: string; clock: Clock };
 
@@ -28,32 +28,26 @@ export function registerEventRouter({ events, secret, clock }: EventRouterDeps):
 
   // Organizer console: all of the caller's events, past ones included.
   router.get("/mine", authenticated, async (req, res) => {
-    res.json(await service.mine(actorOf(req), req.query));
+    res.json(await service.mine(currentActor(req), req.query));
   });
 
   // Publishing is the only role-gated action: a USER cannot become an organizer by asking.
   router.post("/", authenticated, requireRole("ORGANIZER", "ADMIN"), async (req, res) => {
-    res.status(201).json(await service.create(actorOf(req), req.body));
+    res.status(201).json(await service.create(currentActor(req), req.body));
   });
 
   router.put("/:id", authenticated, async (req, res) => {
-    res.json(await service.update(actorOf(req), req.params.id, req.body));
+    res.json(await service.update(currentActor(req), req.params.id, req.body));
   });
 
   router.delete("/:id", authenticated, async (req, res) => {
-    await service.remove(actorOf(req), req.params.id);
+    await service.remove(currentActor(req), req.params.id);
     res.status(204).end();
   });
 
   router.post("/:id/add-seats", authenticated, async (req, res) => {
-    res.json(await service.addSeats(actorOf(req), req.params.id, req.body));
+    res.json(await service.addSeats(currentActor(req), req.params.id, req.body));
   });
 
   return router;
-}
-
-/** Behind `authenticate` the user exists; the token's id is the only identity the service trusts. */
-function actorOf(req: Request): Actor {
-  const user = currentUser(req);
-  return { id: user.id, role: user.role };
 }

@@ -28,6 +28,12 @@ export function currentUser(req: Request): NonNullable<Request["user"]> {
   return user;
 }
 
+/** The identity a domain service is allowed to trust: never the request body. */
+export function currentActor(req: Request): { id: string; role: Role } {
+  const user = currentUser(req);
+  return { id: user.id, role: user.role };
+}
+
 export function requireRole(...roles: Role[]): RequestHandler {
   return (req: Request, res: Response, next: NextFunction): void => {
     if (req.user === undefined) {
