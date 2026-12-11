@@ -29,7 +29,12 @@ export function createEventService({ events, clock }: EventServiceDeps): EventSe
       const event = await requireMutableEvent(events, actor, id);
       const patch = assertEventUpdate(input, clock.now());
 
-      return persistEvent(() => events.update(event.id, patch));
+      const updated = await persistEvent(() => events.update(event.id, patch));
+      if (updated === null) {
+        throw new DomainError("NOT_FOUND", "No such event.", 404);
+      }
+
+      return updated;
     },
 
     async remove(actor, id) {
@@ -92,7 +97,7 @@ async function requireMutableEvent(
  * A unique-index race is the only database failure the create path can explain
  * to the caller; everything else is a bug that belongs in the 500 handler.
  */
-async function persistEvent(write: () => Promise<EventRecord>): Promise<EventRecord> {
+async function persistEvent<T extends EventRecord | null>(write: () => Promise<T>): Promise<T> {
   try {
     return await write();
   } catch (error) {

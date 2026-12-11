@@ -37,12 +37,12 @@ export class FakeEventRepository implements EventRepository {
     return this.rows.find((row) => row.id === id) ?? null;
   }
 
-  async update(id: string, patch: Partial<NewEventRecord>): Promise<EventRecord> {
+  async update(id: string, patch: Partial<NewEventRecord>): Promise<EventRecord | null> {
     this.updateCalls += 1;
 
     const row = this.rows.find((candidate) => candidate.id === id);
     if (row === undefined) {
-      throw new Error(`No such event: ${id}`);
+      return null;
     }
 
     if (patch.code !== undefined && this.rows.some((other) => other.id !== id && other.code === patch.code)) {

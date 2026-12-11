@@ -24,12 +24,22 @@ export function createEventRepository(prisma: PrismaHandle): EventRepository {
       return row === null ? null : toRecord(row);
     },
 
-    async update(id: string, patch): Promise<EventRecord> {
-      const row = await translateDuplicateCode(patch.code ?? id, () =>
-        prisma.event.update({ where: { id }, data: patch }),
-      );
+    async update(id: string, patch): Promise<EventRecord | null> {
+      try {
+        const row = await translateDuplicateCode(patch.code ?? id, () =>
+          prisma.event.update({ where: { id }, data: patch }),
+        );
 
-      return toRecord(row);
+        return toRecord(row);
+      } catch (error) {
+        // The ownership read said the row existed; the delete that followed
+        // won the race. That is the caller's desired end state, not a 500.
+        if (isMissingRecord(error)) {
+          return null;
+        }
+
+        throw error;
+      }
     },
 
     async remove(id: string): Promise<void> {
