@@ -2,12 +2,15 @@ import { DomainError } from "../lib/errors.js";
 import {
   DuplicateEventCodeError,
   type Actor,
+  type EventPageResult,
+  type EventQuery,
   type EventRecord,
   type EventService,
   type EventServiceDeps,
   type EventRepository,
+  type PageRequest,
 } from "./types.js";
-import { assertEventCreate, assertEventUpdate } from "./validation.js";
+import { assertEventCreate, assertEventUpdate, parseEventQuery } from "./validation.js";
 
 export function createEventService({ events, clock }: EventServiceDeps): EventService {
   return {
@@ -29,9 +32,31 @@ export function createEventService({ events, clock }: EventServiceDeps): EventSe
       await events.remove(event.id);
     },
 
-    list: notImplemented,
-    search: notImplemented,
-    mine: notImplemented,
+    async list(query) {
+      const parsed = parseEventQuery(query);
+
+      return paginate(
+        events,
+        { filter: parsed.filter, upcomingAfter: clock.now() },
+        parsed.page,
+      );
+    },
+
+    async search(query) {
+      const parsed = parseEventQuery(query);
+
+      return paginate(
+        events,
+        { filter: parsed.filter, upcomingAfter: clock.now() },
+        parsed.page,
+      );
+    },
+
+    async mine(actor, query) {
+      // The organizer console paginates but does not filter; past events stay visible.
+      return paginate(events, { filter: {}, organizerId: actor.id }, parseEventQuery(query).page);
+    },
+
     addSeats: notImplemented,
   };
 }
@@ -76,6 +101,28 @@ async function persistEvent(write: () => Promise<EventRecord>): Promise<EventRec
 
     throw error;
   }
+}
+
+/**
+ * Count first, then clamp, then fetch. A page past the end is a redirect to the
+ * last page rather than an empty screen, and an empty result set still reports
+ * page 1 so the meta object is always renderable.
+ */
+async function paginate(
+  events: EventRepository,
+  query: EventQuery,
+  request: PageRequest,
+): Promise<EventPageResult> {
+  const total = await events.count(query);
+  const lastPage = Math.max(1, Math.ceil(total / request.pageSize));
+  const page = Math.min(Math.max(request.page, 1), lastPage);
+
+  const data = await events.page(query, {
+    skip: (page - 1) * request.pageSize,
+    take: request.pageSize,
+  });
+
+  return { data, meta: { page, pageSize: request.pageSize, total } };
 }
 
 /** Each behaviour lands in its own red → green → refactor cycle. */

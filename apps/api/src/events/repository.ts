@@ -1,6 +1,7 @@
 import type { Event as EventModel } from "../generated/prisma/client.js";
 import type { PrismaHandle } from "../db/client.js";
 import { isUniqueViolation } from "../lib/prismaErrors.js";
+import { buildEventWhere } from "./filter.js";
 import {
   DuplicateEventCodeError,
   type EventRecord,
@@ -38,8 +39,20 @@ export function createEventRepository(prisma: PrismaHandle): EventRepository {
     },
 
     addSeats: notImplemented,
-    count: notImplemented,
-    page: notImplemented,
+    async count(query): Promise<number> {
+      return prisma.event.count({ where: buildEventWhere(query) });
+    },
+
+    async page(query, { skip, take }): Promise<EventRecord[]> {
+      const rows = await prisma.event.findMany({
+        where: buildEventWhere(query),
+        orderBy: { startsAt: "asc" },
+        skip,
+        take,
+      });
+
+      return rows.map(toRecord);
+    },
   };
 }
 
