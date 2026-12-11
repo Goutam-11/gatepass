@@ -62,8 +62,34 @@ export type RateLimitOptions = {
   message: string;
 };
 
-export function rateLimit(_options: RateLimitOptions): RequestHandler {
-  return (_req, _res, next) => {
+/** Cloudflare only offers 10s or 60s windows; both auth limiters use 60s. */
+const RETRY_AFTER_SECONDS = 60;
+
+export function rateLimit(options: RateLimitOptions): RequestHandler {
+  const { limiter, keyOf, message } = options;
+
+  return async (req, res, next) => {
+    const key = keyOf(req);
+
+    let allowed: boolean;
+    try {
+      allowed = await limiter.check(key);
+    } catch (error) {
+      // A broken limiter must degrade to "no limiting", never to an outage.
+      const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+      console.error(`rate limiter failed; allowing the request -> ${detail}`);
+      next();
+      return;
+    }
+
+    if (!allowed) {
+      res
+        .status(429)
+        .set("Retry-After", String(RETRY_AFTER_SECONDS))
+        .json({ error: { code: "RATE_LIMITED", message } });
+      return;
+    }
+
     next();
   };
 }
