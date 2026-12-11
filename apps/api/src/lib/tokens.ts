@@ -27,6 +27,18 @@ const notAuthenticated = (): DomainError =>
 const isRole = (value: unknown): value is Role =>
   typeof value === "string" && (ROLES as readonly string[]).includes(value);
 
+async function verifiedPayload(
+  token: string,
+  secret: string,
+): Promise<Record<string, unknown>> {
+  try {
+    const { payload } = await jwtVerify(token, signingKey(secret), { algorithms: [ALGORITHM] });
+    return payload;
+  } catch {
+    throw notAuthenticated();
+  }
+}
+
 export async function signAccessToken(user: TokenUser, secret: string): Promise<string> {
   return new SignJWT({ role: user.role, email: user.email })
     .setProtectedHeader({ alg: ALGORITHM })
@@ -40,15 +52,7 @@ export async function verifyAccessToken(
   token: string,
   secret: string,
 ): Promise<AccessTokenClaims> {
-  let payload: Record<string, unknown>;
-
-  try {
-    ({ payload } = await jwtVerify(token, signingKey(secret), { algorithms: [ALGORITHM] }));
-  } catch {
-    throw notAuthenticated();
-  }
-
-  const { sub, role, email } = payload;
+  const { sub, role, email } = await verifiedPayload(token, secret);
   if (typeof sub !== "string" || typeof email !== "string" || !isRole(role)) {
     throw notAuthenticated();
   }
