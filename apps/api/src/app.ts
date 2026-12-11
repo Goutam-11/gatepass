@@ -6,10 +6,9 @@ import express, {
 } from "express";
 import { createUserRepository } from "./auth/repository.js";
 import { registerAuthRouter } from "./auth/routes.js";
-import type { UserRepository } from "./auth/types.js";
+import type { AuthLimiters, UserRepository } from "./auth/types.js";
 import { createPrisma, type PrismaHandle } from "./db/client.js";
 import { isDomainError } from "./lib/errors.js";
-import type { RateLimiter } from "./lib/rateLimit.js";
 import { healthRouter } from "./routes/health.js";
 
 export type AppConfig = {
@@ -20,7 +19,7 @@ export type AppConfig = {
   /** Test seam; production builds the repository from Prisma. */
   users?: UserRepository;
   /** Auth rate limiters. The Worker always passes the Cloudflare adapters. */
-  limiters?: { register: RateLimiter; login: RateLimiter };
+  limiters?: AuthLimiters;
 };
 
 /**

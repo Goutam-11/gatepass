@@ -2,9 +2,7 @@ import { Router, type Request, type RequestHandler } from "express";
 import { clientIpOf, rateLimit, type RateLimiter } from "../lib/rateLimit.js";
 import { authenticate, currentUser } from "./guard.js";
 import { createAuthService } from "./service.js";
-import type { AuthServiceDeps, RegisterInput } from "./types.js";
-
-export type AuthLimiters = { register: RateLimiter; login: RateLimiter };
+import type { AuthLimiters, AuthServiceDeps, RegisterInput } from "./types.js";
 
 export type AuthRouterDeps = AuthServiceDeps & { limiters?: AuthLimiters };
 

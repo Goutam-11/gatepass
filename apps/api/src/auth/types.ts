@@ -1,3 +1,4 @@
+import type { RateLimiter } from "../lib/rateLimit.js";
 import type { Role } from "../lib/tokens.js";
 
 export type RegisterInput = { email: unknown; password: unknown };
@@ -31,6 +32,8 @@ export type UserRepository = {
 };
 
 export type AuthServiceDeps = { users: UserRepository; secret: string };
+
+export type AuthLimiters = { register: RateLimiter; login: RateLimiter };
 
 export type AuthService = {
   register(input: RegisterInput): Promise<AuthResult>;
