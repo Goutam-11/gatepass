@@ -1,3 +1,5 @@
+import type { Request } from "express";
+
 /** The port both adapters implement. `true` means the request is allowed. */
 export type RateLimiter = {
   check(key: string): Promise<boolean>;
@@ -42,4 +44,9 @@ function consume(
 
   window.count += 1;
   return true;
+}
+
+/** Cloudflare puts the visitor address in a header; a plain Node socket has only `req.ip`. */
+export function clientIpOf(_req: Request): string {
+  return "unknown";
 }
