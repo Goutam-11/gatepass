@@ -1,4 +1,4 @@
-import type { Request } from "express";
+import type { Request, RequestHandler } from "express";
 
 /** The port both adapters implement. `true` means the request is allowed. */
 export type RateLimiter = {
@@ -54,4 +54,16 @@ export function clientIpOf(req: Request): string {
 
 function nonEmpty(value: string | undefined): value is string {
   return value !== undefined && value.length > 0;
+}
+
+export type RateLimitOptions = {
+  limiter: RateLimiter;
+  keyOf: (req: Request) => string;
+  message: string;
+};
+
+export function rateLimit(_options: RateLimitOptions): RequestHandler {
+  return (_req, _res, next) => {
+    next();
+  };
 }
