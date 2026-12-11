@@ -27,15 +27,12 @@ export function buildEventWhere({
 
   if (filter.q !== undefined) {
     conditions.push({
-      OR: [
-        { name: { contains: filter.q, mode: "insensitive" } },
-        { venue: { contains: filter.q, mode: "insensitive" } },
-      ],
+      OR: [containsOne("name", filter.q), containsOne("venue", filter.q)],
     });
   }
 
   if (filter.venue !== undefined) {
-    conditions.push({ venue: { contains: filter.venue, mode: "insensitive" } });
+    conditions.push(containsOne("venue", filter.venue));
   }
 
   if (filter.category !== undefined) {
@@ -53,6 +50,20 @@ export function buildEventWhere({
   }
 
   return conditions.length === 0 ? {} : { AND: conditions };
+}
+
+/**
+ * `contains` is `ILIKE '%' || $1 || '%'`, so % and _ in user text would be
+ * treated as patterns. Postgres LIKE defaults to a backslash escape, so
+ * escaping the backslash first and then the two wildcards makes the value
+ * literal — without leaving Prisma's typed query builder.
+ */
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
+}
+
+function containsOne(field: "name" | "venue", value: string): Record<string, unknown> {
+  return { [field]: { contains: escapeLike(value), mode: "insensitive" } };
 }
 
 function range<T extends Date | number>(
