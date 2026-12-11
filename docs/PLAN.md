@@ -1,0 +1,453 @@
+# Gatepass — Design Blueprint
+
+**Gatepass** is a full-stack event ticket booking system: organizers publish events, customers find them by name, venue, category, date or price, book a whole number of seats, and cancel before the event starts — with seat inventory that never oversells.
+
+Built for the **Incubyte Software Craftsperson Apprentice assessment** (`Event Ticket Booking System`, TDD Kata). The assessment grades process as hard as features: TDD commit history, clean code, transparent AI usage, and reviewer-reproducible setup. This document is the contract; changes arrive as PRs against `main`, never as chat decisions.
+
+---
+
+## 1. Decision table
+
+| # | Decision | Choice |
+| --- | --- | --- |
+| D1 | API host | **Cloudflare Workers**, Express 5 through the `node:http` compatibility layer (`createServer` + `httpServerHandler`) |
+| D2 | SPA host | **Same Worker** via Static Assets (`assets.directory`), one origin, no CORS |
+| D3 | Portability seam | API is a `createApp(): Express` factory with zero platform imports; thin adapters `worker.ts`, `server.ts`, `vercel.ts` |
+| D4 | Persistence | **Prisma 7.10.1 pinned** + `@prisma/adapter-neon@7.10.1` + `@neondatabase/serverless@1.2.2` |
+| D5 | Database | **Neon Free**, one project, `databases/url` pooled for runtime, unpooled for migrations, schema-per-run for integration tests |
+| D6 | Test boundary | Vitest; service unit tests against **faked repositories**; thin integration suite against a Neon schema |
+| D7 | Auth | Single JWT access token, 24 h, `Authorization: Bearer`, persisted in `localStorage`, signed with `jose` |
+| D8 | Password hashing | **PBKDF2-SHA256 via WebCrypto `deriveBits`, 600 000 iterations**, 16-byte salt (no native bcrypt/argon2 exists in `workerd`) |
+| D9 | Roles | `USER`, `ORGANIZER`, `ADMIN` — `ADMIN` is platform-wide, `ORGANIZER` is scoped to owned events |
+| D10 | Becoming an organizer | Register as `USER`, then `POST /api/auth/become-organizer` (idempotent; `USER → ORGANIZER`) |
+| D11 | Ownership | Owner **or** platform `ADMIN` may mutate an event; everyone else `403` |
+| D12 | Event code | Supplied by the organizer on create, normalized `trim → uppercase`, `^[A-Z0-9-]{4,32}$`, **globally `UNIQUE`**, `409` on conflict |
+| D13 | Seat inventory | `seats_total` + `seats_available` counter; every mutation is **one atomic SQL statement** with a conditional `UPDATE … WHERE seats_available >= n RETURNING` |
+| D14 | Money | Integer **paise** + `currency` (`INR`); never floating point |
+| D15 | Time | `timestamptz` stored UTC, ISO-8601 on the wire, rendered in `Asia/Kolkata` |
+| D16 | Category | Postgres enum: `concert`, `conference`, `sports`, `theatre`, `other` |
+| D17 | Booking status | Enum `confirmed` / `cancelled` + `cancelled_at` nullable timestamp |
+| D18 | API shape | Brief-exact URLs, plus `GET /api/events/mine` for organizers; `/api/events/search` shares one filter service with the list |
+| D19 | Seed | Idempotent `npm run seed`: one admin, one organizer, six future events |
+| D20 | Frontend | Vite 8 + React 19 + TypeScript strict + Tailwind 4.3 (`@tailwindcss/vite`, CSS-first `@theme`), React Router 8, TanStack Query 5 |
+| D21 | Interaction | Booking is a **modal with a ticket stepper**; filters are **debounced and URL-synced** |
+| D22 | Visual direction | **Deferred to the `opendesign` pass.** Constraints: modern, Luma-grade restraint (space, type, calm surfaces) with BookMyShow information density; light theme first; tokens live in `DESIGN.md`, owned by the design pass |
+| D23 | Commit discipline | **Three commits per behaviour**: failing test (red) → implementation (green) → refactor |
+| D24 | CI | GitHub Actions: typecheck + lint + unit tests + coverage; coverage report uploaded as an artifact |
+| D25 | AI trail | Raw, unedited session exports in `prompts/`, one file per session, plus a README table mapping session → work, plus `Co-authored-by:` trailers |
+| D26 | Repo | Fresh repo, npm workspaces: `apps/api`, `apps/web`, `packages/shared` |
+| D27 | Git identity | `Goutam Kumar Sharma <159244984+Goutam-11@users.noreply.github.com>` |
+
+---
+
+## 2. Platform constraints (verified 2026-12-11)
+
+| Constraint | Value | Consequence |
+| --- | --- | --- |
+| Node | v24.18.0 | Local tooling, Vitest, Prisma CLI |
+| npm | 12.2.0 | `pnpm` is broken here (corepack `EROFS`), so workspaces run on npm |
+| Wrangler | 4.173.1 | `wrangler dev` runs real `workerd` locally |
+| Express | 5.x | Boots in `workerd` via `node:http`; `nodejs_compat` + `nodejs_compat_v2` default from compat date `2026-08-04` |
+| Workers CPU | **Free 10 ms**, Paid 30 s default / 5 min cap | **Workers Paid ($5/mo) is required.** PBKDF2 at 600k iterations alone exceeds 10 ms |
+| Workers memory | 128 MB per isolate | No in-process caches of size; Prisma client must stay bundled-small |
+| Static Assets | `assets.directory` + SPA fallback + `run_worker_first` for `/api/*` | One deploy serves both the SPA and the API |
+| Neon Free | 100 projects, 10 branches/project, 100 CU-hours, 1 GB storage | Integration tests use **schema-per-run**, not branch-per-run |
+| Prisma | `prisma@latest` is currently `8.0.0-rc.42`; `@prisma/client@latest` is `7.10.1` | **Pin everything to 7.10.1**; `@prisma/adapter-neon@7.10.1` matches |
+| Docker / psql | Not installed | All DB work goes through Neon + Prisma CLI; no local Postgres |
+
+---
+
+## 3. Architecture
+
+### 3.1 One app, three adapters
+
+```
+createApp(): Express          apps/api/src/app.ts      ← all routes, guards, error mapping
+      │
+      ├── worker.ts           imports "cloudflare:node" → httpServerHandler  (production)
+      ├── server.ts           app.listen(PORT)                                (local node, Vercel fallback)
+      └── vercel.ts           export default handler                          (unused unless hosting moves)
+```
+
+`app.ts` must never import `cloudflare:*`, `node:fs`, or anything platform-specific. This is what keeps the hosting decision a 20-line file.
+
+### 3.2 Request sections
+
+```
+incoming request (same origin)
+  → Static Assets: matches a file? → serve it (React bundle, CSS, images)
+  → run_worker_first: "/api/*" → Express
+      → request id + JSON body (1 MB cap) + CORS-less same-origin
+      → auth guard (verify JWT → req.user)
+      → role/ownership guard
+      → validator (zod, shared with the web app)
+      → service (clock injected, repository injected)
+      → repository (Prisma typed queries, or raw SQL for booking)
+      → error mapper (DomainError → { error: { code, message, fields? } })
+```
+
+### 3.3 Single-writer rule
+
+`seats_available` is written in **exactly two statements**, both in `apps/api/src/bookings/booking.sql.ts`:
+
+- `bookSeats` — decrements via a CTE that also inserts the booking.
+- `cancelBooking` — cancels via a CTE that also restores seats.
+
+No other module issues `UPDATE events SET seats_available`. Event create/update sets `seats_total` and `seats_available` together only on creation; `add-seats` is a third, explicitly allowed statement in `events/event.sql.ts` because it is inventory, not a booking. Any diff touching seat arithmetic outside those files is a review failure.
+
+### 3.4 Data flow (booking, the interesting one)
+
+```
+React modal  →  POST /api/events/:id/book { tickets: 2 }
+             →  guard: valid JWT
+             →  validate: integer, 1 ≤ tickets ≤ 10 (per-request cap), body shape
+             →  bookSeats(eventId, userId, tickets, now)
+                   single statement:
+                   WITH updated AS (
+                     UPDATE events
+                        SET seats_available = seats_available - $tickets
+                      WHERE id = $eventId
+                        AND starts_at > $now
+                        AND seats_available >= $tickets
+                      RETURNING id, price_paise, currency
+                   )
+                   INSERT INTO bookings (id, event_id, user_id, tickets, total_paise, status, booked_at)
+                   SELECT gen_random_uuid(), id, $userId, $tickets, price_paise * $tickets, 'confirmed', $now
+                     FROM updated
+                   RETURNING id, event_id, user_id, tickets, total_paise, status, booked_at
+             →  0 rows  → 409 { code: "EVENT_NOT_BOOKABLE" } (past event or insufficient seats)
+             →  1 row   → 201 booking
+```
+
+Postgres evaluates the `UPDATE … RETURNING` and the `INSERT … SELECT` in one statement, so there is no window where seats are decremented without a booking row. The same trick removes the need for interactive transactions — which the Neon HTTP driver cannot do reliably.
+
+### 3.5 File layout
+
+```
+gatepass/
+├── apps/api/
+│   ├── prisma/schema.prisma
+│   ├── src/
+│   │   ├── app.ts  worker.ts  server.ts
+│   │   ├── config/env.ts            zod-parsed environment
+│   │   ├── lib/{clock,money,errors,ids,result}.ts
+│   │   ├── db/{client.ts,sql.ts}
+│   │   ├── auth/{routes,service,password,tokens,guards}.ts
+│   │   ├── events/{routes,service,repository,validators,event.sql.ts}
+│   │   └── bookings/{routes,service,repository,booking.sql.ts}
+│   └── tests/{unit,integration}/
+├── apps/web/
+│   └── src/{main.tsx,router.tsx,api/,features/,components/ui/,styles/tokens.css}
+├── packages/shared/src/{dtos.ts,schemas.ts,errors.ts}
+├── docs/{PLAN.md,test-report.md,SCREENSHOTS/}
+├── prompts/
+├── .github/workflows/ci.yml
+├── wrangler.jsonc
+├── tsconfig.base.json
+└── package.json            (npm workspaces)
+```
+
+`wrangler.jsonc` essentials:
+
+```jsonc
+{
+  "name": "gatepass",
+  "main": "apps/api/src/worker.ts",
+  "compatibility_date": "2026-08-04",
+  "assets": {
+    "directory": "./apps/web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "observability": { "enabled": true }
+}
+```
+
+---
+
+## 4. Data model
+
+### 4.1 Schema
+
+```prisma
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(USER)
+  createdAt    DateTime @default(now())
+  events       Event[]  @relation("organizer")
+  bookings     Booking[]
+}
+
+model Event {
+  id             String   @id @default(uuid())
+  code           String   @unique                       // D12
+  name           String
+  venue          String
+  category       Category
+  startsAt       DateTime                                // timestamptz
+  pricePaise     Int
+  currency       String   @default("INR")
+  seatsTotal     Int
+  seatsAvailable Int
+  organizerId    String
+  organizer      User     @relation("organizer", fields: [organizerId], references: [id])
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  bookings       Booking[]
+
+  @@index([startsAt])
+  @@index([category, startsAt])
+  @@index([organizerId])
+}
+
+model Booking {
+  id          String        @id @default(uuid())
+  eventId     String
+  userId      String
+  tickets     Int
+  totalPaise  Int
+  status      BookingStatus @default(confirmed)
+  bookedAt    DateTime      @default(now())
+  cancelledAt DateTime?
+  event       Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user        User          @relation(fields: [userId], references: [id])
+
+  @@index([userId, bookedAt])
+  @@index([eventId])
+}
+
+enum Role          { USER ORGANIZER ADMIN }
+enum Category      { concert conference sports theatre other }
+enum BookingStatus { confirmed cancelled }
+```
+
+Database-level guards added in migration SQL (Prisma cannot express them):
+
+```sql
+ALTER TABLE "Event" ADD CONSTRAINT seats_sane
+  CHECK ("seatsAvailable" >= 0 AND "seatsAvailable" <= "seatsTotal");
+ALTER TABLE "Event" ADD CONSTRAINT price_sane CHECK ("pricePaise" >= 0);
+ALTER TABLE "Booking" ADD CONSTRAINT tickets_sane CHECK (tickets >= 1);
+```
+
+### 4.2 Real example objects
+
+```json
+{
+  "id": "8f14e45f-ceea-467f-a1b2-3a1f0f0c9d21",
+  "code": "GP-NEON-NIGHTS",
+  "name": "Neon Nights: Synthwave Live",
+  "venue": "Jawahar Kala Kendra, Jaipur",
+  "category": "concert",
+  "startsAt": "2027-02-14T13:30:00.000Z",
+  "pricePaise": 149900,
+  "currency": "INR",
+  "seatsTotal": 240,
+  "seatsAvailable": 37,
+  "organizerId": "0d5c1b7a-9f2e-4b1a-8a55-6f3d9c2e7b10",
+  "createdAt": "2026-12-11T11:42:09.004Z"
+}
+```
+
+```json
+{
+  "id": "b3c9d0a1-77e2-4f18-9c33-2a5f8e1d4b66",
+  "eventId": "8f14e45f-ceea-467f-a1b2-3a1f0f0c9d21",
+  "eventCode": "GP-NEON-NIGHTS",
+  "userId": "47a1f7e0-3b6c-4d92-8f14-5c0e9a2b7d31",
+  "tickets": 2,
+  "totalPaise": 299800,
+  "status": "confirmed",
+  "bookedAt": "2026-12-12T05:41:03.221Z",
+  "cancelledAt": null
+}
+```
+
+---
+
+## 5. Core flows
+
+**5.1 Register** `POST /api/auth/register { email, password }`
+validate shape → normalize email → reject duplicate (`409 EMAIL_TAKEN`) → PBKDF2 hash → insert `USER` → sign JWT → `201 { token, user }`.
+
+**5.2 Login** `POST /api/auth/login { email, password }`
+lookup by email → constant-time verify → on failure `401 INVALID_CREDENTIALS` (same message for unknown email and wrong password) → `200 { token, user }`.
+
+**5.3 Become organizer** `POST /api/auth/become-organizer` (auth)
+`USER → ORGANIZER`; already `ORGANIZER`/`ADMIN` returns `200` unchanged (idempotent); returns a fresh token because the role claim changed.
+
+**5.4 Create event** `POST /api/events` (auth + `ORGANIZER`|`ADMIN`)
+normalize code → check pattern → validate `startsAt` in the future, `pricePaise ≥ 0`, `seatsTotal ≥ 1` → insert with `seatsAvailable = seatsTotal`, `organizerId = actor.id` → `201`. Unique violation maps to `409 EVENT_CODE_TAKEN`.
+
+**5.5 List upcoming** `GET /api/events`
+`WHERE starts_at > now() ORDER BY starts_at ASC LIMIT 100`; sold-out events are included (the UI disables booking), so the dashboard is honest about availability.
+
+**5.6 Search** `GET /api/events/search?q=&venue=&category=&from=&to=&minPrice=&maxPrice=`
+One `EventFilter` object; `q` → `name ILIKE %q% OR venue ILIKE %q%`; `venue` → contains; `category` → equality; `from`/`to` → `starts_at` range; `minPrice`/`maxPrice` → paise range. Always composed with `starts_at > now()`. The list endpoint calls the same filter service with an empty filter.
+
+**5.7 Book** — see §3.4. Success `201`, non-bookable `409 EVENT_NOT_BOOKABLE`, per-user cap `400 TICKET_LIMIT` (>10 per request).
+
+**5.8 Cancel** `POST /api/bookings/:id/cancel` (auth, owner only)
+one statement: mark cancelled where `id = $1 AND user_id = $2 AND status = 'confirmed' AND (SELECT starts_at FROM events WHERE id = event_id) > $now`; the CTE then adds `tickets` back to `seats_available`. `0 rows` → `409 NOT_CANCELLABLE` (already cancelled, started, or not yours). Double-cancel cannot double-credit seats because the `status = 'confirmed'` predicate is inside the same statement.
+
+**5.9 Add seats** `POST /api/events/:id/add-seats { seats }` (auth, owner or admin)
+`UPDATE … SET seats_total = seats_total + $n, seats_available = seats_available + $n WHERE id = $id` — one statement, so the CHECK constraint holds.
+
+**5.10 My bookings** `GET /api/bookings/me` (auth) — bookings joined to their event, newest first. Organizer view: `GET /api/events/mine`.
+
+---
+
+## 6. Business rules as formulas
+
+Let `P` = `price_paise` at booking time, `T` = tickets, `N` = clock value at request.
+
+| Rule | Formula |
+| --- | --- |
+| Valid ticket count | `Number.isInteger(T) ∧ 1 ≤ T ≤ 10 ∧ T ≤ seats_available` |
+| Bookable event | `starts_at > N` |
+| Booking total (snapshot) | `total_paise = P × T` |
+| After booking | `seats_available' = seats_available − T` |
+| Cancellable | `status = 'confirmed' ∧ starts_at > N ∧ actor_id = booking.user_id` |
+| After cancellation | `status' = 'cancelled' ∧ cancelled_at' = N ∧ seats_available' = seats_available + T` |
+| Event code | `code' = upper(trim(code)) ∧ code' ~ ^[A-Z0-9-]{4,32}$ ∧ ∀e≠this: e.code ≠ code'` |
+| Capacity invariant | `0 ≤ seats_available ≤ seats_total` |
+| Upcoming list | `starts_at > N` |
+| Amount render | `₹ = paise / 100`, formatted `en-IN` |
+
+---
+
+## 7. UI spec
+
+### 7.1 Dashboard `/`
+
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│ gatepass        [ search events, venues… ]      My bookings  ▾ avatar│
+├──────────────────────────────────────────────────────────────────────┤
+│  Concert  Conference  Sports  Theatre  Other      From ▾  Price ▾    │
+├──────────────────────────────────────────────────────────────────────┤
+│ ┌──────────────────────┐  ┌──────────────────────┐                   │
+│ │ 14 FEB · Jaipur      │  │ 02 MAR · Jaipur      │                   │
+│ │ Neon Nights:         │  │ Founders Table 2027  │                   │
+│ │ Synthwave Live       │  │ Startup conference   │                   │
+│ │ ₹1,499 · 37 seats    │  │ ₹4,999 · Sold out    │                   │
+│ │ [ Book tickets ]     │  │ [ Sold out ]         │                   │
+│ └──────────────────────┘  └──────────────────────┘                   │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+Real copy — card meta `14 Feb 2027 · 7:00 PM · Jawahar Kala Kendra`, price `₹1,499`, scarcity `37 of 240 seats left`, disabled states `Sold out` and `Booking closed`, empty state `No events match those filters.` + `Clear filters`, list error `We couldn't load events. Retry`.
+
+### 7.2 Booking modal
+
+```
+        ┌────────────────────────────────────┐
+        │ Neon Nights: Synthwave Live     ✕ │
+        │ 14 Feb 2027 · 7:00 PM · Jaipur    │
+        │                                    │
+        │ Tickets        [ − ]  2  [ + ]     │
+        │ ₹1,499 each                        │
+        │ ─────────────────────────────────  │
+        │ Total                  ₹2,998      │
+        │ 37 seats left                      │
+        │                  [ Confirm booking]│
+        └────────────────────────────────────┘
+```
+
+Constraints surfaced live: `+` disables at `min(10, seats_available)`; server `409` re-renders inline as `Only 35 seats left — adjust your tickets.`; success replaces the modal with a check + `Booked. 2 tickets for Neon Nights.` and a `View bookings` link.
+
+### 7.3 My bookings `/bookings`
+
+Row: event name, code chip `GP-NEON-NIGHTS`, date, `2 tickets`, `₹2,998`, status pill. Action column: `Cancel` only when cancelable; otherwise `Starts in 3 days` or `Cancelled on 12 Dec`.
+
+### 7.4 Organizer console `/organizer`
+
+Table: code, name, date, `seats 37/240`, actions `Edit`, `Add seats`, `Delete`. Header action `New event`. Route guarded by role; a `USER` sees `Become an organizer` instead, which calls `POST /api/auth/become-organizer` and refreshes the session.
+
+### 7.5 States that are easy to forget
+
+| State | Where | Copy |
+| --- | --- | --- |
+| Loading | dashboard | 6 skeleton cards, no spinner |
+| Empty | dashboard | `No events match those filters.` + `Clear filters` |
+| Empty | bookings | `No bookings yet.` + `Browse events` |
+| Error | any list | `Something went wrong. Retry` |
+| 401 | any guarded page | redirect to `/login?returnTo=<path>` |
+| 403 | organizer route | `You don't manage this event.` |
+| Sold out / started | card + modal | disabled button with reason, never a silent failure |
+| Deleted event | bookings | `This event was removed.` row, cancel disabled |
+
+---
+
+## 8. Risks
+
+| Risk | Mitigation |
+| --- | --- |
+| Express-on-`workerd` hits an unsupported edge (streaming, keep-alive, `req.socket`) | Phase 1 spike deploys a hello + DB read before any domain code; `server.ts` keeps the Node path runnable; keep middleware to JSON body, routing, error handler |
+| Free plan 10 ms CPU kills auth | Workers Paid from day one; PBKDF2 iteration count documented as the reason |
+| Prisma 7.10.1 client-engine flag differs from docs (`engineType` vs `queryCompiler` preview) | Phase 1 verifies the exact generator block; fallback is explicit `previewFeatures`; worst case the adapter is used with the default engine |
+| Neon HTTP driver cannot do interactive transactions | Booking and cancellation are single CTE statements by design (D13) |
+| Event code race between two organizers | DB `UNIQUE` is the source of truth; `P2002` mapped to `409`, not pre-checked |
+| Seat oversell race | Single conditional `UPDATE … RETURNING`; integration test fires two parallel books for the last seat and asserts exactly one `201` |
+| Clock-dependent tests flake near midnight | `Clock` injected everywhere; tests pass a fixed `now` |
+| Timezone bugs | UTC in DB, ISO on the wire, single `formatIST` helper on the client, tested |
+| `localStorage` JWT readable by XSS | Documented trade-off (D7) + strict CSP, no third-party scripts, no `innerHTML`; the README states the production alternative (httpOnly cookie on one origin) |
+| Integration tests exhaust Neon branches | Schema-per-run inside one branch: `CREATE SCHEMA test_<rand>` → `prisma migrate deploy` with `?schema=` → `DROP SCHEMA` |
+| AI history not captured | `prompts/` written at the end of every work session, before closing it; reviewed in the Phase 9 audit |
+| Assessment rejects reused repo | Repo created 2026-12-11 with this file as commit #1; no history, files, or ideas carried from the previous katas |
+
+---
+
+## 9. Phased build plan
+
+| Phase | Work | Acceptance criterion |
+| --- | --- | --- |
+| **0. Foundation** | Repo, workspaces, tsconfig, ESLint/Prettier, CI skeleton, this plan | `npm test` passes in CI on an empty suite; `docs/PLAN.md` committed |
+| **1. Platform spike** | Express on Worker, one Prisma→Neon read, deployed | `curl https://<worker>/api/health` → `{ "ok": true, "db": "ok" }` from the live URL |
+| **2. Domain** | Money, code normalization, ticket validation, clock, error types — pure TDD | Every row of §6 backed by a unit test; no DB, no HTTP in this phase |
+| **3. Schema & repository** | Prisma schema, migration, constraints, repository + integration tests on a Neon schema | `prisma migrate deploy` succeeds twice (idempotent); unit + integration suites green |
+| **4. Auth** | Register, login, become-organizer, guards | `401` without token, `403` with wrong role, role change reflected in a new token |
+| **5. Events** | CRUD, ownership, search filters, `mine` | Organizer B gets `403` on organizer A's event; all six filters tested; duplicate code → `409` |
+| **6. Bookings** | `bookSeats`, `cancelBooking`, `add-seats`, `me` | Parallel double-book for the last seat yields exactly one `201`; double-cancel cannot inflate seats |
+| **7. SPA core** | Router, auth shell, dashboard, URL-synced filters, booking modal | Sold-out and started events are unbookable in the UI; filter state survives a page reload |
+| **8. SPA rest** | My bookings, organizer console, role-gated routes | Full journey from register → become organizer → create → book → cancel in one browser session |
+| **9. Finish** | Design pass (`opendesign`), a11y sweep, README, screenshots, test report, `prompts/` audit | README setup works from a clean clone; every deliverable in §10 present |
+
+---
+
+## 10. Open micro-decisions and defaults
+
+| Question | Default the agent will take |
+| --- | --- |
+| Pagination | None; `LIMIT 100` on lists, documented as a deliberate scope cut |
+| Rate limiting on login | Out of scope; noted in README as the first production hardening step |
+| Event images | None — typography and category colour carry the card; avoids stock-image licensing |
+| Toast/notification library | `sonner` |
+| Icons | `lucide-react` |
+| Forms | `react-hook-form` + shared zod schemas from `packages/shared` |
+| Client-side validation | Same zod schemas as the API, single source of truth |
+| Theme | Single light theme; no dark toggle |
+| i18n | None; INR and IST only |
+| Password reset / email verification / refresh tokens | Out of scope; README lists them as deliberate omissions |
+| Health endpoint | `GET /api/health` → `{ ok, db }` |
+| API versioning | None |
+| Coverage target | ≥ 90 % lines on `auth/`, `events/`, `bookings/` services; global number reported but not enforced |
+| Frontend tests | Vitest + Testing Library: booking modal stepper, disabled states, filter → URL sync (3 specs) |
+| `Co-authored-by:` trailer name | The actual tool used for that commit, never a generic "AI" |
+| Deadline | **Unknown** — confirm from the Cutshort message/email before planning the calendar |
+
+---
+
+## 11. Submission compliance (assessment deliverables)
+
+| Requirement | Where it lands |
+| --- | --- |
+| Public repo / bundle, fresh history | This repo, commit #1 dated 2026-12-11 |
+| README: explanation, setup (api + web), screenshots, **My AI Usage** | `README.md` |
+| Test report | `docs/test-report.md` (unit + integration summary) and the CI coverage artifact |
+| Raw AI history | `prompts/<date>-<tool>-<topic>.<ext>`, unedited, plus README mapping table |
+| TDD evidence | Three-commit rhythm (D23); `git log --oneline` reads as red → green → refactor |
+| "Admin only" endpoints | `ORGANIZER` (scoped) and `ADMIN` (platform) both satisfy the guard; README states the mapping and why the scope extension exists |
+| Optional live link | `https://gatepass.<account>.workers.dev` |
