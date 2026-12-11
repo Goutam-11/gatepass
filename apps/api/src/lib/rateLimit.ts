@@ -1,4 +1,4 @@
-import type { Request, RequestHandler } from "express";
+import type { Request, RequestHandler, Response } from "express";
 
 /** The port both adapters implement. `true` means the request is allowed. */
 export type RateLimiter = {
@@ -83,13 +83,17 @@ export function rateLimit(options: RateLimitOptions): RequestHandler {
     }
 
     if (!allowed) {
-      res
-        .status(429)
-        .set("Retry-After", String(RETRY_AFTER_SECONDS))
-        .json({ error: { code: "RATE_LIMITED", message } });
+      reject(res, message);
       return;
     }
 
     next();
   };
+}
+
+function reject(res: Response, message: string): void {
+  res
+    .status(429)
+    .set("Retry-After", String(RETRY_AFTER_SECONDS))
+    .json({ error: { code: "RATE_LIMITED", message } });
 }
