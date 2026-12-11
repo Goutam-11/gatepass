@@ -210,3 +210,247 @@ describe("event ownership (IDOR)", () => {
     );
   });
 });
+
+type SeedRow = Partial<Parameters<FakeEventRepository["seed"]>[0]> & { code: string };
+
+const CATALOGUE: SeedRow[] = [
+  {
+    code: "GP-ONE",
+    name: "Alpha Neon",
+    venue: "Jawahar Kala Kendra, Jaipur",
+    category: "concert",
+    startsAt: new Date("2027-02-01T00:00:00.000Z"),
+    pricePaise: 100000,
+    organizerId: "organizer-a",
+  },
+  {
+    code: "GP-TWO",
+    name: "Bravo Beats",
+    venue: "NSCI Dome, Mumbai",
+    category: "conference",
+    startsAt: new Date("2027-02-02T00:00:00.000Z"),
+    pricePaise: 200000,
+    organizerId: "organizer-a",
+  },
+  {
+    code: "GP-THREE",
+    name: "Charlie Cup",
+    venue: "Sawai Mansingh Stadium, Jaipur",
+    category: "sports",
+    startsAt: new Date("2027-02-03T00:00:00.000Z"),
+    pricePaise: 300000,
+    organizerId: "organizer-b",
+  },
+  {
+    code: "GP-FOUR",
+    name: "Delta Drama",
+    venue: "Kamani Auditorium, Delhi",
+    category: "theatre",
+    startsAt: new Date("2027-02-04T00:00:00.000Z"),
+    pricePaise: 400000,
+    organizerId: "organizer-b",
+  },
+  {
+    code: "GP-FIVE",
+    name: "Echo Expo",
+    venue: "Pune Convention Centre",
+    category: "other",
+    startsAt: new Date("2027-02-05T00:00:00.000Z"),
+    pricePaise: 500000,
+    organizerId: "organizer-a",
+  },
+];
+
+const PAST: SeedRow = {
+  code: "GP-PAST",
+  name: "Yesterday Fest",
+  venue: "Jawahar Kala Kendra, Jaipur",
+  startsAt: new Date("2026-01-01T00:00:00.000Z"),
+  organizerId: "organizer-a",
+};
+
+function catalogue() {
+  const context = setup();
+  for (const row of [...CATALOGUE, PAST]) {
+    context.events.seed(row);
+  }
+  return context;
+}
+
+const codes = (result: { data: { code: string }[] }) => result.data.map((event) => event.code);
+
+describe("listEvents", () => {
+  it("returns upcoming events soonest first inside the page envelope", async () => {
+    const { service } = catalogue();
+
+    const result = await service.list({});
+
+    expect(codes(result)).toEqual(["GP-ONE", "GP-TWO", "GP-THREE", "GP-FOUR", "GP-FIVE"]);
+    expect(result.meta).toEqual({ page: 1, pageSize: 12, total: 5 });
+  });
+
+  it("hides events that have already started", async () => {
+    const { service } = catalogue();
+
+    await expect(service.list({ page: "1" })).resolves.not.toMatchObject({
+      data: expect.arrayContaining([expect.objectContaining({ code: "GP-PAST" })]),
+    });
+  });
+
+  it("shares its filter vocabulary with search", async () => {
+    const { service } = catalogue();
+
+    const listed = await service.list({ q: "jaipur", category: "sports" });
+    const searched = await service.search({ q: "jaipur", category: "sports" });
+
+    expect(codes(listed)).toEqual(["GP-THREE"]);
+    expect(searched).toEqual(listed);
+  });
+});
+
+describe("searchEvents", () => {
+  it("matches q against the name or the venue, ignoring case", async () => {
+    const { service } = catalogue();
+
+    await expect(service.search({ q: "NEON" })).resolves.toMatchObject({ meta: { total: 1 } });
+    expect(codes(await service.search({ q: "NEON" }))).toEqual(["GP-ONE"]);
+    expect(codes(await service.search({ q: "jaipur" }))).toEqual(["GP-ONE", "GP-THREE"]);
+  });
+
+  it("matches a venue fragment", async () => {
+    const { service } = catalogue();
+
+    expect(codes(await service.search({ venue: "mumbai" }))).toEqual(["GP-TWO"]);
+  });
+
+  it("matches a category exactly", async () => {
+    const { service } = catalogue();
+
+    expect(codes(await service.search({ category: "sports" }))).toEqual(["GP-THREE"]);
+  });
+
+  it("matches an inclusive date window", async () => {
+    const { service } = catalogue();
+
+    expect(
+      codes(
+        await service.search({
+          from: "2027-02-02T00:00:00.000Z",
+          to: "2027-02-03T00:00:00.000Z",
+        }),
+      ),
+    ).toEqual(["GP-TWO", "GP-THREE"]);
+  });
+
+  it("matches an inclusive price window in paise", async () => {
+    const { service } = catalogue();
+
+    expect(codes(await service.search({ minPrice: "200000", maxPrice: "300000" }))).toEqual([
+      "GP-TWO",
+      "GP-THREE",
+    ]);
+  });
+
+  it("combines every filter at once", async () => {
+    const { service } = catalogue();
+
+    expect(
+      codes(
+        await service.search({
+          q: "jaipur",
+          venue: "stadium",
+          category: "sports",
+          from: "2027-02-01T00:00:00.000Z",
+          to: "2027-02-28T00:00:00.000Z",
+          minPrice: "250000",
+          maxPrice: "350000",
+        }),
+      ),
+    ).toEqual(["GP-THREE"]);
+  });
+
+  it("returns an empty first page when nothing matches", async () => {
+    const { service } = catalogue();
+
+    await expect(service.search({ q: "nothing-matches" })).resolves.toEqual({
+      data: [],
+      meta: { page: 1, pageSize: 12, total: 0 },
+    });
+  });
+});
+
+describe("pagination", () => {
+  it("defaults to a dozen per page", async () => {
+    const { service } = catalogue();
+
+    await expect(service.search({})).resolves.toMatchObject({ meta: { page: 1, pageSize: 12 } });
+  });
+
+  it("pages through the results", async () => {
+    const { service } = catalogue();
+
+    const second = await service.search({ page: "2", pageSize: "2" });
+
+    expect(codes(second)).toEqual(["GP-THREE", "GP-FOUR"]);
+    expect(second.meta).toEqual({ page: 2, pageSize: 2, total: 5 });
+  });
+
+  it("clamps a page beyond the end to the last page", async () => {
+    const { service } = catalogue();
+
+    const beyond = await service.search({ page: "99", pageSize: "2" });
+
+    expect(beyond.meta).toEqual({ page: 3, pageSize: 2, total: 5 });
+    expect(codes(beyond)).toEqual(["GP-FIVE"]);
+  });
+
+  it("clamps pageSize above the ceiling instead of refusing it", async () => {
+    const { service } = catalogue();
+
+    const oversized = await service.search({ pageSize: "500" });
+
+    expect(oversized.meta).toEqual({ page: 1, pageSize: 48, total: 5 });
+    expect(oversized.data).toHaveLength(5);
+  });
+
+  it("reads page 0 as page 1", async () => {
+    const { service } = catalogue();
+
+    await expect(service.search({ page: "0" })).resolves.toMatchObject({ meta: { page: 1 } });
+  });
+
+  it("keeps page 1 when the result set is empty", async () => {
+    const { service } = setup();
+
+    await expect(service.search({ page: "7" })).resolves.toEqual({
+      data: [],
+      meta: { page: 1, pageSize: 12, total: 0 },
+    });
+  });
+});
+
+describe("myEvents", () => {
+  it("returns only the caller's events, past ones included", async () => {
+    const { service } = catalogue();
+
+    const mine = await service.mine(ORGANIZER, {});
+
+    expect(codes(mine)).toEqual(["GP-PAST", "GP-ONE", "GP-TWO", "GP-FIVE"]);
+    expect(mine.meta).toEqual({ page: 1, pageSize: 12, total: 4 });
+  });
+
+  it("shows another organizer's events only to that organizer", async () => {
+    const { service } = catalogue();
+
+    expect(codes(await service.mine(ORGANIZER_B, {}))).toEqual(["GP-THREE", "GP-FOUR"]);
+  });
+
+  it("paginates the organizer's own list too", async () => {
+    const { service } = catalogue();
+
+    await expect(service.mine(ORGANIZER, { page: "2", pageSize: "3" })).resolves.toMatchObject({
+      data: [expect.objectContaining({ code: "GP-FIVE" })],
+      meta: { page: 2, pageSize: 3, total: 4 },
+    });
+  });
+});
