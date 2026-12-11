@@ -48,15 +48,10 @@ function consume(
 
 /** Cloudflare puts the visitor address in a header; a plain Node socket has only `req.ip`. */
 export function clientIpOf(req: Request): string {
-  const header = req.header("cf-connecting-ip");
-  if (header !== undefined && header.length > 0) {
-    return header;
-  }
+  const candidates = [req.header("cf-connecting-ip"), req.ip];
+  return candidates.find((candidate): candidate is string => nonEmpty(candidate)) ?? "unknown";
+}
 
-  const address = req.ip;
-  if (address !== undefined && address.length > 0) {
-    return address;
-  }
-
-  return "unknown";
+function nonEmpty(value: string | undefined): value is string {
+  return value !== undefined && value.length > 0;
 }
