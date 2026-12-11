@@ -1,6 +1,7 @@
 import { DomainError } from "../lib/errors.js";
 import { hashPassword } from "../lib/password.js";
 import { signAccessToken } from "../lib/tokens.js";
+import { assertPasswordStrength, normalizeEmail } from "./credentials.js";
 import {
   DuplicateEmailError,
   type AuthResult,
@@ -10,11 +11,6 @@ import {
   type RegisterInput,
   type UserRecord,
 } from "./types.js";
-
-const MIN_PASSWORD_LENGTH = 8;
-
-const INVALID_EMAIL_FIELD = { email: "is required" };
-const WEAK_PASSWORD_FIELD = { password: `must be at least ${MIN_PASSWORD_LENGTH} characters` };
 
 export function createAuthService({ users, secret }: AuthServiceDeps): AuthService {
   async function issueToken(user: UserRecord): Promise<AuthResult> {
@@ -26,7 +22,7 @@ export function createAuthService({ users, secret }: AuthServiceDeps): AuthServi
   return {
     async register({ email, password }: RegisterInput): Promise<AuthResult> {
       const normalizedEmail = normalizeEmail(email);
-      const passwordHash = await hashPassword(assertStrongPassword(password));
+      const passwordHash = await hashPassword(assertPasswordStrength(password));
 
       let user: UserRecord;
       try {
@@ -55,30 +51,4 @@ export function createAuthService({ users, secret }: AuthServiceDeps): AuthServi
 
 function toPublicUser({ id, email, role }: UserRecord): PublicUser {
   return { id, email, role };
-}
-
-function normalizeEmail(raw: unknown): string {
-  if (typeof raw !== "string") {
-    throw new DomainError("VALIDATION", "Email is required.", 400, INVALID_EMAIL_FIELD);
-  }
-
-  const email = raw.trim().toLowerCase();
-  if (email.length === 0) {
-    throw new DomainError("VALIDATION", "Email is required.", 400, INVALID_EMAIL_FIELD);
-  }
-
-  return email;
-}
-
-function assertStrongPassword(raw: unknown): string {
-  if (typeof raw !== "string" || raw.length < MIN_PASSWORD_LENGTH) {
-    throw new DomainError(
-      "VALIDATION",
-      `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
-      400,
-      WEAK_PASSWORD_FIELD,
-    );
-  }
-
-  return raw;
 }
