@@ -195,19 +195,11 @@ function requiredCategory(value: unknown): Category {
 }
 
 function requiredSeatCount(value: unknown): number {
-  if (typeof value !== "number" || !Number.isInteger(value) || value < 1) {
-    throw invalid("seatsTotal", "must be a whole number of at least 1");
-  }
-
-  return atMostInt4(value, "seatsTotal");
+  return boundedInteger(value, "seatsTotal", 1, "must be a whole number of at least 1");
 }
 
 function requiredPaise(value: unknown, field: string): number {
-  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
-    throw invalid(field, "must be a whole number of paise, zero or more");
-  }
-
-  return atMostInt4(value, field);
+  return boundedInteger(value, field, 0, "must be a whole number of paise, zero or more");
 }
 
 function futureInstant(value: unknown, now: Date): Date {
@@ -297,6 +289,19 @@ function isHttpsUrl(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+function boundedInteger(
+  value: unknown,
+  field: string,
+  minimum: number,
+  message: string,
+): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < minimum) {
+    throw invalid(field, message);
+  }
+
+  return atMostInt4(value, field);
 }
 
 function atMostInt4(value: number, field: string): number {
