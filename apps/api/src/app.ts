@@ -104,13 +104,8 @@ export function createApp(config: AppConfig): Express {
 
   app.use((error: unknown, req: Request, res: Response, _next: NextFunction) => {
     if (isDomainError(error)) {
-      res.status(error.status).json({
-        error: {
-          code: error.code,
-          message: error.message,
-          ...(error.fields === undefined ? {} : { fields: error.fields }),
-        },
-      });
+      const fields = error.fields === undefined ? {} : { fields: error.fields };
+      respondWithError(res, error.status, error.code, error.message, fields);
       return;
     }
 
@@ -118,15 +113,12 @@ export function createApp(config: AppConfig): Express {
     // oversized body). Those are the client's problem, so they keep their status
     // and a fixed message — never the parser's text, which quotes the body.
     if (isRequestError(error)) {
-      res.status(error.status).json({
-        error: {
-          code: "VALIDATION",
-          message:
-            error.status === 413
-              ? "The request body is too large."
-              : "The request body could not be read.",
-        },
-      });
+      respondWithError(
+        res,
+        error.status,
+        "VALIDATION",
+        error.status === 413 ? "The request body is too large." : "The request body could not be read.",
+      );
       return;
     }
 
@@ -136,12 +128,21 @@ export function createApp(config: AppConfig): Express {
     const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
     console.error(`unhandled error on ${req.method} ${req.path} -> ${detail}`);
 
-    res.status(500).json({
-      error: { code: "INTERNAL_ERROR", message: "Something went wrong. Try again." },
-    });
+    respondWithError(res, 500, "INTERNAL_ERROR", "Something went wrong. Try again.");
   });
 
   return app;
+}
+
+/** One envelope for every failure, so a new branch cannot invent a different shape. */
+function respondWithError(
+  res: Response,
+  status: number,
+  code: string,
+  message: string,
+  extra: Record<string, unknown> = {},
+): void {
+  res.status(status).json({ error: { code, message, ...extra } });
 }
 
 /** An error that already carries a 4xx status was caused by the request, not by us. */
