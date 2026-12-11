@@ -180,14 +180,26 @@ describe("POST /api/events", () => {
     expect(errorCode(result)).toBe("EVENT_CODE_TAKEN");
   });
 
-  it("answers 400 with a field map for an invalid body", async () => {
-    const result = await call("POST", "/api/events", {
+  it("answers 400 with the offending field in the map", async () => {
+    // Validation reports the first failing field in document order, so each
+    // case breaks exactly one field and asserts the map names it.
+    const pastDate = await call("POST", "/api/events", {
       token: tokenOrganizerA,
-      body: createBody({ startsAt: "2026-01-01T00:00:00.000Z", pricePaise: -1 }),
+      body: createBody({ startsAt: "2026-01-01T00:00:00.000Z" }),
+    });
+    const negativePrice = await call("POST", "/api/events", {
+      token: tokenOrganizerA,
+      body: createBody({ pricePaise: -1 }),
     });
 
-    expect(result.status).toBe(400);
-    expect(result.body).toMatchObject({ error: { code: "VALIDATION", fields: { pricePaise: expect.any(String) } } });
+    expect(pastDate.status).toBe(400);
+    expect(pastDate.body).toMatchObject({
+      error: { code: "VALIDATION", fields: { startsAt: expect.any(String) } },
+    });
+    expect(negativePrice.status).toBe(400);
+    expect(negativePrice.body).toMatchObject({
+      error: { code: "VALIDATION", fields: { pricePaise: expect.any(String) } },
+    });
   });
 
   it("answers 401 without a token and 403 for a USER", async () => {
@@ -250,18 +262,22 @@ describe("GET /api/events", () => {
 
 describe("GET /api/events/search", () => {
   it("resolves each filter from the query string", async () => {
-    const byName = await call("GET", "/api/events/search?q=NEON");
-    const byVenue = await call("GET", "/api/events/search?venue=mumbai");
-    const byCategory = await call("GET", "/api/events/search?category=conference");
-    const byDate = await call(
-      "GET",
-      "/api/events/search?from=2027-02-02T00:00:00.000Z&to=2027-02-02T00:00:00.000Z",
-    );
-    const byPrice = await call("GET", "/api/events/search?minPrice=150000&maxPrice=250000");
+    const cases: { query: string; codes: string[] }[] = [
+      // q is a case-insensitive contains over name OR venue.
+      { query: "q=NEON", codes: ["GP-A-ONE"] },
+      { query: "q=jaipur", codes: ["GP-A-ONE"] },
+      { query: "venue=mumbai", codes: ["GP-B-ONE"] },
+      { query: "category=conference", codes: ["GP-B-ONE"] },
+      { query: "from=2027-02-02T00:00:00.000Z&to=2027-02-02T00:00:00.000Z", codes: ["GP-B-ONE"] },
+      { query: "from=2027-02-01T00:00:00.000Z", codes: ["GP-A-ONE", "GP-B-ONE"] },
+      { query: "minPrice=150000&maxPrice=250000", codes: ["GP-B-ONE"] },
+      { query: "maxPrice=100000", codes: ["GP-A-ONE"] },
+    ];
 
-    for (const result of [byName, byVenue, byCategory, byDate, byPrice]) {
-      expect(result.status).toBe(200);
-      expect((result.body?.data as { code: string }[]).map((row) => row.code)).toEqual(["GP-B-ONE"]);
+    for (const { query, codes } of cases) {
+      const result = await call("GET", `/api/events/search?${query}`);
+      expect(result.status, query).toBe(200);
+      expect((result.body?.data as { code: string }[]).map((row) => row.code), query).toEqual(codes);
     }
   });
 
@@ -427,7 +443,7 @@ describe("IDOR — organizer B against organizer A's event", () => {
 });
 
 describe("every protected route", () => {
-  it("answers 401 without a token and 403 for a USER", async () => {
+  it("answers 401 without a token", async () => {
     const routes: { method: string; path: string; body?: unknown }[] = [
       { method: "POST", path: "/api/events", body: createBody() },
       { method: "GET", path: "/api/events/mine" },
@@ -437,16 +453,32 @@ describe("every protected route", () => {
     ];
 
     for (const route of routes) {
-      const anonymous = await call(route.method, route.path, { body: route.body });
-      expect(anonymous.status, `${route.method} ${route.path} without a token`).toBe(401);
-      expect(errorCode(anonymous), `${route.method} ${route.path} without a token`).toBe(
-        "NOT_AUTHENTICATED",
-      );
-
-      const asUser = await call(route.method, route.path, { token: tokenUser, body: route.body });
-      expect(asUser.status, `${route.method} ${route.path} as USER`).toBe(403);
-      expect(errorCode(asUser), `${route.method} ${route.path} as USER`).toBe("FORBIDDEN");
+      const result = await call(route.method, route.path, { body: route.body });
+      expect(result.status, `${route.method} ${route.path}`).toBe(401);
+      expect(errorCode(result), `${route.method} ${route.path}`).toBe("NOT_AUTHENTICATED");
     }
+  });
+
+  it("answers 403 for a USER everywhere a role or ownership is required", async () => {
+    const routes: { method: string; path: string; body?: unknown }[] = [
+      { method: "POST", path: "/api/events", body: createBody() },
+      { method: "PUT", path: `/api/events/${eventA.id}`, body: { name: "x" } },
+      { method: "DELETE", path: `/api/events/${eventA.id}` },
+      { method: "POST", path: `/api/events/${eventA.id}/add-seats`, body: { seats: 1 } },
+    ];
+
+    for (const route of routes) {
+      const result = await call(route.method, route.path, { token: tokenUser, body: route.body });
+      expect(result.status, `${route.method} ${route.path}`).toBe(403);
+      expect(errorCode(result), `${route.method} ${route.path}`).toBe("FORBIDDEN");
+    }
+  });
+
+  it("lets a USER read their own (empty) list rather than refusing them", async () => {
+    const result = await call("GET", "/api/events/mine", { token: tokenUser });
+
+    expect(result.status).toBe(200);
+    expect(result.body).toEqual({ data: [], meta: { page: 1, pageSize: 12, total: 0 } });
   });
 
   it("answers 401 for a token with a bad signature", async () => {
