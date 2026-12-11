@@ -47,7 +47,7 @@ export function createApp(config: AppConfig): Express {
     });
   });
 
-  app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  app.use((error: unknown, req: Request, res: Response, _next: NextFunction) => {
     if (isDomainError(error)) {
       res.status(error.status).json({
         error: {
@@ -59,10 +59,14 @@ export function createApp(config: AppConfig): Express {
       return;
     }
 
-    const message =
-      error instanceof Error ? error.message : "Unexpected server error.";
+    // Never echo an unexpected error's text: driver errors can embed the
+    // connection string, and this endpoint is public. The detail goes to the
+    // Worker log (visible to the account) instead of the response.
+    const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+    console.error(`unhandled error on ${req.method} ${req.path} -> ${detail}`);
+
     res.status(500).json({
-      error: { code: "INTERNAL_ERROR", message },
+      error: { code: "INTERNAL_ERROR", message: "Something went wrong. Try again." },
     });
   });
 
