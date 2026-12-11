@@ -7,6 +7,9 @@ export type RateLimitBinding = {
 
 export function createCloudflareRateLimiter(binding: RateLimitBinding): RateLimiter {
   return {
-    check: async () => true,
+    check: async (key) => {
+      const { success } = await binding.limit({ key });
+      return success;
+    },
   };
 }
