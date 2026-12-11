@@ -1,0 +1,28 @@
+{
+  "name": "@gatepass/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:studio": "prisma studio"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "1.2.2",
+    "@prisma/adapter-neon": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261209.1",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "prisma": "7.10.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

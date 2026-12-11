@@ -1,0 +1,10 @@
+# Copy to .dev.vars for `wrangler dev`, and to apps/api/.env for Node tooling.
+# Never commit real credentials.
+#
+# Use the POOLED connection string (host contains "-pooler") for the Worker at
+# runtime: the HTTP driver opens a new request per query, so a direct connection
+# string will exhaust Neon's connection budget instantly.
+DATABASE_URL=postgresql://USER:PASSWORD@ep-xxx-pooler.ap-southeast-1.aws.neon.tech/gatepass?sslmode=require
+
+# Unpooled/direct string, used only by `prisma migrate` from this machine.
+DIRECT_URL=postgresql://USER:PASSWORD@ep-xxx.ap-southeast-1.aws.neon.tech/gatepass?sslmode=require

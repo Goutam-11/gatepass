@@ -1,0 +1,15 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+  // `workerd` is mandatory here: without it the client compiles its query-
+  // compiler WASM at runtime, which workerd blocks with
+  // "Wasm code generation disallowed by embedder".
+  runtime  = "workerd"
+}
+
+// Prisma 7 removed `url` from the datasource block: the runtime connection is
+// supplied by the driver adapter, and migrations read their URL from
+// prisma.config.ts (DIRECT_URL).
+datasource db {
+  provider = "postgresql"
+}

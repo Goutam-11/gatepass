@@ -1,0 +1,17 @@
+// Gatepass Worker configuration.
+// Phase 1 intentionally omits `assets`: the SPA bundle doesn't exist yet, and the
+// API must be deployable on its own first. Phase 7 adds:
+//   "assets": {
+//     "directory": "./apps/web/dist",
+//     "not_found_handling": "single-page-application",
+//     "run_worker_first": ["/api/*"]
+//   }
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gatepass",
+  "main": "apps/api/src/worker.ts",
+  "compatibility_date": "2026-08-04",
+  "observability": {
+    "enabled": true
+  }
+}

@@ -3,10 +3,22 @@ dist/
 build/
 coverage/
 .wrangler/
+.wrangler-home/
 .dev.vars
+.dev.vars.*
+!.dev.vars.example
 .env
 .env.*
 !.env.example
 *.log
+*.tsbuildinfo
 .DS_Store
 .vite/
+
+# Local-only: npm cache (sandbox home is read-only) and scratch probes
+.npm-cache/
+.probe/
+.smoke/
+
+# Prisma client is generated (npm postinstall)
+apps/api/src/generated/

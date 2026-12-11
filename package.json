@@ -1,0 +1,25 @@
+{
+  "name": "gatepass",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "dev:api": "wrangler dev",
+    "dev:web": "npm run dev -w @gatepass/web",
+    "build:web": "npm run build -w @gatepass/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "deploy": "wrangler deploy",
+    "postinstall": "prisma generate"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "wrangler": "4.173.1"
+  }
+}
