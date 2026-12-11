@@ -8,36 +8,23 @@ import {
   type AuthService,
   type AuthServiceDeps,
   type LoginInput,
+  type NewUserRecord,
   type PublicUser,
   type RegisterInput,
   type UserRecord,
+  type UserRepository,
 } from "./types.js";
 
 export function createAuthService({ users, secret }: AuthServiceDeps): AuthService {
-  async function issueToken(user: UserRecord): Promise<AuthResult> {
-    const publicUser = toPublicUser(user);
-
-    return { token: await signAccessToken(publicUser, secret), user: publicUser };
-  }
-
   return {
     async register({ email, password }: RegisterInput): Promise<AuthResult> {
-      const normalizedEmail = normalizeEmail(email);
-      const passwordHash = await hashPassword(assertPasswordStrength(password));
+      const user = await persistNewUser(users, {
+        email: normalizeEmail(email),
+        passwordHash: await hashPassword(assertPasswordStrength(password)),
+        role: "USER",
+      });
 
-      let user: UserRecord;
-      try {
-        user = await users.create({ email: normalizedEmail, passwordHash, role: "USER" });
-      } catch (error) {
-        if (error instanceof DuplicateEmailError) {
-          throw new DomainError("EMAIL_TAKEN", "That email is already registered.", 409, {
-            email: "is already registered",
-          });
-        }
-        throw error;
-      }
-
-      return issueToken(user);
+      return issueSession(user, secret);
     },
 
     async login({ email, password }: LoginInput): Promise<AuthResult> {
@@ -51,7 +38,7 @@ export function createAuthService({ users, secret }: AuthServiceDeps): AuthServi
         throw new DomainError("INVALID_CREDENTIALS", "Invalid email or password.", 401);
       }
 
-      return issueToken(user);
+      return issueSession(user, secret);
     },
 
     async becomeOrganizer(): Promise<AuthResult> {
@@ -62,4 +49,26 @@ export function createAuthService({ users, secret }: AuthServiceDeps): AuthServi
 
 function toPublicUser({ id, email, role }: UserRecord): PublicUser {
   return { id, email, role };
+}
+
+async function issueSession(user: UserRecord, secret: string): Promise<AuthResult> {
+  const publicUser = toPublicUser(user);
+
+  return { token: await signAccessToken(publicUser, secret), user: publicUser };
+}
+
+async function persistNewUser(
+  users: UserRepository,
+  input: NewUserRecord,
+): Promise<UserRecord> {
+  try {
+    return await users.create(input);
+  } catch (error) {
+    if (error instanceof DuplicateEmailError) {
+      throw new DomainError("EMAIL_TAKEN", "That email is already registered.", 409, {
+        email: "is already registered",
+      });
+    }
+    throw error;
+  }
 }
