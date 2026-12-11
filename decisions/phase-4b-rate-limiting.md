@@ -20,15 +20,17 @@ Behaviour: `register 5/60 s`, `login 10/60 s`, keyed per client. `429` with `{ e
 
 ## Issues
 
-**The Cloudflare Rate Limiting binding was inert, and only production showed it.**
+**The Cloudflare Rate Limiting binding counted per location, and our client was not in one location.**
 
-Deployed with `REGISTER_LIMITER` at 5 per 60 s per IP, seven registrations in a row all returned `201`. The obvious suspects were run down in order:
+Deployed with `REGISTER_LIMITER` at 5 per 60 s per IP, seven registrations in a row all returned `201`. The suspects were run down in order:
 
-1. *Maybe the Worker isn't passing the bindings.* A temporary diagnostic in the adapter logged `{"key":"2409:40d4:…","outcome":{"success":true},"hasBinding":true}` — the binding existed, received the real client IP, and answered `success`.
-2. *Maybe the `namespace_id` must be an integer.* Changing it to `1001` made `wrangler deploy` **fail** with `"ratelimits[0]" bindings must have a string "namespace_id" field`, so the earlier deploys had been correct and the Worker was still running the previous version.
-3. *Maybe the counters are per-colo and merge slowly.* The docs do say limits are "approximate and apply separately in each Cloudflare location" and that "counts update in the background". So the burst was repeated as **60 parallel registrations** against a limit of 5 — 60 × `201`. The limit was then lowered to **1** and three sequential requests still all passed.
+1. *Maybe the Worker isn't passing the bindings.* A temporary diagnostic logged `{"key":"2409:40d4:…","outcome":{"success":true},"hasBinding":true}` — the binding existed, received the real client IP, and answered `success`.
+2. *Maybe `namespace_id` must be an integer.* Changing it to `1001` made `wrangler deploy` **fail** (`"ratelimits[0]" bindings must have a string "namespace_id" field`), so the earlier deploys had been correct.
+3. *Maybe it was never counting at all.* A throwaway Worker called `limit()` eight times on **one fixed key inside a single request**: `[true, true, true, true, false, false, false, false]`. It definitely counts and refuses. A second probe did the same through the `node:http` bridge the real API uses, with the same result — so neither the plan, the zone, nor the bridge was the cause.
 
-Conclusion: on this deployment the binding never refuses. A limiter that silently allows everything is worse than none, because it looks like protection.
+The difference was **where the requests ran**. The binding's counters are local to the Cloudflare location serving the request; the probe's eight calls shared one location, while our 60 parallel registrations were spread across locations. The evidence is in the response headers: `cf-ray: …-CDG` on a probe call, while `/api/health` simultaneously reported `colo: "SIN"` for the same client. A 5-per-minute budget per location, spent across several locations, never reaches 5 in any of them.
+
+So the binding worked exactly as documented — *"Rate limits that you define and enforce in your Worker are local to the Cloudflare location that your Worker runs in … These counts do not combine into one worldwide limit."* It simply cannot express "5 per minute per client, globally", which is what a credential-stuffing defense needs.
 
 **Resolution: count in Postgres.** The API already treats the database as the source of truth and already performs its critical writes as single statements, so the limiter follows the same rule:
 
@@ -50,7 +52,7 @@ Trade-offs accepted, explicitly:
 
 ## Decisions
 
-- **D29 amended:** fixed window in Postgres, not the Cloudflare binding. The binding adapter stays in the tree, explicitly marked *not wired*, because it is the documented Cloudflare path and its tests describe the contract we would return to if enforcement starts working.
+- **D29 amended:** fixed window in Postgres, not the Cloudflare binding. The binding is correct but per-location, so it cannot enforce a global budget; the adapter stays in the tree, explicitly marked *not wired*, as a complementary edge layer.
 - **Fail open, not closed.** A limiter that turns a database hiccup into a total login outage trades a small risk (abuse during an incident) for a large one (nobody can sign in).
 - **Keyed by client IP**, preferring `CF-Connecting-IP`, then `req.ip`, then the literal `unknown` — so an unidentifiable client shares one bucket instead of bypassing the limiter.
 - **`Retry-After` is a fixed 60 s.** The port exposes `check(key)`, so the middleware cannot know how much of the window remains; both budgets are 60-second windows.

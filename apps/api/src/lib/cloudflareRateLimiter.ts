@@ -1,11 +1,11 @@
 import type { RateLimiter } from "./rateLimit.js";
 
 /**
- * NOT WIRED. Kept because it is the documented Cloudflare path and its tests
- * describe the intended contract, but on this deployment the binding answered
- * `{ success: true }` for every request — 60 parallel registrations against a
- * limit of 5, and even a limit of 1. Production counts in Postgres instead; see
- * decisions/phase-4b-rate-limiting.md.
+ * NOT WIRED. The binding is correct but its counters are per Cloudflare
+ * location and never combine, so it cannot enforce a global budget: 60
+ * registrations spread across locations never tripped a 5/60s limit, while a
+ * single-request probe with a fixed key refused at the fifth call. Production
+ * counts in Postgres instead; see decisions/phase-4b-rate-limiting.md.
  */
 
 /** The shape of a Cloudflare Rate Limiting binding, kept free of `cloudflare:*` imports. */

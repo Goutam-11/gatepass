@@ -38,7 +38,7 @@ Built for the **Incubyte Software Craftsperson Apprentice assessment** (`Event T
 | D26 | Repo | Fresh repo, npm workspaces: `apps/api`, `apps/web`, `packages/shared` |
 | D27 | Git identity | `Goutam Kumar Sharma <159244984+Goutam-11@users.noreply.github.com>` |
 | D28 | Pagination | Offset pagination: `page` (1-based) + `pageSize` (default 12, max 48), response envelope `{ data, meta: { page, pageSize, total } }`, both URL-synced |
-| D29 | Rate limiting | Fixed window counted in **Postgres** (`rate_limit_windows`, single atomic upsert) behind a `RateLimiter` port: register `5/60 s` per IP, login `10/60 s` per IP. Was the Cloudflare binding until it was measured to allow every request; the binding adapter is kept, unwired |
+| D29 | Rate limiting | Fixed window counted in **Postgres** (`rate_limit_windows`, single atomic upsert) behind a `RateLimiter` port: register `5/60 s` per IP, login `10/60 s` per IP. Was the Cloudflare binding, which counts per location and so cannot express a global budget; the adapter is kept, unwired |
 | D30 | Event photography | Organizer supplies `imageUrl` (https, ≤ 2048 chars); cards render it `object-cover` with a deterministic category-coloured placeholder when absent or broken. No upload pipeline in v1 |
 
 ---
@@ -66,7 +66,7 @@ Built for the **Incubyte Software Craftsperson Apprentice assessment** (`Event T
 | Integration hosting | The local resolver cannot reach `*.aws.neon.tech`; MCP `run_sql` proves the branch is reachable server-side | Integration specs run in **CI against the `test` branch** (`br-restless-feather-bijfnvzm`), not on this machine; unit specs stay local. This amends D24's "unit only in CI" |
 | WebCrypto PBKDF2 | **100 000 iteration ceiling** in `workerd` | OWASP's 600 000 is unreachable here (runtime throws at hashing time, never in Node). Record format embeds the count so an upgrade is additive; rate limiting carries the rest |
 | Prisma unique violations | Arrive as Postgres **SQLSTATE `23505`**, not the documented `P2002` | Duplicate detection matches both codes structurally — `instanceof PrismaClientKnownRequestError` does not survive bundling either, and that combination produced a 500 on duplicate registration in production |
-| Cloudflare Rate Limiting binding | Returns `{ success: true }` for every call on this deployment — 60 parallel registrations against a limit of 5 all passed, and a limit of 1 still admitted every request | Enforcement moved to an atomic Postgres counter; the binding is declared in `wrangler.jsonc` but no longer wired. Approximate, per-colo counters were not a usable guarantee here |
+| Cloudflare Rate Limiting binding | Counts **per Cloudflare location** and never combines them: a probe proved it refuses (`[true,true,true,true,false,false,false,false]` on one key), yet 60 registrations spread across locations never tripped a 5/60 s budget. This client's requests were served from CDG and SIN within minutes (`cf-ray` vs `colo`) | Enforcement moved to an atomic Postgres counter so the budget is global. The binding is declared but not wired; it remains useful as a per-location edge layer, not as the app's guarantee |
 | Error responses | A driver error can embed the connection string | The 500 handler never echoes `error.message`; detail goes to Worker logs only. `/api/health` and `/api/auth/*` are public |
 
 ---
