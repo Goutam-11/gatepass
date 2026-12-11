@@ -145,12 +145,35 @@ function respondWithError(
   res.status(status).json({ error: { code, message, ...extra } });
 }
 
-/** An error that already carries a 4xx status was caused by the request, not by us. */
+/**
+ * Only body-parser's own failures are the caller's fault. A 4xx status is not
+ * enough evidence on its own: a driver or an upstream HTTP client can attach
+ * one, and reporting it as a body error would both mislead the caller and skip
+ * the log line the 500 path writes. `type` is body-parser's marker.
+ */
+const BODY_PARSER_TYPES = new Set([
+  "entity.parse.failed",
+  "entity.too.large",
+  "entity.verify.failed",
+  "encoding.unsupported",
+  "charset.unsupported",
+  "request.aborted",
+  "request.size.invalid",
+  "parameters.too.many",
+]);
+
 function isRequestError(error: unknown): error is { status: number } {
   if (typeof error !== "object" || error === null) {
     return false;
   }
 
-  const { status } = error as { status?: unknown };
-  return typeof status === "number" && status >= 400 && status < 500;
+  const { status, type } = error as { status?: unknown; type?: unknown };
+
+  return (
+    typeof status === "number" &&
+    status >= 400 &&
+    status < 500 &&
+    typeof type === "string" &&
+    BODY_PARSER_TYPES.has(type)
+  );
 }
