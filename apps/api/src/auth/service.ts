@@ -1,6 +1,6 @@
 import { DomainError } from "../lib/errors.js";
 import { hashPassword, verifyPassword } from "../lib/password.js";
-import { signAccessToken } from "../lib/tokens.js";
+import { signAccessToken, type Role } from "../lib/tokens.js";
 import { assertPasswordStrength, normalizeEmail } from "./credentials.js";
 import {
   DuplicateEmailError,
@@ -14,6 +14,13 @@ import {
   type UserRecord,
   type UserRepository,
 } from "./types.js";
+
+/** Becoming an organizer is a one-way promotion; a table keeps the three rows auditable. */
+const ORGANIZER_UPGRADE: Record<Role, Role> = {
+  USER: "ORGANIZER",
+  ORGANIZER: "ORGANIZER",
+  ADMIN: "ADMIN",
+};
 
 export function createAuthService({ users, secret }: AuthServiceDeps): AuthService {
   return {
@@ -47,7 +54,7 @@ export function createAuthService({ users, secret }: AuthServiceDeps): AuthServi
         throw new DomainError("NOT_AUTHENTICATED", "Your session is not valid. Sign in again.", 401);
       }
 
-      const role = user.role === "USER" ? "ORGANIZER" : user.role;
+      const role = ORGANIZER_UPGRADE[user.role];
       const promoted = role === user.role ? user : await users.updateRole(user.id, role);
 
       return issueSession(promoted, secret);
