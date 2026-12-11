@@ -5,8 +5,7 @@ import { DomainError } from "./errors.js";
  * stored record is self-describing so the iteration count can be raised later
  * without invalidating existing hashes.
  */
-const PREFIX = "pbkdf2";
-const DIGEST = "sha256";
+const RECORD_PREFIX = "pbkdf2$sha256";
 const ITERATIONS = 600_000;
 const SALT_BYTES = 16;
 const KEY_BITS = 256;
@@ -26,9 +25,9 @@ export async function hashPassword(plain: string): Promise<string> {
   }
 
   const salt = crypto.getRandomValues(new Uint8Array(SALT_BYTES));
-  const hash = await deriveKey(plain, salt, ITERATIONS);
+  const hash = await deriveHash(plain, salt, ITERATIONS);
 
-  return `${PREFIX}$${DIGEST}$${ITERATIONS}$${toBase64(salt)}$${toBase64(hash)}`;
+  return encodeRecord(ITERATIONS, salt, hash);
 }
 
 /** Returns false for anything unparseable, so a corrupt row is a failed login and not a 500. */
@@ -39,14 +38,18 @@ export async function verifyPassword(plain: string, stored: string): Promise<boo
   }
 
   try {
-    const candidate = await deriveKey(plain, record.salt, record.iterations);
+    const candidate = await deriveHash(plain, record.salt, record.iterations);
     return constantTimeEquals(candidate, record.hash);
   } catch {
     return false;
   }
 }
 
-async function deriveKey(
+function encodeRecord(iterations: number, salt: Uint8Array, hash: Uint8Array): string {
+  return `${RECORD_PREFIX}$${iterations}$${toBase64(salt)}$${toBase64(hash)}`;
+}
+
+async function deriveHash(
   plain: string,
   salt: Uint8Array,
   iterations: number,
@@ -68,15 +71,12 @@ async function deriveKey(
 }
 
 function parseRecord(stored: string): PasswordRecord | null {
-  const parts = stored.split("$");
-  if (parts.length !== 5) {
+  const marker = `${RECORD_PREFIX}$`;
+  if (!stored.startsWith(marker)) {
     return null;
   }
 
-  const [prefix, digest, iterationsText, saltText, hashText] = parts;
-  if (prefix !== PREFIX || digest !== DIGEST) {
-    return null;
-  }
+  const [iterationsText, saltText, hashText] = stored.slice(marker.length).split("$");
   if (iterationsText === undefined || saltText === undefined || hashText === undefined) {
     return null;
   }
