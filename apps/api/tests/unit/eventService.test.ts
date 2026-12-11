@@ -303,9 +303,10 @@ describe("listEvents", () => {
   it("hides events that have already started", async () => {
     const { service } = catalogue();
 
-    await expect(service.list({ page: "1" })).resolves.not.toMatchObject({
-      data: expect.arrayContaining([expect.objectContaining({ code: "GP-PAST" })]),
-    });
+    const result = await service.list({ page: "1" });
+
+    expect(codes(result)).toEqual(["GP-ONE", "GP-TWO", "GP-THREE", "GP-FOUR", "GP-FIVE"]);
+    expect(result.meta.total).toBe(5);
   });
 
   it("shares its filter vocabulary with search", async () => {

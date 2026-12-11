@@ -244,6 +244,16 @@ describe("GET /api/events", () => {
     expect((result.body?.data as { code: string }[]).map((row) => row.code)).toEqual(["GP-B-ONE"]);
   });
 
+  it("narrows a matching q with the other filters instead of ignoring them", async () => {
+    // q=bravo matches one event, so a passing first assertion proves nothing
+    // about the other filters; these two only pass if they are applied.
+    const wrongCategory = await call("GET", "/api/events?q=bravo&category=concert");
+    const tooExpensive = await call("GET", "/api/events?q=bravo&minPrice=250001");
+
+    expect(wrongCategory.body).toMatchObject({ data: [], meta: { total: 0 } });
+    expect(tooExpensive.body).toMatchObject({ data: [], meta: { total: 0 } });
+  });
+
   it("clamps pageSize and a page beyond the end", async () => {
     const oversized = await call("GET", "/api/events?pageSize=100");
     const beyond = await call("GET", "/api/events?page=99&pageSize=1");
@@ -251,6 +261,14 @@ describe("GET /api/events", () => {
     expect(oversized.body).toMatchObject({ meta: { pageSize: 48 } });
     expect(beyond.body).toMatchObject({ meta: { page: 2, pageSize: 1 } });
     expect((beyond.body?.data as { code: string }[]).map((row) => row.code)).toEqual(["GP-B-ONE"]);
+  });
+
+  it("reads a zero pageSize and a negative page as their fallbacks", async () => {
+    const zeroSize = await call("GET", "/api/events?pageSize=0");
+    const negativePage = await call("GET", "/api/events?page=-4");
+
+    expect(zeroSize.body).toMatchObject({ meta: { pageSize: 12 } });
+    expect(negativePage.body).toMatchObject({ meta: { page: 1 } });
   });
 
   it("answers 400, not 500, for a filter bound Postgres cannot store", async () => {
@@ -330,7 +348,14 @@ describe("PUT /api/events/:id", () => {
     });
 
     expect(result.status).toBe(200);
-    expect(result.body).toMatchObject({ name: "Alpha Neon (Encore)", code: "GP-A-ONE" });
+    expect(result.body).toMatchObject({
+      name: "Alpha Neon (Encore)",
+      code: "GP-A-ONE",
+      venue: eventA.venue,
+      pricePaise: eventA.pricePaise,
+      seatsTotal: eventA.seatsTotal,
+      seatsAvailable: eventA.seatsAvailable,
+    });
   });
 
   it("answers 400 for an invalid partial body", async () => {
@@ -375,6 +400,15 @@ describe("DELETE /api/events/:id", () => {
     });
 
     expect(result.status).toBe(404);
+  });
+
+  it("answers 404 on a second delete rather than 500", async () => {
+    await call("DELETE", `/api/events/${eventA.id}`, { token: tokenOrganizerA });
+
+    const again = await call("DELETE", `/api/events/${eventA.id}`, { token: tokenOrganizerA });
+
+    expect(again.status).toBe(404);
+    expect(errorCode(again)).toBe("NOT_FOUND");
   });
 });
 
