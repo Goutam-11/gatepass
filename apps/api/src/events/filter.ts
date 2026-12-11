@@ -62,7 +62,7 @@ function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (character) => `\\${character}`);
 }
 
-function containsOne(field: "name" | "venue", value: string): Record<string, unknown> {
+function containsOne(field: "name" | "venue", value: string): Prisma.EventWhereInput {
   return { [field]: { contains: escapeLike(value), mode: "insensitive" } };
 }
 
