@@ -9,7 +9,14 @@ import { registerAuthRouter } from "./auth/routes.js";
 import type { AuthLimiters, UserRepository } from "./auth/types.js";
 import { createPrisma, type PrismaHandle } from "./db/client.js";
 import { isDomainError } from "./lib/errors.js";
+import { createPostgresRateLimiter } from "./lib/postgresRateLimiter.js";
+import { createWindowCounter } from "./lib/rateLimitCounter.js";
 import { healthRouter } from "./routes/health.js";
+
+/** D29 budgets, per client and per route. */
+const REGISTER_LIMIT = 5;
+const LOGIN_LIMIT = 10;
+const LIMIT_WINDOW_SECONDS = 60;
 
 export type AppConfig = {
   /** Postgres connection string. Empty means "not configured yet" rather than a crash. */
@@ -18,7 +25,7 @@ export type AppConfig = {
   jwtSecret?: string;
   /** Test seam; production builds the repository from Prisma. */
   users?: UserRepository;
-  /** Auth rate limiters. The Worker always passes the Cloudflare adapters. */
+  /** Test seam; production builds the Postgres-backed limiters from Prisma. */
   limiters?: AuthLimiters;
 };
 
@@ -27,12 +34,37 @@ export type AppConfig = {
  * can be served by a Cloudflare Worker, a plain Node process, or a Vercel
  * function. Nothing here may import `cloudflare:*`, `node:fs`, or similar.
  */
+/**
+ * Enforced in Postgres: the native Cloudflare binding was measured to allow
+ * every request on this deployment, including 60 in parallel against a limit
+ * of 5. See decisions/phase-4b-rate-limiting.md.
+ */
+function buildLimiters(prisma: PrismaHandle): AuthLimiters {
+  const counter = createWindowCounter(prisma);
+
+  return {
+    register: createPostgresRateLimiter({
+      counter,
+      limit: REGISTER_LIMIT,
+      windowSeconds: LIMIT_WINDOW_SECONDS,
+      scope: "register",
+    }),
+    login: createPostgresRateLimiter({
+      counter,
+      limit: LOGIN_LIMIT,
+      windowSeconds: LIMIT_WINDOW_SECONDS,
+      scope: "login",
+    }),
+  };
+}
+
 export function createApp(config: AppConfig): Express {
   const prisma: PrismaHandle | null =
     config.databaseUrl.length > 0 ? createPrisma(config.databaseUrl) : null;
 
   const users = config.users ?? (prisma === null ? null : createUserRepository(prisma));
   const jwtSecret = config.jwtSecret ?? "";
+  const limiters = config.limiters ?? (prisma === null ? undefined : buildLimiters(prisma));
 
   const app = express();
   app.disable("x-powered-by");
@@ -45,7 +77,7 @@ export function createApp(config: AppConfig): Express {
       registerAuthRouter({
         users,
         secret: jwtSecret,
-        ...(config.limiters === undefined ? {} : { limiters: config.limiters }),
+        ...(limiters === undefined ? {} : { limiters }),
       }),
     );
   }
