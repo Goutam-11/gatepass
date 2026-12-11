@@ -1,0 +1,101 @@
+import type { Category } from "../generated/prisma/enums.js";
+import type { Clock } from "../lib/clock.js";
+import type { Role } from "../lib/tokens.js";
+
+/** A row as the API returns it: dates stay `Date` until the JSON boundary. */
+export type EventRecord = {
+  id: string;
+  code: string;
+  name: string;
+  venue: string;
+  category: Category;
+  startsAt: Date;
+  pricePaise: number;
+  currency: string;
+  imageUrl: string | null;
+  seatsTotal: number;
+  seatsAvailable: number;
+  organizerId: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+/** Validated create input: the only fields an organizer supplies. */
+export type EventDraft = {
+  code: string;
+  name: string;
+  venue: string;
+  category: Category;
+  startsAt: Date;
+  pricePaise: number;
+  imageUrl: string | null;
+  seatsTotal: number;
+};
+
+/** What the repository needs to insert: the draft plus the actor it belongs to. */
+export type NewEventRecord = EventDraft & { organizerId: string };
+
+/** A partial update. `seatsTotal` is deliberately absent — inventory grows through add-seats. */
+export type EventPatch = Partial<EventDraft>;
+
+/** The public search vocabulary, already parsed into typed values. */
+export type EventFilter = {
+  q?: string;
+  venue?: string;
+  category?: Category;
+  from?: Date;
+  to?: Date;
+  minPrice?: number;
+  maxPrice?: number;
+};
+
+export type PageRequest = { page: number; pageSize: number };
+
+/** What the repository is asked to match; `upcomingAfter` is the clock's now(). */
+export type EventQuery = {
+  filter: EventFilter;
+  upcomingAfter?: Date;
+  organizerId?: string;
+};
+
+export type PageWindow = { skip: number; take: number };
+
+export type EventMeta = { page: number; pageSize: number; total: number };
+
+export type EventPageResult = { data: EventRecord[]; meta: EventMeta };
+
+export type Actor = { id: string; role: Role };
+
+/**
+ * A lost race for the unique event-code index. Signalled by the repository, so
+ * the service can map it to a 409 without knowing which driver raised it.
+ */
+export class DuplicateEventCodeError extends Error {
+  constructor(code: string) {
+    super(`An event already exists with code ${code}.`);
+    this.name = "DuplicateEventCodeError";
+  }
+}
+
+export type EventRepository = {
+  create(input: NewEventRecord): Promise<EventRecord>;
+  findById(id: string): Promise<EventRecord | null>;
+  update(id: string, patch: EventPatch): Promise<EventRecord>;
+  remove(id: string): Promise<void>;
+  /** Null when the event disappeared; the caller turns that into a 404. */
+  addSeats(id: string, seats: number): Promise<EventRecord | null>;
+  count(query: EventQuery): Promise<number>;
+  page(query: EventQuery, window: PageWindow): Promise<EventRecord[]>;
+};
+
+export type EventServiceDeps = { events: EventRepository; clock: Clock };
+
+export type EventService = {
+  create(actor: Actor, input: unknown): Promise<EventRecord>;
+  list(query: unknown): Promise<EventPageResult>;
+  search(query: unknown): Promise<EventPageResult>;
+  mine(actor: Actor, query: unknown): Promise<EventPageResult>;
+  update(actor: Actor, id: string, input: unknown): Promise<EventRecord>;
+  remove(actor: Actor, id: string): Promise<void>;
+  addSeats(actor: Actor, id: string, input: unknown): Promise<EventRecord>;
+};
