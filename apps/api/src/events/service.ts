@@ -126,6 +126,10 @@ function browse(
  * Count first, then clamp, then fetch. A page past the end is a redirect to the
  * last page rather than an empty screen, and an empty result set still reports
  * page 1 so the meta object is always renderable.
+ *
+ * Two statements, so `total` can be a moment stale under a concurrent write.
+ * That is inherent to offset pagination and harmless here: the worst case is a
+ * page whose count is off by one until the next request.
  */
 async function paginate(
   events: EventRepository,

@@ -35,8 +35,12 @@ export type EventDraft = {
 /** What the repository needs to insert: the draft plus the actor it belongs to. */
 export type NewEventRecord = EventDraft & { organizerId: string };
 
-/** A partial update. `seatsTotal` is deliberately absent — inventory grows through add-seats. */
-export type EventPatch = Partial<EventDraft>;
+/**
+ * A partial update. `seatsTotal` is omitted at the type level as well as
+ * refused at the boundary: inventory grows through add-seats, and a future
+ * caller cannot move the counters by accident.
+ */
+export type EventPatch = Partial<Omit<EventDraft, "seatsTotal">>;
 
 /** The public search vocabulary, already parsed into typed values. */
 export type EventFilter = {
