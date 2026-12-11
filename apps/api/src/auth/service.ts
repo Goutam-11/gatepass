@@ -41,8 +41,16 @@ export function createAuthService({ users, secret }: AuthServiceDeps): AuthServi
       return issueSession(user, secret);
     },
 
-    async becomeOrganizer(): Promise<AuthResult> {
-      throw new Error("not implemented");
+    async becomeOrganizer(userId: string): Promise<AuthResult> {
+      const user = await users.findById(userId);
+      if (user === null) {
+        throw new DomainError("NOT_AUTHENTICATED", "Your session is not valid. Sign in again.", 401);
+      }
+
+      const role = user.role === "USER" ? "ORGANIZER" : user.role;
+      const promoted = role === user.role ? user : await users.updateRole(user.id, role);
+
+      return issueSession(promoted, secret);
     },
   };
 }
