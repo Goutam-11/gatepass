@@ -1,0 +1,95 @@
+# AGENTS.md
+
+Guidance for AI agents and humans working in this repository. Read this before changing behaviour; read [`docs/PLAN.md`](docs/PLAN.md) before changing a **decision**.
+
+## What this is
+
+**Gatepass** — an event ticket booking system: organizers publish events, customers book and cancel seats, inventory never oversells. Built for the Incubyte Software Craftsperson Apprentice assessment, which grades process as hard as features: visible TDD history, clean code, honest AI usage, reviewer-reproducible setup.
+
+Public repo: `https://github.com/Goutam-11/gatepass` · Deployed API: `https://gatepass.goutamkumar-sharmq.workers.dev`
+
+## Status
+
+| Phase | State |
+| --- | --- |
+| 0 Foundation, 1 platform spike, 2 domain, 3 schema, 4 auth, 4b rate limiting | **done** (123 tests) |
+| 5 Events CRUD + ownership + search + pagination | next |
+| 6 Bookings (atomic seat CTE) | planned |
+| 7–9 SPA, design pass, submission artifacts | planned |
+
+## Stack
+
+- **API**: Express 5 on Cloudflare Workers via the `node:http` bridge (`createServer` + `httpServerHandler` from `cloudflare:node`). Entry `apps/api/src/worker.ts`; `app.ts` is platform-free (`createApp(config)`) with Node and Vercel adapters alongside.
+- **Database**: Neon Postgres (Singapore) via Prisma **7.10.1 pinned** + `@prisma/adapter-neon` (`PrismaNeonHttp`). Generator is `prisma-client` with `runtime = "workerd"`.
+- **Tests**: Vitest 5, unit against fakes; integration reserved for CI (see "Integration tests").
+- **Web**: Vite + React 19 + Tailwind 4 — *not built yet*.
+- **API collection**: Bruno v4, OpenCollection YAML, in `gatepass-api/`.
+
+## Commands
+
+```bash
+# install (the home directory is read-only here)
+npm install --cache "$PWD/.npm-cache"
+
+# tests / types
+cd apps/api && npx vitest run
+npx tsc -p apps/api/tsconfig.json --noEmit
+
+# local Worker (needs .dev.vars with DATABASE_URL and JWT_SECRET)
+XDG_CONFIG_HOME="$PWD/.wrangler-home" npx wrangler dev --port 8788
+XDG_CONFIG_HOME="$PWD/.wrangler-home" npx wrangler deploy
+XDG_CONFIG_HOME="$PWD/.wrangler-home" npx wrangler tail --format pretty
+
+# migrations (needs DIRECT_URL; runs from the repo root)
+npx prisma migrate deploy
+npx prisma generate
+
+# API collection, from the collection root — the CLI resolves the collection
+# from the working directory, so a repo-root path argument fails
+cd gatepass-api && npm_config_cache="$PWD/../.npm-cache" npx --yes @usebruno/cli@4.4.0 run --env Production
+```
+
+### Environment quirks (all encountered the hard way)
+
+- `$HOME` is read-only: npm needs `--cache "$PWD/.npm-cache"`, wrangler needs `XDG_CONFIG_HOME="$PWD/.wrangler-home"`.
+- `apps/api/.env` (gitignored) holds `DATABASE_URL` (pooled), `DIRECT_URL` (unpooled, migrations only) and `JWT_SECRET`. `.dev.vars` mirrors the first and third for `wrangler dev`. **Never read, print or commit these.**
+- Worker secrets are set with `wrangler secret put DATABASE_URL` / `JWT_SECRET`.
+- DNS for `*.aws.neon.tech` was broken via the ISP resolver; fixed with `resolvectl dns wlp2s0 1.1.1.1 8.8.8.8`. If `prisma migrate` reports `P1001` or `fetch failed`, check DNS before suspecting the database.
+
+## Conventions
+
+- **TDD, visibly.** Every behaviour is three commits: `test: ... (red)` (run it, see it fail), `feat: ...` (green), `refactor: ...` (green). Never squash them; the rhythm is graded.
+- **Conventional Commits**, and every AI-assisted commit ends with two blank lines then a trailer naming the tool actually used:
+  `Co-authored-by: DeepSeek <noreply@deepseek.com>`
+- **One behaviour per cycle.** If a test reveals the spec is wrong, fix the spec in its own `test:` commit and say so in the message.
+- **Decisions are written, not remembered.** `docs/PLAN.md` holds the decision table (D1–D30) and is the contract; `decisions/*.md` holds the per-phase narrative including what went wrong. Changing a decision means amending the table in the same commit.
+- **Git hygiene.** `git add <explicit paths>`, never `git add -A`. If `.git/index.lock` exists, wait and retry.
+- **Errors.** Domain failures are `DomainError(code, message, status, fields?)` mapped to `{ error: { code, message, fields? } }`. Unexpected errors return a generic 500 — **never** echo `error.message`, drivers embed connection strings.
+
+## Platform ceilings (do not re-learn these)
+
+| Ceiling | Consequence |
+| --- | --- |
+| `workerd` caps PBKDF2 at **100 000** iterations | 600 000 throws `NotSupportedError` only at runtime, never in Node |
+| Prisma unique violations arrive as SQLSTATE **`23505`**, not `P2002`; `instanceof` dies in bundling | Match `error.code` structurally, accept both |
+| Neon HTTP adapter has **no interactive transactions** | Every atomic write is one statement (CTE): `UPDATE ... RETURNING` + `INSERT ... SELECT` |
+| Cloudflare Rate Limiting binding counts **per location** | Cannot be a global budget; rate limiting is counted in Postgres (`rate_limit_windows`) |
+| Batch-insert/query latency depends on **colo placement** | `placement.mode: "smart"` in `wrangler.jsonc`; `/api/health` reports `ms`, `steps`, `colo` |
+| Neon Free forbids changing `suspend_timeout_seconds` (`HTTP 412`) | First query after idle pays a compute wake |
+
+## Rate limiting
+
+Register `5/60 s` per IP, login `10/60 s` per IP, counted in Postgres, fail-open if the counter is unreachable. **Failed registrations are charged before validation**, so the Bruno collection's three register-family requests spend 3 of the 5 budget per run; a second run within a minute gets a legitimate `429`.
+
+## API collection
+
+`gatepass-api/` — Bruno v4 / OpenCollection YAML, root file `opencollection.yml`, requests are `.yml`, environments in `environments/`. Email and token are generated/captured at runtime, so no credential is committed. **Only add requests for endpoints that exist**; each phase grows the folder (`events/`, `bookings/`).
+
+## Rules for agents
+
+1. Read `docs/PLAN.md` §1 (decision table) and the relevant `decisions/` file before touching behaviour.
+2. Write the failing test first and run it. A "red" commit that was never run is a lie.
+3. Do not add API requests, README claims, or screenshots for features that are not implemented.
+4. No destructive database operations (`DROP`, `TRUNCATE`, password resets) without an explicit instruction from the human, naming the target.
+5. Never print secrets; never commit `.env`, `.dev.vars`, `.npm-cache`, `.wrangler-home`.
+6. If two agents share the repo, partition files and use explicit `git add` paths — the index is shared and staging races corrupt commits.
