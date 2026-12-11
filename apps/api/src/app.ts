@@ -9,6 +9,7 @@ import { registerAuthRouter } from "./auth/routes.js";
 import type { UserRepository } from "./auth/types.js";
 import { createPrisma, type PrismaHandle } from "./db/client.js";
 import { isDomainError } from "./lib/errors.js";
+import type { RateLimiter } from "./lib/rateLimit.js";
 import { healthRouter } from "./routes/health.js";
 
 export type AppConfig = {
@@ -18,6 +19,8 @@ export type AppConfig = {
   jwtSecret?: string;
   /** Test seam; production builds the repository from Prisma. */
   users?: UserRepository;
+  /** Auth rate limiters. The Worker always passes the Cloudflare adapters. */
+  limiters?: { register: RateLimiter; login: RateLimiter };
 };
 
 /**
