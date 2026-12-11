@@ -1,0 +1,31 @@
+info:
+  name: Health
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/health"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 200", function() {
+          expect(res.status).to.equal(200);
+        });
+
+        test("database is reachable", function() {
+          expect(res.body.ok).to.equal(true);
+          expect(res.body.db).to.equal("ok");
+        });
+
+        test("reports a numeric duration", function() {
+          expect(res.body.ms).to.be.a("number");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

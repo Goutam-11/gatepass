@@ -1,0 +1,42 @@
+info:
+  name: Become organizer
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/auth/become-organizer"
+  headers:
+    - name: Authorization
+      value: "Bearer {{token}}"
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Snapshot the token being sent so the test can prove the response
+        // carries a freshly signed one rather than echoing it back.
+        bru.setVar("tokenBeforeOrganizer", bru.getVar("token"));
+    - type: tests
+      code: |-
+        test("status is 200", function() {
+          expect(res.status).to.equal(200);
+        });
+
+        test("role is now ORGANIZER", function() {
+          expect(res.body.user.role).to.equal("ORGANIZER");
+          expect(res.body.user.email).to.equal(bru.getVar("email"));
+        });
+
+        test("returns a different token than the one sent", function() {
+          expect(res.body.token).to.be.a("string").and.not.equal(bru.getVar("tokenBeforeOrganizer"));
+        });
+    - type: after-response
+      code: |-
+        bru.setVar("token", res.body.token);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

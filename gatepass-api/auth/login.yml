@@ -1,0 +1,42 @@
+info:
+  name: Login
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/auth/login"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "email": "{{email}}",
+        "password": "bruno-test-password"
+      }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 200", function() {
+          expect(res.status).to.equal(200);
+        });
+
+        test("returns the registered account", function() {
+          expect(res.body.user.email).to.equal(bru.getVar("email"));
+          expect(res.body.user.role).to.equal("USER");
+          expect(res.body.token).to.be.a("string").and.not.equal("");
+        });
+    - type: after-response
+      code: |-
+        // Captured at runtime so no token is ever written to the repository.
+        bru.setVar("token", res.body.token);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

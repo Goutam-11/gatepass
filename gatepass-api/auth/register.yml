@@ -1,0 +1,46 @@
+info:
+  name: Register
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/auth/register"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "email": "{{email}}",
+        "password": "bruno-test-password"
+      }
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // The registration budget is per IP, so a fresh address per run keeps
+        // reruns honest and lets later requests reuse the same account.
+        if (!bru.getVar("email")) {
+          bru.setVar("email", "bruno+" + Date.now() + "@gatepass.test");
+        }
+    - type: tests
+      code: |-
+        test("status is 201", function() {
+          expect(res.status).to.equal(201);
+        });
+
+        test("returns a token and a USER account", function() {
+          expect(res.body.token).to.be.a("string").and.not.equal("");
+          expect(res.body.user.email).to.equal(bru.getVar("email"));
+          expect(res.body.user.role).to.equal("USER");
+          expect(res.body.user.id).to.be.a("string");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

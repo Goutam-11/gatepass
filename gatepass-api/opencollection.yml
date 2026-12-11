@@ -1,0 +1,15 @@
+opencollection: "1.0.0"
+
+info:
+  name: Gatepass API
+  version: "1.0.0"
+
+docs: |-
+  # Gatepass API
+
+  A Bruno (OpenCollection YAML) collection for the Gatepass API.
+
+  Pick the **Production** environment to hit the deployed Worker, or **Local**
+  for `wrangler dev` on port 8788. The auth requests are meant to run in
+  sequence: `register` creates a throwaway user, `login` captures its token,
+  and `become-organizer` spends that token.
