@@ -63,6 +63,7 @@ Built for the **Incubyte Software Craftsperson Apprentice assessment** (`Event T
 | Rate Limiting binding | native, wrangler ≥ 4.36, `period` ∈ {10, 60} s | Limits are approximate and enforced **per Cloudflare location**; strict global limits need a Durable Object |
 | Sandbox DNS | `*.aws.neon.tech` does not resolve from this machine (public DoH does answer) | `prisma migrate` cannot run here; migrations are generated locally and applied where DNS resolves — CI, or Neon's HTTPS `/sql` endpoint with an explicit resolver |
 | Neon latency | ~1.2 s per `SELECT 1` through Prisma+HTTP, measured on the deployed Worker | Profile in Phase 3 — query-compiler init, per-request client construction, region distance. `/api/health` gains a `ms` field so regressions are visible |
+| Integration hosting | The local resolver cannot reach `*.aws.neon.tech`; MCP `run_sql` proves the branch is reachable server-side | Integration specs run in **CI against the `test` branch** (`br-restless-feather-bijfnvzm`), not on this machine; unit specs stay local. This amends D24's "unit only in CI" |
 
 ---
 
