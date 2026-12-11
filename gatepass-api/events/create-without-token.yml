@@ -1,0 +1,45 @@
+info:
+  name: Create event (no token)
+  type: http
+  seq: 19
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/events"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "code": "GP-NOAUTH-{{suffixA}}",
+        "name": "Anonymous",
+        "venue": "Somewhere Jaipur",
+        "category": "other",
+        "startsAt": "{{startsAtA}}",
+        "pricePaise": 10000,
+        "seatsTotal": 10
+      }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 401", function() {
+          expect(res.status).to.equal(401);
+        });
+
+        test("code is NOT_AUTHENTICATED", function() {
+          expect(res.body.error.code).to.equal("NOT_AUTHENTICATED");
+        });
+
+        test("no event was created", function() {
+          expect(res.body.data).to.equal(undefined);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

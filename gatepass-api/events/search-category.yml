@@ -1,0 +1,36 @@
+info:
+  name: Search events (category)
+  type: http
+  seq: 12
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/events/search?category=sports"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 200", function() {
+          expect(res.status).to.equal(200);
+        });
+
+        test("every row is in the requested category", function() {
+          expect(res.body.meta.total).to.be.at.least(1);
+          res.body.data.forEach(function(row) {
+            expect(row.category).to.equal("sports");
+          });
+        });
+
+        test("finds the sports event created by this run", function() {
+          const codes = res.body.data.map(function(row) {
+            return row.code;
+          });
+          expect(codes).to.include(bru.getVar("codeC"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

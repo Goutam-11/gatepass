@@ -1,0 +1,35 @@
+info:
+  name: Delete event (other organizer is forbidden)
+  type: http
+  seq: 29
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/events/{{eventIdA}}"
+  headers:
+    - name: Authorization
+      value: "Bearer {{tokenB}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 403", function() {
+          expect(res.status).to.equal(403);
+        });
+
+        test("code is FORBIDDEN", function() {
+          expect(res.body.error.code).to.equal("FORBIDDEN");
+        });
+
+        test("the event still exists for its owner afterwards", function() {
+          // Verified by the delete that follows and by list-mine-after-delete:
+          // exactly one delete may land, so this one must not have.
+          expect(res.status).to.not.equal(204);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

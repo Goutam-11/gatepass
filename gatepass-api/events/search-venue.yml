@@ -1,0 +1,36 @@
+info:
+  name: Search events (venue)
+  type: http
+  seq: 11
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/events/search?venue=Convention Centre"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 200", function() {
+          expect(res.status).to.equal(200);
+        });
+
+        test("every row's venue contains the term", function() {
+          expect(res.body.meta.total).to.be.at.least(1);
+          res.body.data.forEach(function(row) {
+            expect(row.venue.toLowerCase()).to.include("convention centre");
+          });
+        });
+
+        test("finds the conference created by this run", function() {
+          const codes = res.body.data.map(function(row) {
+            return row.code;
+          });
+          expect(codes).to.include(bru.getVar("codeB"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

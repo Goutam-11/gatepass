@@ -1,0 +1,37 @@
+info:
+  name: Update event (unknown id)
+  type: http
+  seq: 24
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/events/00000000-0000-4000-8000-000000000000"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: "Bearer {{token}}"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Ghost Event"
+      }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 404", function() {
+          expect(res.status).to.equal(404);
+        });
+
+        test("code is NOT_FOUND", function() {
+          expect(res.body.error.code).to.equal("NOT_FOUND");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

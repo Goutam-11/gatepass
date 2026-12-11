@@ -1,0 +1,36 @@
+info:
+  name: Search events (q, mixed case)
+  type: http
+  seq: 10
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/events/search?q=nEoN nIgHtS {{suffixA}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 200", function() {
+          expect(res.status).to.equal(200);
+        });
+
+        test("matches the name case-insensitively", function() {
+          // The stored name is "Neon Nights <suffixA>"; the query above differs
+          // in case on every word, so a case-sensitive comparison returns zero.
+          expect(res.body.meta.total).to.equal(1);
+          expect(res.body.data.length).to.equal(1);
+          expect(res.body.data[0].code).to.equal(bru.getVar("codeA"));
+        });
+
+        test("returns the usual envelope", function() {
+          expect(res.body.meta.page).to.equal(1);
+          expect(res.body.meta.pageSize).to.equal(12);
+          expect(res.body.data[0].name.toLowerCase()).to.include("neon nights");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

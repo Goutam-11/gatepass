@@ -1,0 +1,67 @@
+info:
+  name: Create event (second, different category)
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/events"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: "Bearer {{token}}"
+  body:
+    type: json
+    data: |-
+      {
+        "code": "{{codeB}}",
+        "name": "{{nameB}}",
+        "venue": "Jaipur Convention Centre",
+        "category": "conference",
+        "startsAt": "{{startsAtB}}",
+        "pricePaise": 499900,
+        "seatsTotal": 120
+      }
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const suffix = String(Date.now());
+        bru.setVar("suffixB", suffix);
+        bru.setVar("codeB", "GP-FOUNDERS-" + suffix);
+        bru.setVar("nameB", "Founders Table " + suffix);
+        bru.setVar("startsAtB", new Date(Date.now() + 60 * 86400000).toISOString());
+    - type: tests
+      code: |-
+        test("status is 201", function() {
+          expect(res.status).to.equal(201);
+        });
+
+        test("differs from the first event in venue, category and price", function() {
+          expect(res.body.code).to.equal(bru.getVar("codeB"));
+          expect(res.body.venue).to.equal("Jaipur Convention Centre");
+          expect(res.body.category).to.equal("conference");
+          expect(res.body.pricePaise).to.equal(499900);
+        });
+
+        test("imageUrl is null when the field is omitted", function() {
+          expect(res.body.imageUrl).to.equal(null);
+        });
+
+        test("seatsAvailable equals seatsTotal", function() {
+          expect(res.body.seatsTotal).to.equal(120);
+          expect(res.body.seatsAvailable).to.equal(120);
+          expect(res.body.currency).to.equal("INR");
+        });
+    - type: after-response
+      code: |-
+        bru.setVar("eventIdB", res.body.id);
+        bru.setVar("startsAtCreatedB", res.body.startsAt);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

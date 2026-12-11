@@ -1,0 +1,30 @@
+info:
+  name: Delete event
+  type: http
+  seq: 32
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/events/{{eventIdA}}"
+  headers:
+    - name: Authorization
+      value: "Bearer {{token}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 204", function() {
+          expect(res.status).to.equal(204);
+        });
+
+        test("returns an empty body", function() {
+          const isEmpty = res.body === "" || res.body === null || res.body === undefined;
+          expect(isEmpty).to.equal(true);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

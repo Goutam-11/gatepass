@@ -1,0 +1,74 @@
+info:
+  name: List events (upcoming)
+  type: http
+  seq: 7
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/events"
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // The public list is "upcoming only". Comparing every row against the
+        // instant this request was built (rather than against the assertion
+        // time) keeps the check true no matter how slow the response is.
+        bru.setVar("listSentAt", new Date().toISOString());
+    - type: tests
+      code: |-
+        test("status is 200", function() {
+          expect(res.status).to.equal(200);
+        });
+
+        test("returns the { data, meta } envelope with the default page size", function() {
+          expect(res.body.data).to.be.an("array");
+          expect(res.body.meta.page).to.equal(1);
+          expect(res.body.meta.pageSize).to.equal(12);
+          expect(res.body.meta.total).to.be.a("number").and.at.least(3);
+          expect(res.body.data.length).to.equal(Math.min(12, res.body.meta.total));
+        });
+
+        test("contains only events that start after the request was sent", function() {
+          const sentAt = Date.parse(bru.getVar("listSentAt"));
+          res.body.data.forEach(function(row) {
+            expect(Date.parse(row.startsAt)).to.be.above(sentAt);
+          });
+        });
+
+        test("is ordered by startsAt ascending", function() {
+          const startsAt = res.body.data.map(function(row) {
+            return Date.parse(row.startsAt);
+          });
+          const sorted = startsAt.slice().sort(function(a, b) {
+            return a - b;
+          });
+          expect(startsAt).to.deep.equal(sorted);
+        });
+
+        test("each row carries the full event shape", function() {
+          res.body.data.forEach(function(row) {
+            expect(row).to.include.keys([
+              "id",
+              "code",
+              "name",
+              "venue",
+              "category",
+              "startsAt",
+              "pricePaise",
+              "currency",
+              "imageUrl",
+              "seatsTotal",
+              "seatsAvailable",
+              "organizerId",
+              "createdAt",
+              "updatedAt"
+            ]);
+          });
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

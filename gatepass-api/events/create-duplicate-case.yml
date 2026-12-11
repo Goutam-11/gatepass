@@ -1,0 +1,52 @@
+info:
+  name: Create event (duplicate code, different case)
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/events"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: "Bearer {{token}}"
+  body:
+    type: json
+    data: |-
+      {
+        "code": "{{lowerCodeA}}",
+        "name": "Neon Nights Clash",
+        "venue": "Jawahar Kala Kendra Jaipur",
+        "category": "concert",
+        "startsAt": "{{startsAtA}}",
+        "pricePaise": 149900,
+        "seatsTotal": 10
+      }
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Codes are normalized to upper case before the uniqueness check, so a
+        // lower-case copy of the first event's code must collide with it.
+        bru.setVar("lowerCodeA", bru.getVar("codeA").toLowerCase());
+    - type: tests
+      code: |-
+        test("status is 409", function() {
+          expect(res.status).to.equal(409);
+        });
+
+        test("code is EVENT_CODE_TAKEN", function() {
+          expect(res.body.error.code).to.equal("EVENT_CODE_TAKEN");
+        });
+
+        test("no second event was created", function() {
+          expect(res.body.data).to.equal(undefined);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

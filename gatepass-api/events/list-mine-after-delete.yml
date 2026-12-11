@@ -1,0 +1,41 @@
+info:
+  name: List my events (deleted event is gone)
+  type: http
+  seq: 33
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/events/mine"
+  headers:
+    - name: Authorization
+      value: "Bearer {{token}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 200", function() {
+          expect(res.status).to.equal(200);
+        });
+
+        test("the owned list shrank from three events to two", function() {
+          // This account created exactly three events in this run, so the total
+          // is the delete's effect: exactly one delete landed (the second
+          // organizer's 403 and the unauthenticated 401 did not).
+          expect(res.body.meta.total).to.equal(2);
+          expect(res.body.data.length).to.equal(2);
+        });
+
+        test("the deleted event is absent and the others survive", function() {
+          const codes = res.body.data.map(function(row) {
+            return row.code;
+          });
+          expect(codes).to.not.include(bru.getVar("codeA"));
+          expect(codes).to.deep.equal([bru.getVar("codeB"), bru.getVar("codeC")]);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

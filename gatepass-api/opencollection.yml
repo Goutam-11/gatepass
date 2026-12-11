@@ -12,4 +12,7 @@ docs: |-
   Pick the **Production** environment to hit the deployed Worker, or **Local**
   for `wrangler dev` on port 8788. The auth requests are meant to run in
   sequence: `register` creates a throwaway user, `login` captures its token,
-  and `become-organizer` spends that token.
+  and `become-organizer` spends it. A second organizer is registered so that
+  `events/` can prove the ownership guard against somebody who is allowed to
+  organize but does not own the event; `events/` then creates, filters, mutates
+  and deletes an event in the order its `seq` numbers give.

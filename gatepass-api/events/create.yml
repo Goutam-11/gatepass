@@ -1,0 +1,98 @@
+info:
+  name: Create event
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/events"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: "Bearer {{token}}"
+  body:
+    type: json
+    data: |-
+      {
+        "code": "{{codeA}}",
+        "name": "{{nameA}}",
+        "venue": "Jawahar Kala Kendra Jaipur",
+        "category": "concert",
+        "startsAt": "{{startsAtA}}",
+        "pricePaise": 149900,
+        "seatsTotal": 240,
+        "imageUrl": "https://images.gatepass.test/neon-nights.jpg"
+      }
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Everything searchable carries a per-run suffix. The database keeps the
+        // events of earlier runs (there is no cleanup endpoint), so a suffix is
+        // what lets this run assert an exact match rather than "one of many".
+        const suffix = String(Date.now());
+        bru.setVar("suffixA", suffix);
+        bru.setVar("codeA", "GP-NEON-" + suffix);
+        bru.setVar("nameA", "Neon Nights " + suffix);
+        bru.setVar("startsAtA", new Date(Date.now() + 30 * 86400000).toISOString());
+    - type: tests
+      code: |-
+        test("status is 201", function() {
+          expect(res.status).to.equal(201);
+        });
+
+        test("returns the event that was sent", function() {
+          expect(res.body.code).to.equal(bru.getVar("codeA"));
+          expect(res.body.name).to.equal(bru.getVar("nameA"));
+          expect(res.body.venue).to.equal("Jawahar Kala Kendra Jaipur");
+          expect(res.body.category).to.equal("concert");
+        });
+
+        test("seat inventory starts full, in INR, at the price sent", function() {
+          expect(res.body.seatsTotal).to.equal(240);
+          expect(res.body.seatsAvailable).to.equal(240);
+          expect(res.body.pricePaise).to.equal(149900);
+          expect(res.body.currency).to.equal("INR");
+        });
+
+        test("belongs to the authenticated organizer", function() {
+          expect(res.body.organizerId).to.equal(bru.getVar("userId"));
+        });
+
+        test("stores the supplied image and the timestamp sent", function() {
+          expect(res.body.imageUrl).to.equal("https://images.gatepass.test/neon-nights.jpg");
+          expect(Math.abs(Date.parse(res.body.startsAt) - Date.parse(bru.getVar("startsAtA")))).to.be.below(1000);
+          expect(res.body.createdAt).to.be.a("string");
+          expect(res.body.updatedAt).to.be.a("string");
+        });
+
+        test("carries the full event shape", function() {
+          expect(res.body).to.include.keys([
+            "id",
+            "code",
+            "name",
+            "venue",
+            "category",
+            "startsAt",
+            "pricePaise",
+            "currency",
+            "imageUrl",
+            "seatsTotal",
+            "seatsAvailable",
+            "organizerId",
+            "createdAt",
+            "updatedAt"
+          ]);
+        });
+    - type: after-response
+      code: |-
+        bru.setVar("eventIdA", res.body.id);
+        bru.setVar("startsAtCreatedA", res.body.startsAt);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

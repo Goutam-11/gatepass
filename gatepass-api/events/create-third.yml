@@ -1,0 +1,65 @@
+info:
+  name: Create event (third, different category)
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/events"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: "Bearer {{token}}"
+  body:
+    type: json
+    data: |-
+      {
+        "code": "{{codeC}}",
+        "name": "{{nameC}}",
+        "venue": "Sawai Mansingh Stadium Jaipur",
+        "category": "sports",
+        "startsAt": "{{startsAtC}}",
+        "pricePaise": 89900,
+        "seatsTotal": 500
+      }
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const suffix = String(Date.now());
+        bru.setVar("suffixC", suffix);
+        bru.setVar("codeC", "GP-DERBY-" + suffix);
+        bru.setVar("nameC", "Rajasthan Derby " + suffix);
+        bru.setVar("startsAtC", new Date(Date.now() + 90 * 86400000).toISOString());
+    - type: tests
+      code: |-
+        test("status is 201", function() {
+          expect(res.status).to.equal(201);
+        });
+
+        test("is the third distinct event of the run", function() {
+          expect(res.body.code).to.equal(bru.getVar("codeC"));
+          expect(res.body.category).to.equal("sports");
+          expect(res.body.pricePaise).to.equal(89900);
+          expect(res.body.venue).to.equal("Sawai Mansingh Stadium Jaipur");
+        });
+
+        test("seatsAvailable equals seatsTotal", function() {
+          expect(res.body.seatsTotal).to.equal(500);
+          expect(res.body.seatsAvailable).to.equal(500);
+          expect(res.body.imageUrl).to.equal(null);
+        });
+    - type: after-response
+      code: |-
+        // The date-boundary search below asks for exactly this instant, which
+        // only passes if `from` and `to` are both inclusive.
+        bru.setVar("eventIdC", res.body.id);
+        bru.setVar("startsAtCreatedC", res.body.startsAt);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

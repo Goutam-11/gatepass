@@ -1,0 +1,61 @@
+info:
+  name: Update event
+  type: http
+  seq: 20
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/events/{{eventIdA}}"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: "Bearer {{token}}"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "{{nameA2}}",
+        "pricePaise": 159900,
+        "imageUrl": "https://images.gatepass.test/neon-nights-v2.jpg"
+      }
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // A partial body: only these three fields are sent, so anything else in
+        // the response has to be the stored value surviving untouched.
+        bru.setVar("nameA2", bru.getVar("nameA") + " Reloaded");
+    - type: tests
+      code: |-
+        test("status is 200", function() {
+          expect(res.status).to.equal(200);
+        });
+
+        test("applies every field that was sent", function() {
+          expect(res.body.name).to.equal(bru.getVar("nameA2"));
+          expect(res.body.pricePaise).to.equal(159900);
+          expect(res.body.imageUrl).to.equal("https://images.gatepass.test/neon-nights-v2.jpg");
+        });
+
+        test("keeps the fields that were not sent", function() {
+          expect(res.body.code).to.equal(bru.getVar("codeA"));
+          expect(res.body.venue).to.equal("Jawahar Kala Kendra Jaipur");
+          expect(res.body.category).to.equal("concert");
+          expect(res.body.currency).to.equal("INR");
+          expect(res.body.seatsTotal).to.equal(240);
+          expect(res.body.seatsAvailable).to.equal(240);
+          expect(res.body.organizerId).to.equal(bru.getVar("userId"));
+          expect(res.body.startsAt).to.equal(bru.getVar("startsAtCreatedA"));
+        });
+
+        test("is still the same event", function() {
+          expect(res.body.id).to.equal(bru.getVar("eventIdA"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

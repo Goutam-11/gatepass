@@ -1,0 +1,48 @@
+info:
+  name: Add seats
+  type: http
+  seq: 25
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/events/{{eventIdA}}/add-seats"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: "Bearer {{token}}"
+  body:
+    type: json
+    data: |-
+      {
+        "seats": 50
+      }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 200", function() {
+          expect(res.status).to.equal(200);
+        });
+
+        test("moves seatsTotal and seatsAvailable by exactly the seats added", function() {
+          // No booking has happened, so both counters start at 240 and must end
+          // at 290 together — a one-sided update would break the invariant.
+          expect(res.body.seatsTotal).to.equal(290);
+          expect(res.body.seatsAvailable).to.equal(290);
+        });
+
+        test("returns the updated event, not a wrapper", function() {
+          expect(res.body.id).to.equal(bru.getVar("eventIdA"));
+          expect(res.body.code).to.equal(bru.getVar("codeA"));
+          expect(res.body.name).to.equal(bru.getVar("nameA2"));
+          expect(res.body.pricePaise).to.equal(159900);
+          expect(res.body.currency).to.equal("INR");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

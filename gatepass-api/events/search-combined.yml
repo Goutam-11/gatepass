@@ -1,0 +1,51 @@
+info:
+  name: Search events (all filters combined)
+  type: http
+  seq: 15
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/events/search?q=FoUnDeRs&venue=Convention Centre&category=conference&minPrice=499900&maxPrice=499900&from={{combinedFrom}}&to={{combinedTo}}"
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // A day either side of the second event, wide enough that a run started
+        // minutes earlier still lands inside it and narrow enough to exclude the
+        // other two events of this run.
+        const startsAt = Date.parse(bru.getVar("startsAtCreatedB"));
+        bru.setVar("combinedFrom", new Date(startsAt - 86400000).toISOString());
+        bru.setVar("combinedTo", new Date(startsAt + 86400000).toISOString());
+    - type: tests
+      code: |-
+        test("status is 200", function() {
+          expect(res.status).to.equal(200);
+        });
+
+        test("every filter is applied to every row", function() {
+          expect(res.body.meta.total).to.be.at.least(1);
+          const from = Date.parse(bru.getVar("combinedFrom"));
+          const to = Date.parse(bru.getVar("combinedTo"));
+          res.body.data.forEach(function(row) {
+            expect(row.category).to.equal("conference");
+            expect(row.pricePaise).to.equal(499900);
+            expect(row.venue.toLowerCase()).to.include("convention centre");
+            expect(row.name.toLowerCase()).to.include("founders");
+            expect(Date.parse(row.startsAt)).to.be.at.least(from);
+            expect(Date.parse(row.startsAt)).to.be.at.most(to);
+          });
+        });
+
+        test("finds the conference created by this run", function() {
+          const codes = res.body.data.map(function(row) {
+            return row.code;
+          });
+          expect(codes).to.include(bru.getVar("codeB"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -38,6 +38,14 @@ runtime:
           expect(res.body.user.role).to.equal("USER");
           expect(res.body.user.id).to.be.a("string");
         });
+    - type: after-response
+      code: |-
+        // The event requests need two things from this response: the caller's id
+        // (to assert `organizerId` on create) and this plain-USER token, kept
+        // before become-organizer replaces `token` with an ORGANIZER one, so the
+        // "USER role is refused" case costs no extra registration.
+        bru.setVar("userId", res.body.user.id);
+        bru.setVar("userToken", res.body.token);
 
 settings:
   encodeUrl: true

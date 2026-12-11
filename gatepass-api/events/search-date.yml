@@ -1,0 +1,37 @@
+info:
+  name: Search events (from + to, boundaries inclusive)
+  type: http
+  seq: 14
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/events/search?from={{startsAtCreatedC}}&to={{startsAtCreatedC}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 200", function() {
+          expect(res.status).to.equal(200);
+        });
+
+        test("both boundaries are inclusive", function() {
+          // `from` and `to` are the exact instant the third event starts, so the
+          // range can only contain that event if neither bound is exclusive.
+          expect(res.body.meta.total).to.equal(1);
+          expect(res.body.data[0].code).to.equal(bru.getVar("codeC"));
+        });
+
+        test("returns only rows inside the window", function() {
+          const from = Date.parse(bru.getVar("startsAtCreatedC"));
+          res.body.data.forEach(function(row) {
+            expect(Date.parse(row.startsAt)).to.be.at.least(from);
+            expect(Date.parse(row.startsAt)).to.be.at.most(from);
+          });
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

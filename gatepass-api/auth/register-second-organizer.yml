@@ -1,0 +1,54 @@
+info:
+  name: Register (second organizer)
+  type: http
+  seq: 8
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/auth/register"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "email": "{{emailB}}",
+        "password": "bruno-test-password"
+      }
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // A second, independent account. The ownership guard can only be shown
+        // to work when somebody other than the owner tries to mutate the event,
+        // so one organizer is not enough — and a fresh address per run keeps
+        // reruns from colliding on the unique email.
+        if (!bru.getVar("emailB")) {
+          bru.setVar("emailB", "bruno+b." + Date.now() + "@gatepass.test");
+        }
+    - type: tests
+      code: |-
+        test("status is 201", function() {
+          expect(res.status).to.equal(201);
+        });
+
+        test("is a different account from the first organizer", function() {
+          expect(res.body.user.email).to.equal(bru.getVar("emailB"));
+          expect(res.body.user.email).to.not.equal(bru.getVar("email"));
+          expect(res.body.user.id).to.not.equal(bru.getVar("userId"));
+          expect(res.body.user.role).to.equal("USER");
+        });
+    - type: after-response
+      code: |-
+        // Captured now rather than after the role change: `userTokenB` is the
+        // only identity this account has until become-organizer issues one.
+        bru.setVar("userIdB", res.body.user.id);
+        bru.setVar("userTokenB", res.body.token);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

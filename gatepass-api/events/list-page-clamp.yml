@@ -1,0 +1,38 @@
+info:
+  name: List events (page past the end clamps to the last page)
+  type: http
+  seq: 9
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/events?page=999999&pageSize=2"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 200", function() {
+          expect(res.status).to.equal(200);
+        });
+
+        test("honours the requested page size", function() {
+          expect(res.body.meta.pageSize).to.equal(2);
+        });
+
+        test("clamps the page to the last one instead of 404 or an empty page", function() {
+          // The three events this run creates guarantee total >= 3, so the last
+          // page of a two-row page size is at least 2 — a real clamp, not page 1.
+          const lastPage = Math.max(1, Math.ceil(res.body.meta.total / 2));
+          expect(res.body.meta.page).to.equal(lastPage);
+        });
+
+        test("the last page is not empty and never exceeds the page size", function() {
+          expect(res.body.data.length).to.be.at.least(1);
+          expect(res.body.data.length).to.be.at.most(2);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

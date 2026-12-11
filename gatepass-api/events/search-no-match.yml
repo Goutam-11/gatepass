@@ -1,0 +1,32 @@
+info:
+  name: Search events (no match)
+  type: http
+  seq: 16
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/events/search?q=zzz-{{suffixA}}-zzz"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 200", function() {
+          expect(res.status).to.equal(200);
+        });
+
+        test("an empty result set is not an error", function() {
+          expect(res.body.meta.total).to.equal(0);
+          expect(res.body.data).to.deep.equal([]);
+        });
+
+        test("still reports the requested page", function() {
+          expect(res.body.meta.page).to.equal(1);
+          expect(res.body.meta.pageSize).to.equal(12);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

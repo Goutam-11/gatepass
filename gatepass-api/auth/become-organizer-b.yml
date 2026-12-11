@@ -1,0 +1,39 @@
+info:
+  name: Become organizer (second organizer)
+  type: http
+  seq: 9
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/auth/become-organizer"
+  headers:
+    - name: Authorization
+      value: "Bearer {{userTokenB}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 200", function() {
+          expect(res.status).to.equal(200);
+        });
+
+        test("role is now ORGANIZER", function() {
+          expect(res.body.user.role).to.equal("ORGANIZER");
+          expect(res.body.user.id).to.equal(bru.getVar("userIdB"));
+        });
+
+        test("returns a different token than the one sent", function() {
+          expect(res.body.token).to.be.a("string").and.not.equal(bru.getVar("userTokenB"));
+        });
+    - type: after-response
+      code: |-
+        // An organizer, but not the owner of anything: every mutation it
+        // attempts against A's event must come back 403.
+        bru.setVar("tokenB", res.body.token);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

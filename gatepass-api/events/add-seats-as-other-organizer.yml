@@ -1,0 +1,42 @@
+info:
+  name: Add seats (other organizer is forbidden)
+  type: http
+  seq: 26
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/events/{{eventIdA}}/add-seats"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: "Bearer {{tokenB}}"
+  body:
+    type: json
+    data: |-
+      {
+        "seats": 5
+      }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 403", function() {
+          expect(res.status).to.equal(403);
+        });
+
+        test("code is FORBIDDEN", function() {
+          expect(res.body.error.code).to.equal("FORBIDDEN");
+        });
+
+        test("the event is not returned", function() {
+          expect(res.body.data).to.equal(undefined);
+          expect(res.body.id).to.equal(undefined);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

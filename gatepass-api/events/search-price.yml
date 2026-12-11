@@ -1,0 +1,39 @@
+info:
+  name: Search events (minPrice + maxPrice)
+  type: http
+  seq: 13
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/events/search?minPrice=499900&maxPrice=499900"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 200", function() {
+          expect(res.status).to.equal(200);
+        });
+
+        test("every row is priced exactly at the bounds", function() {
+          // An inclusive range whose ends are equal: only the ₹4,999 conference
+          // (499900 paise) qualifies, and its price is a number, not a float.
+          expect(res.body.meta.total).to.be.at.least(1);
+          res.body.data.forEach(function(row) {
+            expect(row.pricePaise).to.equal(499900);
+            expect(row.pricePaise % 1).to.equal(0);
+          });
+        });
+
+        test("finds the conference created by this run", function() {
+          const codes = res.body.data.map(function(row) {
+            return row.code;
+          });
+          expect(codes).to.include(bru.getVar("codeB"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
