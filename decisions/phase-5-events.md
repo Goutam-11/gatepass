@@ -4,7 +4,7 @@
 
 ## Implemented
 
-Six behaviours, each its own red → green → refactor cycle, then two defect cycles and the collection: 26 commits. An independent review afterwards added four fix cycles and two coverage commits, so the phase is 40 commits in `b479c45..HEAD`:
+Six behaviours, each its own red → green → refactor cycle, then two defect cycles and the collection: 26 commits. An independent review afterwards added four fix cycles and two coverage commits, so the phase is 40 commits in `b479c45..HEAD` before this record:
 
 | Behaviour | Red | Green | Refactor |
 | --- | --- | --- | --- |
