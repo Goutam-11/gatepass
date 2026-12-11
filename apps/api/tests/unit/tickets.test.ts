@@ -6,8 +6,16 @@ describe("assertValidTicketCount", () => {
     expect(assertValidTicketCount(tickets, 100)).toBe(tickets);
   });
 
-  it("accepts the whole remaining inventory", () => {
-    expect(assertValidTicketCount(37, 37)).toBe(37);
+  it("accepts the whole remaining inventory when it is within the cap", () => {
+    expect(assertValidTicketCount(7, 7)).toBe(7);
+  });
+
+  it("refuses to drain an event above the cap, even when inventory allows it", () => {
+    // 37 seats left does not make 37 tickets a legal request: the per-booking
+    // cap is a policy limit, so it is reported ahead of availability.
+    expect(() => assertValidTicketCount(37, 37)).toThrowError(
+      expect.objectContaining({ code: "TICKET_LIMIT" }),
+    );
   });
 
   it("accepts the per-booking cap exactly", () => {
