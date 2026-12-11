@@ -7,13 +7,19 @@ import { DomainError } from "./errors.js";
  */
 export const MAX_TICKETS_PER_BOOKING = 10;
 
+const isWholeNumberAtLeastOne = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 1;
+
+const seatsLeft = (count: number): string =>
+  `Only ${count} ${count === 1 ? "seat" : "seats"} left.`;
+
 /**
  * Validates a requested ticket count against an event's remaining inventory.
  * Order matters: the caller can fix a policy breach, but cannot conjure seats,
  * so a policy breach is reported before an availability breach.
  */
 export function assertValidTicketCount(tickets: unknown, seatsAvailable: number): number {
-  if (typeof tickets !== "number" || !Number.isInteger(tickets) || tickets < 1) {
+  if (!isWholeNumberAtLeastOne(tickets)) {
     throw new DomainError("TICKET_INVALID_COUNT", "Tickets must be a whole number of at least 1.", 400, {
       tickets: "must be an integer >= 1",
     });
@@ -33,12 +39,9 @@ export function assertValidTicketCount(tickets: unknown, seatsAvailable: number)
   }
 
   if (tickets > seatsAvailable) {
-    throw new DomainError(
-      "SEATS_INSUFFICIENT",
-      `Only ${seatsAvailable} ${seatsAvailable === 1 ? "seat" : "seats"} left.`,
-      409,
-      { tickets: `must be <= ${seatsAvailable}` },
-    );
+    throw new DomainError("SEATS_INSUFFICIENT", seatsLeft(seatsAvailable), 409, {
+      tickets: `must be <= ${seatsAvailable}`,
+    });
   }
 
   return tickets;
