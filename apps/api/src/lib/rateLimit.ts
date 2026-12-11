@@ -10,8 +10,28 @@ export type MemoryRateLimiterOptions = {
   now?: () => number;
 };
 
+type Window = { count: number; resetAt: number };
+
 export function createMemoryRateLimiter(options: MemoryRateLimiterOptions): RateLimiter {
+  const { limit, windowMs, now = Date.now } = options;
+  const windows = new Map<string, Window>();
+
   return {
-    check: async () => true,
+    check: async (key) => {
+      const at = now();
+      const window = windows.get(key);
+
+      if (window === undefined || at >= window.resetAt) {
+        windows.set(key, { count: 1, resetAt: at + windowMs });
+        return true;
+      }
+
+      if (window.count >= limit) {
+        return false;
+      }
+
+      window.count += 1;
+      return true;
+    },
   };
 }
