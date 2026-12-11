@@ -168,3 +168,21 @@ describe("createEventRepository().update", () => {
     ).resolves.toBeNull();
   });
 });
+
+describe("createEventRepository().page", () => {
+  it("breaks ties on startsAt with the id, so pages cannot overlap", async () => {
+    const calls: { orderBy?: unknown }[] = [];
+    const prisma = {
+      event: {
+        findMany: (args: { orderBy?: unknown }) => {
+          calls.push(args);
+          return Promise.resolve([]);
+        },
+      },
+    } as unknown as PrismaHandle;
+
+    await createEventRepository(prisma).page({ filter: {} }, { skip: 0, take: 12 });
+
+    expect(calls[0]?.orderBy).toEqual([{ startsAt: "asc" }, { id: "asc" }]);
+  });
+});
