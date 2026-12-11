@@ -49,8 +49,8 @@ export function createEventRepository(prisma: PrismaHandle): EventRepository {
     },
 
     async addSeats(id: string, seats: number): Promise<EventRecord | null> {
-      try {
-        const row = await prisma.event.update({
+      const row = await nullWhenMissing(() =>
+        prisma.event.update({
           where: { id },
           data: {
             // Two increments in one UPDATE: the CHECK constraint sees a single
@@ -58,16 +58,10 @@ export function createEventRepository(prisma: PrismaHandle): EventRepository {
             seatsTotal: { increment: seats },
             seatsAvailable: { increment: seats },
           },
-        });
+        }),
+      );
 
-        return toRecord(row);
-      } catch (error) {
-        if (isMissingRecord(error)) {
-          return null;
-        }
-
-        throw error;
-      }
+      return row === null ? null : toRecord(row);
     },
     async count(query): Promise<number> {
       return prisma.event.count({ where: buildEventWhere(query) });
@@ -102,6 +96,23 @@ async function translateDuplicateCode<T>(code: string, write: () => Promise<T>):
   }
 }
 
+
+/**
+ * A row that vanished between the ownership read and the write is the caller's
+ * desired end state, not a 500 — both writes that can meet that race say so
+ * through here.
+ */
+async function nullWhenMissing<T>(write: () => Promise<T>): Promise<T | null> {
+  try {
+    return await write();
+  } catch (error) {
+    if (isMissingRecord(error)) {
+      return null;
+    }
+
+    throw error;
+  }
+}
 
 function toRecord({
   id,
