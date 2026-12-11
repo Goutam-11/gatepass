@@ -1,4 +1,5 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
+import { DomainError } from "../lib/errors.js";
 import { verifyAccessToken, type AccessTokenClaims, type Role } from "../lib/tokens.js";
 
 const BEARER_PREFIX = "Bearer ";
@@ -15,6 +16,16 @@ export function authenticate(secret: string): RequestHandler {
     req.user = { id: claims.sub, role: claims.role, email: claims.email };
     next();
   };
+}
+
+/** For handlers mounted behind `authenticate`: the user is guaranteed, the type is not. */
+export function currentUser(req: Request): NonNullable<Request["user"]> {
+  const user = req.user;
+  if (user === undefined) {
+    throw new DomainError("NOT_AUTHENTICATED", SESSION_INVALID, 401);
+  }
+
+  return user;
 }
 
 export function requireRole(...roles: Role[]): RequestHandler {

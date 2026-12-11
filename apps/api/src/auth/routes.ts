@@ -1,6 +1,5 @@
 import { Router, type Request } from "express";
-import { DomainError } from "../lib/errors.js";
-import { authenticate } from "./guard.js";
+import { authenticate, currentUser } from "./guard.js";
 import { createAuthService } from "./service.js";
 import type { AuthServiceDeps, RegisterInput } from "./types.js";
 
@@ -18,7 +17,7 @@ export function registerAuthRouter(deps: AuthServiceDeps): Router {
   });
 
   router.post("/become-organizer", authenticate(deps.secret), async (req, res) => {
-    res.json(await auth.becomeOrganizer(callerId(req)));
+    res.json(await auth.becomeOrganizer(currentUser(req).id));
   });
 
   return router;
@@ -34,12 +33,4 @@ function credentialsOf(req: Request): RegisterInput {
   const { email, password } = body as Record<string, unknown>;
 
   return { email, password };
-}
-
-function callerId(req: Request): string {
-  if (req.user === undefined) {
-    throw new DomainError("NOT_AUTHENTICATED", "Your session is not valid. Sign in again.", 401);
-  }
-
-  return req.user.id;
 }
