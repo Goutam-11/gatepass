@@ -1,24 +1,12 @@
 import type { Event as EventModel } from "../generated/prisma/client.js";
 import type { PrismaHandle } from "../db/client.js";
+import { isUniqueViolation } from "../lib/prismaErrors.js";
 import {
   DuplicateEventCodeError,
   type EventRecord,
   type EventRepository,
   type NewEventRecord,
 } from "./types.js";
-
-/**
- * Both unique codes are accepted: through the Neon HTTP driver adapter the
- * Postgres SQLSTATE `23505` is what actually arrives, while `P2002` is what
- * Prisma documents and may raise itself. See auth/repository.ts for the
- * production incident that made this structural match necessary.
- */
-const UNIQUE_VIOLATION_CODES = new Set(["23505", "P2002"]);
-
-const isUniqueViolation = (error: unknown): boolean =>
-  typeof error === "object" &&
-  error !== null &&
-  UNIQUE_VIOLATION_CODES.has(String((error as { code?: unknown }).code));
 
 export function createEventRepository(prisma: PrismaHandle): EventRepository {
   return {
