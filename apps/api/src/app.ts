@@ -13,6 +13,7 @@ import { registerEventRouter } from "./events/routes.js";
 import type { EventRepository } from "./events/types.js";
 import { systemClock, type Clock } from "./lib/clock.js";
 import { isDomainError } from "./lib/errors.js";
+import { isBodyParserError } from "./lib/httpErrors.js";
 import { createPostgresRateLimiter } from "./lib/postgresRateLimiter.js";
 import { createWindowCounter } from "./lib/rateLimitCounter.js";
 import { healthRouter } from "./routes/health.js";
@@ -112,7 +113,7 @@ export function createApp(config: AppConfig): Express {
     // body-parser attaches a 4xx status to its own failures (malformed JSON,
     // oversized body). Those are the client's problem, so they keep their status
     // and a fixed message — never the parser's text, which quotes the body.
-    if (isRequestError(error)) {
+    if (isBodyParserError(error)) {
       respondWithError(
         res,
         error.status,
@@ -145,35 +146,4 @@ function respondWithError(
   res.status(status).json({ error: { code, message, ...extra } });
 }
 
-/**
- * Only body-parser's own failures are the caller's fault. A 4xx status is not
- * enough evidence on its own: a driver or an upstream HTTP client can attach
- * one, and reporting it as a body error would both mislead the caller and skip
- * the log line the 500 path writes. `type` is body-parser's marker.
- */
-const BODY_PARSER_TYPES = new Set([
-  "entity.parse.failed",
-  "entity.too.large",
-  "entity.verify.failed",
-  "encoding.unsupported",
-  "charset.unsupported",
-  "request.aborted",
-  "request.size.invalid",
-  "parameters.too.many",
-]);
 
-function isRequestError(error: unknown): error is { status: number } {
-  if (typeof error !== "object" || error === null) {
-    return false;
-  }
-
-  const { status, type } = error as { status?: unknown; type?: unknown };
-
-  return (
-    typeof status === "number" &&
-    status >= 400 &&
-    status < 500 &&
-    typeof type === "string" &&
-    BODY_PARSER_TYPES.has(type)
-  );
-}
