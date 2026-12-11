@@ -120,3 +120,41 @@ describe("buildEventWhere", () => {
     });
   });
 });
+
+/**
+ * Prisma's `contains` becomes `ILIKE '%' || $1 || '%'`, so a raw percent or
+ * underscore in user input is a wildcard: q=% would match the whole catalogue.
+ * Escaping keeps a literal search literal (found against the deployed Worker,
+ * where q=% returned every upcoming event).
+ */
+describe("buildEventWhere — literal text", () => {
+  it("escapes LIKE wildcards in q and venue", () => {
+    expect(buildEventWhere({ filter: { q: "100% Live" } })).toEqual({
+      AND: [
+        {
+          OR: [
+            { name: { contains: "100\\% Live", mode: "insensitive" } },
+            { venue: { contains: "100\\% Live", mode: "insensitive" } },
+          ],
+        },
+      ],
+    });
+
+    expect(buildEventWhere({ filter: { venue: "hall_a" } })).toEqual({
+      AND: [{ venue: { contains: "hall\\_a", mode: "insensitive" } }],
+    });
+  });
+
+  it("escapes the escape character itself", () => {
+    expect(buildEventWhere({ filter: { q: "back\\slash" } })).toEqual({
+      AND: [
+        {
+          OR: [
+            { name: { contains: "back\\\\slash", mode: "insensitive" } },
+            { venue: { contains: "back\\\\slash", mode: "insensitive" } },
+          ],
+        },
+      ],
+    });
+  });
+});
