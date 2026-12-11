@@ -13,9 +13,9 @@ Built for the **Incubyte Software Craftsperson Apprentice assessment** (`Event T
 | D1 | API host | **Cloudflare Workers**, Express 5 through the `node:http` compatibility layer (`createServer` + `httpServerHandler`) |
 | D2 | SPA host | **Same Worker** via Static Assets (`assets.directory`), one origin, no CORS |
 | D3 | Portability seam | API is a `createApp(): Express` factory with zero platform imports; thin adapters `worker.ts`, `server.ts`, `vercel.ts` |
-| D4 | Persistence | **Prisma 7.10.1 pinned** + `@prisma/adapter-neon@7.10.1` + `@neondatabase/serverless@1.2.2` |
-| D5 | Database | **Neon Free**, one project, `databases/url` pooled for runtime, unpooled for migrations, schema-per-run for integration tests |
-| D6 | Test boundary | Vitest; service unit tests against **faked repositories**; thin integration suite against a Neon schema |
+| D4 | Persistence | **Prisma 7.10.1 pinned**, generator `provider = "prisma-client"` + `runtime = "workerd"` + `output = ../src/generated/prisma`; `@prisma/adapter-neon@7.10.1` using **`PrismaNeonHttp`** (stateless HTTP — `PrismaNeon`'s WebSocket pool cannot outlive a request in Workers) |
+| D5 | Database | **Neon Free**, one project: the **pooled** (`-pooler`) URL is the Worker secret; the **direct** URL is used only by `prisma migrate` via `prisma.config.ts`; integration tests run on a dedicated `test` branch and truncate between tests |
+| D6 | Test boundary | Vitest; service unit tests against **faked repositories**; thin integration suite on the `test` branch |
 | D7 | Auth | Single JWT access token, 24 h, `Authorization: Bearer`, persisted in `localStorage`, signed with `jose` |
 | D8 | Password hashing | **PBKDF2-SHA256 via WebCrypto `deriveBits`, 600 000 iterations**, 16-byte salt (no native bcrypt/argon2 exists in `workerd`) |
 | D9 | Roles | `USER`, `ORGANIZER`, `ADMIN` — `ADMIN` is platform-wide, `ORGANIZER` is scoped to owned events |
@@ -37,6 +37,9 @@ Built for the **Incubyte Software Craftsperson Apprentice assessment** (`Event T
 | D25 | AI trail | Raw, unedited session exports in `prompts/`, one file per session, plus a README table mapping session → work, plus `Co-authored-by:` trailers |
 | D26 | Repo | Fresh repo, npm workspaces: `apps/api`, `apps/web`, `packages/shared` |
 | D27 | Git identity | `Goutam Kumar Sharma <159244984+Goutam-11@users.noreply.github.com>` |
+| D28 | Pagination | Offset pagination: `page` (1-based) + `pageSize` (default 12, max 48), response envelope `{ data, meta: { page, pageSize, total } }`, both URL-synced |
+| D29 | Rate limiting | Cloudflare **Rate Limiting binding** behind a `RateLimiter` port: login `10/60 s` per IP, register `5/60 s` per IP, `POST /book` `20/60 s` per user; in-memory fake in unit tests |
+| D30 | Event photography | Organizer supplies `imageUrl` (https, ≤ 2048 chars); cards render it `object-cover` with a deterministic category-coloured placeholder when absent or broken. No upload pipeline in v1 |
 
 ---
 
@@ -54,6 +57,10 @@ Built for the **Incubyte Software Craftsperson Apprentice assessment** (`Event T
 | Neon Free | 100 projects, 10 branches/project, 100 CU-hours, 1 GB storage | Integration tests use **schema-per-run**, not branch-per-run |
 | Prisma | `prisma@latest` is currently `8.0.0-rc.42`; `@prisma/client@latest` is `7.10.1` | **Pin everything to 7.10.1**; `@prisma/adapter-neon@7.10.1` matches |
 | Docker / psql | Not installed | All DB work goes through Neon + Prisma CLI; no local Postgres |
+| Prisma runtime | `runtime = "workerd"` is mandatory | Without it the client compiles query-compiler WASM at runtime and workerd rejects it (`Wasm code generation disallowed by embedder`) |
+| Prisma transactions | `PrismaNeonHttp.startTransaction()` rejects | Interactive transactions are unavailable by design; D13's CTE statements are the only write path for inventory |
+| Worker bundle (Phase 1) | **1.59 MB gzip**, 54 ms startup | Free-plan cap is 3 MB gzip; Prisma's `compilerBuild = "small"` is the lever if the bundle grows |
+| Rate Limiting binding | native, wrangler ≥ 4.36, `period` ∈ {10, 60} s | Limits are approximate and enforced **per Cloudflare location**; strict global limits need a Durable Object |
 
 ---
 
@@ -189,6 +196,7 @@ model Event {
   startsAt       DateTime                                // timestamptz
   pricePaise     Int
   currency       String   @default("INR")
+  imageUrl       String?                                 // D30, https, ≤ 2048 chars
   seatsTotal     Int
   seatsAvailable Int
   organizerId    String
@@ -379,6 +387,12 @@ Table: code, name, date, `seats 37/240`, actions `Edit`, `Add seats`, `Delete`. 
 | Sold out / started | card + modal | disabled button with reason, never a silent failure |
 | Deleted event | bookings | `This event was removed.` row, cancel disabled |
 
+### 7.6 Pagination and imagery (D28, D30)
+
+Every list response is `{ data, meta: { page, pageSize, total } }`. The dashboard renders `Showing 1–12 of 47 events` with `Prev / Next` and a page-size selector (`12 / 24 / 48`); `page` and `pageSize` live in the URL so a filtered, paged view is shareable. Out-of-range pages clamp to the last page rather than 404.
+
+Cards lead with `imageUrl` at a 16:9 fixed ratio (`object-cover`, `aspect-video`). When `imageUrl` is absent, or the browser fires `onError`, the card falls back to a deterministic gradient keyed by category plus the category label — never a broken-image icon, never layout shift.
+
 ---
 
 ## 8. Risks
@@ -394,7 +408,9 @@ Table: code, name, date, `seats 37/240`, actions `Edit`, `Add seats`, `Delete`. 
 | Clock-dependent tests flake near midnight | `Clock` injected everywhere; tests pass a fixed `now` |
 | Timezone bugs | UTC in DB, ISO on the wire, single `formatIST` helper on the client, tested |
 | `localStorage` JWT readable by XSS | Documented trade-off (D7) + strict CSP, no third-party scripts, no `innerHTML`; the README states the production alternative (httpOnly cookie on one origin) |
-| Integration tests exhaust Neon branches | Schema-per-run inside one branch: `CREATE SCHEMA test_<rand>` → `prisma migrate deploy` with `?schema=` → `DROP SCHEMA` |
+| Integration tests pollute data | A dedicated `test` branch of the Neon project; every test file truncates `Booking`, `Event`, `User` (`RESTART IDENTITY CASCADE`) in `beforeEach`, and integration specs run serially |
+| Prisma client crashes in `workerd` with a WASM error | `runtime = "workerd"` in the generator block is verified by the deployed Worker in Phase 1, before any model exists |
+| Rate limits are per-location and approximate | Documented in the README; the limiter is a port with an in-memory fake, so a Durable-Object implementation can replace it without touching route code |
 | AI history not captured | `prompts/` written at the end of every work session, before closing it; reviewed in the Phase 9 audit |
 | Assessment rejects reused repo | Repo created 2026-12-11 with this file as commit #1; no history, files, or ideas carried from the previous katas |
 
@@ -405,10 +421,10 @@ Table: code, name, date, `seats 37/240`, actions `Edit`, `Add seats`, `Delete`. 
 | Phase | Work | Acceptance criterion |
 | --- | --- | --- |
 | **0. Foundation** | Repo, workspaces, tsconfig, ESLint/Prettier, CI skeleton, this plan | `npm test` passes in CI on an empty suite; `docs/PLAN.md` committed |
-| **1. Platform spike** | Express on Worker, one Prisma→Neon read, deployed | `curl https://<worker>/api/health` → `{ "ok": true, "db": "ok" }` from the live URL |
+| **1. Platform spike** | Express on Worker, one Prisma→Neon read, deployed | ✅ **Done 2026-12-11** — `https://gatepass.goutamkumar-sharmq.workers.dev/api/health` returns `503 {"ok":false,"db":"unconfigured"}` until the secret lands; then `{"ok":true,"db":"ok"}` |
 | **2. Domain** | Money, code normalization, ticket validation, clock, error types — pure TDD | Every row of §6 backed by a unit test; no DB, no HTTP in this phase |
 | **3. Schema & repository** | Prisma schema, migration, constraints, repository + integration tests on a Neon schema | `prisma migrate deploy` succeeds twice (idempotent); unit + integration suites green |
-| **4. Auth** | Register, login, become-organizer, guards | `401` without token, `403` with wrong role, role change reflected in a new token |
+| **4. Auth** | Register, login, become-organizer, guards, rate limiting | `401` without token, `403` with wrong role, role change reflected in a new token; the 11th login attempt in a minute returns `429` |
 | **5. Events** | CRUD, ownership, search filters, `mine` | Organizer B gets `403` on organizer A's event; all six filters tested; duplicate code → `409` |
 | **6. Bookings** | `bookSeats`, `cancelBooking`, `add-seats`, `me` | Parallel double-book for the last seat yields exactly one `201`; double-cancel cannot inflate seats |
 | **7. SPA core** | Router, auth shell, dashboard, URL-synced filters, booking modal | Sold-out and started events are unbookable in the UI; filter state survives a page reload |
@@ -421,9 +437,10 @@ Table: code, name, date, `seats 37/240`, actions `Edit`, `Add seats`, `Delete`. 
 
 | Question | Default the agent will take |
 | --- | --- |
-| Pagination | None; `LIMIT 100` on lists, documented as a deliberate scope cut |
-| Rate limiting on login | Out of scope; noted in README as the first production hardening step |
-| Event images | None — typography and category colour carry the card; avoids stock-image licensing |
+| Pagination page size | Default 12, max 48; `pageSize` outside `{12,24,48}` clamps to 12 |
+| Rate limiter thresholds | login 10/60 s per IP, register 5/60 s per IP, book 20/60 s per user; a `429` carries `Retry-After` |
+| Placeholder palette | One Tailwind gradient per category; no third-party image services, no stock photography in the repo |
+| Search result cap | Hard `LIMIT 100` per filter query regardless of page size, documented as the ceiling where a trigram index becomes the next step |
 | Toast/notification library | `sonner` |
 | Icons | `lucide-react` |
 | Forms | `react-hook-form` + shared zod schemas from `packages/shared` |
