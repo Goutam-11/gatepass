@@ -41,7 +41,14 @@ export function createApp(config: AppConfig): Express {
 
   app.use("/api", healthRouter(prisma));
   if (users !== null && jwtSecret.length > 0) {
-    app.use("/api/auth", registerAuthRouter({ users, secret: jwtSecret }));
+    app.use(
+      "/api/auth",
+      registerAuthRouter({
+        users,
+        secret: jwtSecret,
+        ...(config.limiters === undefined ? {} : { limiters: config.limiters }),
+      }),
+    );
   }
 
   app.use((_req: Request, res: Response) => {
