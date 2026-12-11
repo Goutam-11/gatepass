@@ -13,6 +13,14 @@ const MAX_TEXT_LENGTH = 200;
 const MAX_IMAGE_URL_LENGTH = 2048;
 
 /**
+ * Postgres stores paise and seat counts as `int4`. A number above this ceiling
+ * is syntactically valid JSON and a perfectly safe JS integer, so only an
+ * explicit bound keeps it from failing inside the database and surfacing as a
+ * 500 on a public endpoint.
+ */
+const MAX_INT4 = 2_147_483_647;
+
+/**
  * One call may add at most ten thousand seats: enough for any real venue, and
  * small enough that the counter stays comfortably inside Postgres `int4` no
  * matter how the request is repeated.
@@ -191,7 +199,7 @@ function requiredSeatCount(value: unknown): number {
     throw invalid("seatsTotal", "must be a whole number of at least 1");
   }
 
-  return value;
+  return atMostInt4(value, "seatsTotal");
 }
 
 function requiredPaise(value: unknown, field: string): number {
@@ -199,7 +207,7 @@ function requiredPaise(value: unknown, field: string): number {
     throw invalid(field, "must be a whole number of paise, zero or more");
   }
 
-  return value;
+  return atMostInt4(value, field);
 }
 
 function futureInstant(value: unknown, now: Date): Date {
@@ -241,7 +249,7 @@ function optionalPaise(value: unknown, field: string): number | undefined {
     throw invalid(field, "must be a whole number of paise, zero or more");
   }
 
-  return paise;
+  return atMostInt4(paise, field);
 }
 
 /** Query-string values arrive as text; only a run of digits is a whole, safe number. */
@@ -289,6 +297,14 @@ function isHttpsUrl(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+function atMostInt4(value: number, field: string): number {
+  if (value > MAX_INT4) {
+    throw invalid(field, `must be at most ${MAX_INT4}`);
+  }
+
+  return value;
 }
 
 function invalid(field: string, message: string): DomainError {
