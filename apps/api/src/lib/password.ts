@@ -6,7 +6,15 @@ import { DomainError } from "./errors.js";
  * without invalidating existing hashes.
  */
 const RECORD_PREFIX = "pbkdf2$sha256";
-const ITERATIONS = 600_000;
+/**
+ * workerd refuses PBKDF2 above 100 000 iterations:
+ *   "Pbkdf2 failed: iteration counts above 100000 are not supported"
+ * OWASP recommends 600 000 for PBKDF2-HMAC-SHA256, so this is a platform
+ * ceiling rather than a choice; the count lives inside each stored record, so
+ * raising it later only affects newly written hashes. Rate limiting (D29) is
+ * what carries the remaining weight against offline guessing.
+ */
+const ITERATIONS = 100_000;
 const SALT_BYTES = 16;
 const KEY_BITS = 256;
 const HASH_BYTES = KEY_BITS / 8;
