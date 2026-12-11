@@ -2,6 +2,7 @@ import { createServer, type Server } from "node:http";
 import { once } from "node:events";
 import { beforeAll, afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../../src/app.js";
+import type { EventRecord } from "../../src/events/types.js";
 import { fixedClock } from "../../src/lib/clock.js";
 import { signAccessToken } from "../../src/lib/tokens.js";
 import { FakeEventRepository } from "../support/fakeEvents.js";
@@ -26,9 +27,9 @@ let tokenOrganizerB: string;
 let tokenUser: string;
 let tokenAdmin: string;
 
-let eventA: { id: string; code: string };
-let eventB: { id: string; code: string };
-let pastEvent: { id: string; code: string };
+let eventA: EventRecord;
+let eventB: EventRecord;
+let pastEvent: EventRecord;
 
 async function call(method: string, path: string, options: Call = {}): Promise<HttpResult> {
   const headers: Record<string, string> = {};

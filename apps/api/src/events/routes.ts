@@ -1,11 +1,59 @@
-import { Router } from "express";
+import { Router, type Request } from "express";
+import { authenticate, currentUser, requireRole } from "../auth/guard.js";
 import type { Clock } from "../lib/clock.js";
-import type { EventRepository } from "./types.js";
+import { createEventService } from "./service.js";
+import type { Actor, EventRepository } from "./types.js";
 
 export type EventRouterDeps = { events: EventRepository; secret: string; clock: Clock };
 
-export function registerEventRouter(deps: EventRouterDeps): Router {
-  void deps;
-  // Mounted empty: the routes are the behaviour under test.
-  return Router();
+/**
+ * The HTTP shell only: every rule lives in the service, so the same behaviour
+ * is reachable from a test that never opens a socket. Express 5 forwards a
+ * rejected async handler to the error middleware, which is where DomainError
+ * becomes the `{ error: { code, message, fields? } }` envelope.
+ */
+export function registerEventRouter({ events, secret, clock }: EventRouterDeps): Router {
+  const router = Router();
+  const service = createEventService({ events, clock });
+  const authenticated = authenticate(secret);
+
+  // Public: the catalog is readable without a session.
+  router.get("/", async (req, res) => {
+    res.json(await service.list(req.query));
+  });
+
+  router.get("/search", async (req, res) => {
+    res.json(await service.search(req.query));
+  });
+
+  // Organizer console: all of the caller's events, past ones included.
+  router.get("/mine", authenticated, async (req, res) => {
+    res.json(await service.mine(actorOf(req), req.query));
+  });
+
+  // Publishing is the only role-gated action: a USER cannot become an organizer by asking.
+  router.post("/", authenticated, requireRole("ORGANIZER", "ADMIN"), async (req, res) => {
+    res.status(201).json(await service.create(actorOf(req), req.body));
+  });
+
+  router.put("/:id", authenticated, async (req, res) => {
+    res.json(await service.update(actorOf(req), req.params.id, req.body));
+  });
+
+  router.delete("/:id", authenticated, async (req, res) => {
+    await service.remove(actorOf(req), req.params.id);
+    res.status(204).end();
+  });
+
+  router.post("/:id/add-seats", authenticated, async (req, res) => {
+    res.json(await service.addSeats(actorOf(req), req.params.id, req.body));
+  });
+
+  return router;
+}
+
+/** Behind `authenticate` the user exists; the token's id is the only identity the service trusts. */
+function actorOf(req: Request): Actor {
+  const user = currentUser(req);
+  return { id: user.id, role: user.role };
 }
