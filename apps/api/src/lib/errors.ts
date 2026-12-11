@@ -13,7 +13,8 @@ export type ErrorCode =
   | "EVENT_CODE_TAKEN"
   | "NOT_CANCELLABLE"
   | "NOT_FOUND"
-  | "FORBIDDEN";
+  | "FORBIDDEN"
+  | "NOT_AUTHENTICATED";
 
 export class DomainError extends Error {
   readonly code: ErrorCode;
