@@ -8,3 +8,7 @@ DATABASE_URL=postgresql://USER:PASSWORD@ep-xxx-pooler.ap-southeast-1.aws.neon.te
 
 # Unpooled/direct string, used only by `prisma migrate` from this machine.
 DIRECT_URL=postgresql://USER:PASSWORD@ep-xxx.ap-southeast-1.aws.neon.tech/gatepass?sslmode=require
+
+# HS256 signing key for access tokens. Generate with:
+#   openssl rand -base64 48
+JWT_SECRET=
