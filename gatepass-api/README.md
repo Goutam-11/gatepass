@@ -18,7 +18,7 @@ this collection yet.
 
 ## Run order
 
-A full run is 44 requests: `auth/`, then `events/`, then `health/`. Folders run in
+A full run is 46 requests: `auth/`, then `events/`, then `health/`. Folders run in
 name order, and `info.seq` orders the requests inside a folder, so `seq` restarts
 at 1 in each folder.
 
@@ -69,22 +69,23 @@ create an event" case costs no extra registration.
 | 29–31 | Delete as B, no token, unknown id | `403`, `401`, `404` |
 | 32 | Delete | `204` with an empty body |
 | 33–34 | List mine / search after delete | the deleted event is gone from both |
+| 35–36 | Delete second, Delete third | `204` each; the run leaves the catalogue as it found it |
 
 Every mutating request asserts the state change rather than the status alone:
 add-seats checks that `seatsTotal` and `seatsAvailable` moved together, update
-checks that the fields it did not send survived, and the closing pair of requests
-proves that exactly one delete landed (B's `403` and the unauthenticated `401`
-did not).
+checks that the fields it did not send survived, seq 33 proves that exactly one
+delete landed (B's `403` and the unauthenticated `401` did not), and seqs 35–36
+remove the two survivors so a full run is **net-zero** on the catalogue. Those
+two cleanups are strictly last because `list-mine` and the post-delete requests
+need the second and third events to still exist.
 
 Event codes and names carry a `Date.now()` stamp generated in a before-request
 script, so a rerun never collides with the previous run's unique code and the
 exact-match assertions stay exact in a shared database.
 
-**Verified:** the collection was run twice against a local stand-in for the Phase 5
-contract — once on an empty database and once with the first run's events still
-present — at 44/44 requests and 129/129 tests. It has **not** been run against the
-deployed Worker yet; wait for the Phase 5 deploy before pointing `Production` at
-`events/`.
+**Verified:** 46/46 requests and 133/133 tests against the deployed Worker, plus
+two runs against a local stand-in for the Phase 5 contract — once on an empty
+database and once with the previous run's events still present.
 
 ## Rate limits — why a second run can get `429`
 

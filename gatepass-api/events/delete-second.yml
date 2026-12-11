@@ -1,0 +1,33 @@
+info:
+  name: Delete second event (run cleanup)
+  type: http
+  seq: 35
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/events/{{eventIdB}}"
+  headers:
+    - name: Authorization
+      value: "Bearer {{token}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 204", function() {
+          expect(res.status).to.equal(204);
+        });
+
+        test("returns an empty body", function() {
+          const isEmpty = res.body === "" || res.body === null || res.body === undefined;
+          expect(isEmpty).to.equal(true);
+        });
+
+        // Deliberately after every assertion that needs the second event to
+        // exist: a full run should leave the catalogue as it found it.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
