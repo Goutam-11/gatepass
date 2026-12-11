@@ -1,10 +1,130 @@
+import { DomainError } from "./errors.js";
+
+/**
+ * Only WebCrypto is used here: `node:crypto` does not exist in workerd, and the
+ * stored record is self-describing so the iteration count can be raised later
+ * without invalidating existing hashes.
+ */
+const PREFIX = "pbkdf2";
+const DIGEST = "sha256";
+const ITERATIONS = 600_000;
+const SALT_BYTES = 16;
+const KEY_BITS = 256;
+const HASH_BYTES = KEY_BITS / 8;
+
+type PasswordRecord = {
+  iterations: number;
+  salt: Uint8Array;
+  hash: Uint8Array;
+};
+
 export async function hashPassword(plain: string): Promise<string> {
-  void plain;
-  throw new Error("not implemented");
+  if (plain.length === 0) {
+    throw new DomainError("VALIDATION", "Password must not be empty.", 400, {
+      password: "is required",
+    });
+  }
+
+  const salt = crypto.getRandomValues(new Uint8Array(SALT_BYTES));
+  const hash = await deriveKey(plain, salt, ITERATIONS);
+
+  return `${PREFIX}$${DIGEST}$${ITERATIONS}$${toBase64(salt)}$${toBase64(hash)}`;
 }
 
+/** Returns false for anything unparseable, so a corrupt row is a failed login and not a 500. */
 export async function verifyPassword(plain: string, stored: string): Promise<boolean> {
-  void plain;
-  void stored;
-  throw new Error("not implemented");
+  const record = parseRecord(stored);
+  if (record === null) {
+    return false;
+  }
+
+  try {
+    const candidate = await deriveKey(plain, record.salt, record.iterations);
+    return constantTimeEquals(candidate, record.hash);
+  } catch {
+    return false;
+  }
+}
+
+async function deriveKey(
+  plain: string,
+  salt: Uint8Array,
+  iterations: number,
+): Promise<Uint8Array> {
+  const material = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(plain),
+    "PBKDF2",
+    false,
+    ["deriveBits"],
+  );
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt, iterations },
+    material,
+    KEY_BITS,
+  );
+
+  return new Uint8Array(bits);
+}
+
+function parseRecord(stored: string): PasswordRecord | null {
+  const parts = stored.split("$");
+  if (parts.length !== 5) {
+    return null;
+  }
+
+  const [prefix, digest, iterationsText, saltText, hashText] = parts;
+  if (prefix !== PREFIX || digest !== DIGEST) {
+    return null;
+  }
+  if (iterationsText === undefined || saltText === undefined || hashText === undefined) {
+    return null;
+  }
+
+  const iterations = Number(iterationsText);
+  if (!Number.isInteger(iterations) || iterations < 1) {
+    return null;
+  }
+
+  try {
+    const salt = fromBase64(saltText);
+    const hash = fromBase64(hashText);
+    if (salt.length !== SALT_BYTES || hash.length !== HASH_BYTES) {
+      return null;
+    }
+    return { iterations, salt, hash };
+  } catch {
+    return null;
+  }
+}
+
+function constantTimeEquals(left: Uint8Array, right: Uint8Array): boolean {
+  const length = Math.max(left.length, right.length);
+  let difference = left.length ^ right.length;
+
+  for (let index = 0; index < length; index += 1) {
+    difference |= (left[index] ?? 0) ^ (right[index] ?? 0);
+  }
+
+  return difference === 0;
+}
+
+function toBase64(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+
+  return btoa(binary);
+}
+
+function fromBase64(value: string): Uint8Array {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+
+  return bytes;
 }
