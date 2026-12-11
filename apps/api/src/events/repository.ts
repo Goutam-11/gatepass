@@ -11,19 +11,11 @@ import {
 export function createEventRepository(prisma: PrismaHandle): EventRepository {
   return {
     async create(input: NewEventRecord): Promise<EventRecord> {
-      try {
-        return toRecord(
-          await prisma.event.create({
-            data: { ...input, seatsAvailable: input.seatsTotal },
-          }),
-        );
-      } catch (error) {
-        if (isUniqueViolation(error)) {
-          throw new DuplicateEventCodeError(input.code);
-        }
+      const row = await translateDuplicateCode(input.code, () =>
+        prisma.event.create({ data: { ...input, seatsAvailable: input.seatsTotal } }),
+      );
 
-        throw error;
-      }
+      return toRecord(row);
     },
 
     async findById(id: string): Promise<EventRecord | null> {
@@ -32,15 +24,11 @@ export function createEventRepository(prisma: PrismaHandle): EventRepository {
     },
 
     async update(id: string, patch): Promise<EventRecord> {
-      try {
-        return toRecord(await prisma.event.update({ where: { id }, data: patch }));
-      } catch (error) {
-        if (isUniqueViolation(error)) {
-          throw new DuplicateEventCodeError(patch.code ?? id);
-        }
+      const row = await translateDuplicateCode(patch.code ?? id, () =>
+        prisma.event.update({ where: { id }, data: patch }),
+      );
 
-        throw error;
-      }
+      return toRecord(row);
     },
 
     async remove(id: string): Promise<void> {
@@ -53,6 +41,22 @@ export function createEventRepository(prisma: PrismaHandle): EventRepository {
     count: notImplemented,
     page: notImplemented,
   };
+}
+
+/**
+ * The unique code index is the only write failure with a domain meaning; both
+ * writes that can hit it translate through here so the two paths cannot drift.
+ */
+async function translateDuplicateCode<T>(code: string, write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      throw new DuplicateEventCodeError(code);
+    }
+
+    throw error;
+  }
 }
 
 function notImplemented(): never {
