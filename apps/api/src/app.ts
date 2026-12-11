@@ -4,12 +4,17 @@ import express, {
   type Request,
   type Response,
 } from "express";
+import type { UserRepository } from "./auth/types.js";
 import { createPrisma, type PrismaHandle } from "./db/client.js";
 import { healthRouter } from "./routes/health.js";
 
 export type AppConfig = {
   /** Postgres connection string. Empty means "not configured yet" rather than a crash. */
   databaseUrl: string;
+  /** HS256 signing secret for access tokens. */
+  jwtSecret?: string;
+  /** Test seam; production builds the repository from Prisma. */
+  users?: UserRepository;
 };
 
 /**
