@@ -45,6 +45,8 @@ The collection README documents the working command and keeps the failing one in
 
 **The collection has to live with the rate limiter.** Registration is 5 per minute per IP, and *failed* attempts are charged before validation, so one full run spends 3 of the 5 (register, duplicate, weak-password). Two consecutive runs inside a minute make the second one see a legitimate `429`. The README states the arithmetic; the fix when it happens is to wait sixty seconds.
 
+**Phase 5 update:** the collection now creates a second organizer so the IDOR case is real, so a full run spends 4 of the 5. When the fourth is refused, the IDOR requests do not fail with `403` — they fail with `401`, because the missing token also empties the Authorization header. Wait sixty seconds; do not "fix" the assertions.
+
 ## Decisions
 
 - **OpenCollection YAML, not legacy `.bru`.** Bruno moved to YAML at 3.0 and v4 is current (2026). YAML diffs and reads correctly on GitHub for someone who never opens Bruno, which matters for a collection included in a submission.

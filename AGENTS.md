@@ -12,9 +12,9 @@ Public repo: `https://github.com/Goutam-11/gatepass` · Deployed API: `https://g
 
 | Phase | State |
 | --- | --- |
-| 0 Foundation, 1 platform spike, 2 domain, 3 schema, 4 auth, 4b rate limiting | **done** (123 tests) |
-| 5 Events CRUD + ownership + search + pagination | next |
-| 6 Bookings (atomic seat CTE) | planned |
+| 0 Foundation, 1 platform spike, 2 domain, 3 schema, 4 auth, 4b rate limiting | **done** |
+| 5 Events CRUD + ownership + search + pagination | **done** (261 tests total) |
+| 6 Bookings (atomic seat CTE) | next |
 | 7–9 SPA, design pass, submission artifacts | planned |
 
 ## Stack
@@ -79,7 +79,7 @@ cd gatepass-api && npm_config_cache="$PWD/../.npm-cache" npx --yes @usebruno/cli
 
 ## Rate limiting
 
-Register `5/60 s` per IP, login `10/60 s` per IP, counted in Postgres, fail-open if the counter is unreachable. **Failed registrations are charged before validation**, so the Bruno collection's three register-family requests spend 3 of the 5 budget per run; a second run within a minute gets a legitimate `429`.
+Register `5/60 s` per IP, login `10/60 s` per IP, counted in Postgres, fail-open if the counter is unreachable. **Failed registrations are charged before validation**, so the Bruno collection's four register-family requests (register, duplicate, weak password, second organizer) spend 4 of the 5 budget per run; a second run within a minute gets a legitimate `429`, and the IDOR requests then fail as `401` because the second organizer never got a token.
 
 ## API collection
 

@@ -27,7 +27,7 @@ Built for the **Incubyte Software Craftsperson Apprentice assessment** (`Event T
 | D15 | Time | `timestamptz` stored UTC, ISO-8601 on the wire, rendered in `Asia/Kolkata` |
 | D16 | Category | Postgres enum: `concert`, `conference`, `sports`, `theatre`, `other` |
 | D17 | Booking status | Enum `confirmed` / `cancelled` + `cancelled_at` nullable timestamp |
-| D18 | API shape | Brief-exact URLs, plus `GET /api/events/mine` for organizers; `/api/events/search` shares one filter service with the list |
+| D18 | API shape | Brief-exact URLs, plus `GET /api/events/mine` for organizers; `/api/events/search` **is** the list with a filter — one filter builder, one service, one `{ data, meta }` page envelope (amended in Phase 5) |
 | D19 | Seed | Idempotent `npm run seed`: one admin, one organizer, six future events |
 | D20 | Frontend | Vite 8 + React 19 + TypeScript strict + Tailwind 4.3 (`@tailwindcss/vite`, CSS-first `@theme`), React Router 8, TanStack Query 5 |
 | D21 | Interaction | Booking is a **modal with a ticket stepper**; filters are **debounced and URL-synced** |
@@ -37,7 +37,7 @@ Built for the **Incubyte Software Craftsperson Apprentice assessment** (`Event T
 | D25 | AI trail | Raw, unedited session exports in `prompts/`, one file per session, plus a README table mapping session → work, plus `Co-authored-by:` trailers |
 | D26 | Repo | Fresh repo, npm workspaces: `apps/api`, `apps/web`, `packages/shared` |
 | D27 | Git identity | `Goutam Kumar Sharma <159244984+Goutam-11@users.noreply.github.com>` |
-| D28 | Pagination | Offset pagination: `page` (1-based) + `pageSize` (default 12, max 48), response envelope `{ data, meta: { page, pageSize, total } }`, both URL-synced |
+| D28 | Pagination | Offset pagination: `page` (1-based) + `pageSize` (default 12, max 48), response envelope `{ data, meta: { page, pageSize, total } }`, both URL-synced. `pageSize` is 1–48 (unparseable or below 1 → 12, above 48 → 48); a page past the end clamps to the last page rather than 404 (amended in Phase 5) |
 | D29 | Rate limiting | Fixed window counted in **Postgres** (`rate_limit_windows`, single atomic upsert) behind a `RateLimiter` port: register `5/60 s` per IP, login `10/60 s` per IP. Was the Cloudflare binding, which counts per location and so cannot express a global budget; the adapter is kept, unwired |
 | D30 | Event photography | Organizer supplies `imageUrl` (https, ≤ 2048 chars); cards render it `object-cover` with a deterministic category-coloured placeholder when absent or broken. No upload pipeline in v1 |
 
@@ -91,7 +91,7 @@ createApp(): Express          apps/api/src/app.ts      ← all routes, guards, e
 incoming request (same origin)
   → Static Assets: matches a file? → serve it (React bundle, CSS, images)
   → run_worker_first: "/api/*" → Express
-      → request id + JSON body (1 MB cap) + CORS-less same-origin
+      → request id + JSON body (256 kB cap) + CORS-less same-origin
       → auth guard (verify JWT → req.user)
       → role/ownership guard
       → validator (zod, shared with the web app)
@@ -102,12 +102,13 @@ incoming request (same origin)
 
 ### 3.3 Single-writer rule
 
-`seats_available` is written in **exactly two statements**, both in `apps/api/src/bookings/booking.sql.ts`:
+`seats_available` is written in **exactly three statements**:
 
-- `bookSeats` — decrements via a CTE that also inserts the booking.
-- `cancelBooking` — cancels via a CTE that also restores seats.
+- `bookSeats` — decrements via a CTE that also inserts the booking, in `apps/api/src/bookings/booking.sql.ts`.
+- `cancelBooking` — cancels via a CTE that also restores seats, in the same file.
+- `addSeats` — in `apps/api/src/events/repository.ts`, one Prisma `update` with `seatsTotal: { increment: n }` and `seatsAvailable: { increment: n }`.
 
-No other module issues `UPDATE events SET seats_available`. Event create/update sets `seats_total` and `seats_available` together only on creation; `add-seats` is a third, explicitly allowed statement in `events/event.sql.ts` because it is inventory, not a booking. Any diff touching seat arithmetic outside those files is a review failure.
+No other module issues `UPDATE events SET seats_available`. Event create sets both counters together; update cannot change `seatsTotal` at all (400, "use POST /api/events/:id/add-seats"), so inventory has one door. add-seats is typed rather than the raw `events/event.sql.ts` statement this section originally anticipated — a file Phase 5 did not need. One `UPDATE` still satisfies D13 and the CHECK constraint sees a single consistent row, while the typed client keeps row and date mapping; a raw path would hand-map `snake_case` rows and timestamp types, the class of fragility that produced the `23505` surprise in Phase 4. Any diff touching seat arithmetic outside those three statements is a review failure.
 
 ### 3.4 Data flow (booking, the interesting one)
 
@@ -147,7 +148,7 @@ gatepass/
 │   │   ├── lib/{clock,money,errors,ids,result}.ts
 │   │   ├── db/{client.ts,sql.ts}
 │   │   ├── auth/{routes,service,password,tokens,guards}.ts
-│   │   ├── events/{routes,service,repository,validators,event.sql.ts}
+│   │   ├── events/{routes,service,repository,validation,filter,types}.ts
 │   │   └── bookings/{routes,service,repository,booking.sql.ts}
 │   └── tests/{unit,integration}/
 ├── apps/web/
@@ -297,10 +298,10 @@ lookup by email → constant-time verify → on failure `401 INVALID_CREDENTIALS
 normalize code → check pattern → validate `startsAt` in the future, `pricePaise ≥ 0`, `seatsTotal ≥ 1` → insert with `seatsAvailable = seatsTotal`, `organizerId = actor.id` → `201`. Unique violation maps to `409 EVENT_CODE_TAKEN`.
 
 **5.5 List upcoming** `GET /api/events`
-`WHERE starts_at > now() ORDER BY starts_at ASC LIMIT 100`; sold-out events are included (the UI disables booking), so the dashboard is honest about availability.
+Public. `WHERE starts_at > now() ORDER BY starts_at ASC`, returned as `{ data, meta: { page, pageSize, total } }`; `pageSize` defaults to 12 and caps at 48, and a page past the end clamps to the last page. Sold-out events are included (the UI disables booking), so the dashboard is honest about availability. The list is the search with an empty filter (D18).
 
 **5.6 Search** `GET /api/events/search?q=&venue=&category=&from=&to=&minPrice=&maxPrice=`
-One `EventFilter` object; `q` → `name ILIKE %q% OR venue ILIKE %q%`; `venue` → contains; `category` → equality; `from`/`to` → `starts_at` range; `minPrice`/`maxPrice` → paise range. Always composed with `starts_at > now()`. The list endpoint calls the same filter service with an empty filter.
+One parsed `EventFilter`; `q` → `name ILIKE %q% OR venue ILIKE %q%` with `%`, `_` and `\` escaped so the text is literal; `venue` → contains; `category` → equality; `from`/`to` → `starts_at` range, inclusive on both ends; `minPrice`/`maxPrice` → paise range, inclusive. Always composed with `starts_at > now()` and the same pagination envelope as the list (D18).
 
 **5.7 Book** — see §3.4. Success `201`, non-bookable `409 EVENT_NOT_BOOKABLE`, per-user cap `400 TICKET_LIMIT` (>10 per request).
 
@@ -432,7 +433,7 @@ Cards lead with `imageUrl` at a 16:9 fixed ratio (`object-cover`, `aspect-video`
 | **2. Domain** | Money, code normalization, ticket validation, clock, error types — pure TDD | Every row of §6 backed by a unit test; no DB, no HTTP in this phase |
 | **3. Schema & repository** | Prisma schema, migration, constraints, repository + integration tests on a Neon schema | Schema + initial migration committed; DDL applied to `production` via the Neon MCP (`prepare` → verify → `complete`) because this machine cannot resolve `*.aws.neon.tech`, and `_prisma_migrations` was written to match (checksum `74f57ffa…`, 20 steps) so `migrate deploy` stays consistent. **Next:** repository + integration specs, with the `test` branch migrated by CI |
 | **4. Auth** | Register, login, become-organizer, guards, rate limiting | ✅ register `201`, duplicate `409`, login `200`, wrong password `401`, weak password `400`, missing/bad token `401`, become-organizer `200` with a fresh `ORGANIZER` token, and the 6th registration in a minute `429` with `Retry-After: 60` — all verified against the live Worker |
-| **5. Events** | CRUD, ownership, search filters, `mine` | Organizer B gets `403` on organizer A's event; all six filters tested; duplicate code → `409` |
+| **5. Events** | CRUD, ownership, search filters, `mine`, pagination | ✅ **Done 2026-12-11** — organizer B gets `403` on organizer A's event for update, add-seats and delete, and the event is byte-identical afterwards; all seven filters verified independently and combined; a case-only duplicate code returns `409 EVENT_CODE_TAKEN`; the independent verifier's four findings all fixed, including the public unauthenticated int4 `500` and the unstable page order; 261 tests in 22 files, `tsc` clean; live curl matrix 63/63; Bruno 46 requests / 133 tests, twice, catalogue 4 before and 4 after |
 | **6. Bookings** | `bookSeats`, `cancelBooking`, `add-seats`, `me` | Parallel double-book for the last seat yields exactly one `201`; double-cancel cannot inflate seats |
 | **7. SPA core** | Router, auth shell, dashboard, URL-synced filters, booking modal | Sold-out and started events are unbookable in the UI; filter state survives a page reload |
 | **8. SPA rest** | My bookings, organizer console, role-gated routes | Full journey from register → become organizer → create → book → cancel in one browser session |
@@ -444,10 +445,10 @@ Cards lead with `imageUrl` at a 16:9 fixed ratio (`object-cover`, `aspect-video`
 
 | Question | Default the agent will take |
 | --- | --- |
-| Pagination page size | Default 12, max 48; `pageSize` outside `{12,24,48}` clamps to 12 |
+| Pagination page size | Default 12, max 48; `pageSize` 1–48 (unparseable or below 1 → 12, above 48 → 48), and a `page` past the end clamps to the last page |
 | Rate limiter thresholds | login 10/60 s per IP, register 5/60 s per IP, book 20/60 s per user; a `429` carries `Retry-After` |
 | Placeholder palette | One Tailwind gradient per category; no third-party image services, no stock photography in the repo |
-| Search result cap | Hard `LIMIT 100` per filter query regardless of page size, documented as the ceiling where a trigram index becomes the next step |
+| Search result pagination | Superseded the old hard `LIMIT 100`: count and page share one predicate, and every list/search response is one `page`/`pageSize` window of that predicate. A trigram index is the next step when `q` stops being fast |
 | Toast/notification library | `sonner` |
 | Icons | `lucide-react` |
 | Forms | `react-hook-form` + shared zod schemas from `packages/shared` |
