@@ -33,23 +33,11 @@ export function createEventService({ events, clock }: EventServiceDeps): EventSe
     },
 
     async list(query) {
-      const parsed = parseEventQuery(query);
-
-      return paginate(
-        events,
-        { filter: parsed.filter, upcomingAfter: clock.now() },
-        parsed.page,
-      );
+      return browse(events, clock.now(), query);
     },
 
     async search(query) {
-      const parsed = parseEventQuery(query);
-
-      return paginate(
-        events,
-        { filter: parsed.filter, upcomingAfter: clock.now() },
-        parsed.page,
-      );
+      return browse(events, clock.now(), query);
     },
 
     async mine(actor, query) {
@@ -101,6 +89,17 @@ async function persistEvent(write: () => Promise<EventRecord>): Promise<EventRec
 
     throw error;
   }
+}
+
+/** /events and /events/search are one behaviour with two URLs (D18). */
+function browse(
+  events: EventRepository,
+  now: Date,
+  query: unknown,
+): Promise<EventPageResult> {
+  const parsed = parseEventQuery(query);
+
+  return paginate(events, { filter: parsed.filter, upcomingAfter: now }, parsed.page);
 }
 
 /**
