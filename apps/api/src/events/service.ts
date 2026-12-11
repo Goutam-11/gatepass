@@ -10,7 +10,12 @@ import {
   type EventRepository,
   type PageRequest,
 } from "./types.js";
-import { assertEventCreate, assertEventUpdate, parseEventQuery } from "./validation.js";
+import {
+  assertEventCreate,
+  assertEventUpdate,
+  assertSeatIncrease,
+  parseEventQuery,
+} from "./validation.js";
 
 export function createEventService({ events, clock }: EventServiceDeps): EventService {
   return {
@@ -45,7 +50,17 @@ export function createEventService({ events, clock }: EventServiceDeps): EventSe
       return paginate(events, { filter: {}, organizerId: actor.id }, parseEventQuery(query).page);
     },
 
-    addSeats: notImplemented,
+    async addSeats(actor, id, input) {
+      const event = await requireMutableEvent(events, actor, id);
+      const seats = assertSeatIncrease(input);
+
+      const updated = await events.addSeats(event.id, seats);
+      if (updated === null) {
+        throw new DomainError("NOT_FOUND", "No such event.", 404);
+      }
+
+      return updated;
+    },
   };
 }
 

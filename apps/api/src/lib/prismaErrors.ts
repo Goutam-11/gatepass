@@ -11,9 +11,21 @@
 const UNIQUE_VIOLATION_CODES = new Set(["23505", "P2002"]);
 
 export function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    UNIQUE_VIOLATION_CODES.has(String((error as { code?: unknown }).code))
-  );
+  const code = codeOf(error);
+  return code !== undefined && UNIQUE_VIOLATION_CODES.has(code);
+}
+
+/**
+ * Prisma's "record not found" for an update or delete. Kept structural for the
+ * same reason as above: this file must not depend on a class that bundling can
+ * change.
+ */
+export function isMissingRecord(error: unknown): boolean {
+  return codeOf(error) === "P2025";
+}
+
+function codeOf(error: unknown): string | undefined {
+  return typeof error === "object" && error !== null
+    ? String((error as { code?: unknown }).code)
+    : undefined;
 }

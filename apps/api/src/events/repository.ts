@@ -1,6 +1,6 @@
 import type { Event as EventModel } from "../generated/prisma/client.js";
 import type { PrismaHandle } from "../db/client.js";
-import { isUniqueViolation } from "../lib/prismaErrors.js";
+import { isMissingRecord, isUniqueViolation } from "../lib/prismaErrors.js";
 import { buildEventWhere } from "./filter.js";
 import {
   DuplicateEventCodeError,
@@ -38,7 +38,27 @@ export function createEventRepository(prisma: PrismaHandle): EventRepository {
       await prisma.event.deleteMany({ where: { id } });
     },
 
-    addSeats: notImplemented,
+    async addSeats(id: string, seats: number): Promise<EventRecord | null> {
+      try {
+        const row = await prisma.event.update({
+          where: { id },
+          data: {
+            // Two increments in one UPDATE: the CHECK constraint sees a single
+            // new row, so total and available can never disagree.
+            seatsTotal: { increment: seats },
+            seatsAvailable: { increment: seats },
+          },
+        });
+
+        return toRecord(row);
+      } catch (error) {
+        if (isMissingRecord(error)) {
+          return null;
+        }
+
+        throw error;
+      }
+    },
     async count(query): Promise<number> {
       return prisma.event.count({ where: buildEventWhere(query) });
     },

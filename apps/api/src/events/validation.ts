@@ -12,6 +12,13 @@ export const MAX_PAGE_SIZE = 48;
 const MAX_TEXT_LENGTH = 200;
 const MAX_IMAGE_URL_LENGTH = 2048;
 
+/**
+ * One call may add at most ten thousand seats: enough for any real venue, and
+ * small enough that the counter stays comfortably inside Postgres `int4` no
+ * matter how the request is repeated.
+ */
+export const MAX_SEATS_PER_REQUEST = 10000;
+
 const CATEGORIES = [
   "concert",
   "conference",
@@ -63,6 +70,21 @@ export function assertEventUpdate(raw: unknown, now: Date): EventPatch {
   }
 
   return patch;
+}
+
+/** Body of POST /api/events/:id/add-seats. */
+export function assertSeatIncrease(raw: unknown): number {
+  const { seats } = asRecord(raw);
+
+  if (typeof seats !== "number" || !Number.isInteger(seats) || seats < 1) {
+    throw invalid("seats", "must be a whole number of at least 1");
+  }
+
+  if (seats > MAX_SEATS_PER_REQUEST) {
+    throw invalid("seats", `must be at most ${MAX_SEATS_PER_REQUEST}`);
+  }
+
+  return seats;
 }
 
 /** One parser for the list and the search: the list is simply the search with no filter. */
