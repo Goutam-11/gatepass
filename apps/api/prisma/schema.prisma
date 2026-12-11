@@ -91,3 +91,16 @@ model Booking {
   @@index([eventId])
   @@map("bookings")
 }
+
+/// Fixed-window counters for request rate limiting. One row per bucket per
+/// window; the counter is incremented with a single atomic upsert so concurrent
+/// requests cannot both slip under the limit.
+model RateLimitWindow {
+  bucket      String   @db.Text
+  windowStart DateTime @map("window_start") @db.Timestamptz(3)
+  hits        Int      @default(0)
+
+  @@id([bucket, windowStart])
+  @@index([windowStart])
+  @@map("rate_limit_windows")
+}
