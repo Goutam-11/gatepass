@@ -31,8 +31,6 @@ function tintFor(code: string): string {
 export type BookingRowProps = {
   booking: BookingWithEvent;
   onCancel?: (() => void) | undefined;
-  cancelling?: boolean;
-  error?: string | null;
 };
 
 /**
@@ -41,7 +39,7 @@ export type BookingRowProps = {
  * the action column across a dashed tear. A cancelled stub is retired to the
  * canvas and dimmed, never hidden: the receipt still has to read.
  */
-export function BookingRow({ booking, onCancel, cancelling, error }: BookingRowProps) {
+export function BookingRow({ booking, onCancel }: BookingRowProps) {
   // The wire type says the event is always included; a deleted or half-read row
   // must still paint instead of throwing (§7.5 "Deleted event").
   const event: BookingEvent | null = booking.event ?? null;
@@ -107,13 +105,7 @@ export function BookingRow({ booking, onCancel, cancelling, error }: BookingRowP
         </div>
 
         <div className="shrink-0 border-t border-dashed border-line pt-3 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-5">
-          <BookingAction
-            booking={booking}
-            event={event}
-            onCancel={onCancel}
-            cancelling={cancelling}
-            error={error}
-          />
+          <BookingAction booking={booking} event={event} onCancel={onCancel} />
         </div>
       </div>
     </li>

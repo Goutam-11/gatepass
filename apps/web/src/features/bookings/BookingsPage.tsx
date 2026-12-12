@@ -2,8 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { bookingsApi } from "../../api/bookings";
+import type { BookingWithEvent } from "../../api/types";
 import { Pagination } from "../../components/Pagination";
 import { BookingList } from "./BookingList";
+import { CancelBookingDialog } from "./CancelBookingDialog";
 import {
   BookingCalendarSkeleton,
   BookingsError,
@@ -44,13 +46,14 @@ export function BookingsPage() {
   const [status, setStatus] = useState<StatusFilterValue>("all");
   const [month, setMonth] = useState<Month | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<BookingWithEvent | null>(null);
 
   const query = useQuery({
     queryKey: bookingKeys.list(page, pageSize),
     queryFn: () => bookingsApi.mine(page, pageSize),
   });
 
-  const { cancel, cancellingId, errorFor } = useCancelBooking();
+  const { cancelAsync, clearError, cancellingId, errorFor } = useCancelBooking();
 
   // The API clamps a page past the end, so the response's meta is the truth
   // about what is on screen; the URL only ever holds a request.
@@ -71,6 +74,22 @@ export function BookingsPage() {
 
   function setWindow(nextPage: number, nextPageSize: number): void {
     setSearchParams({ page: String(nextPage), pageSize: String(nextPageSize) });
+  }
+
+  /** Both the panel and the rows ask; the page owns the one dialog. */
+  function requestCancel(booking: BookingWithEvent): void {
+    clearError();
+    setCancelTarget(booking);
+  }
+
+  function closeCancel(): void {
+    setCancelTarget(null);
+  }
+
+  async function confirmCancel(): Promise<void> {
+    if (cancelTarget !== null) {
+      await cancelAsync(cancelTarget.id);
+    }
   }
 
   return (
@@ -125,22 +144,11 @@ export function BookingsPage() {
               />
 
               {hasSide ? (
-                <CalendarSide
-                  selected={selected}
-                  next={next}
-                  onCancel={cancel}
-                  cancellingId={cancellingId}
-                  errorFor={errorFor}
-                />
+                <CalendarSide selected={selected} next={next} onRequestCancel={requestCancel} />
               ) : null}
             </div>
           ) : (
-            <BookingList
-              bookings={shown}
-              onCancel={cancel}
-              cancellingId={cancellingId}
-              errorFor={errorFor}
-            />
+            <BookingList bookings={shown} onCancelRequest={requestCancel} />
           )}
 
           <div className="mt-6">
@@ -156,6 +164,16 @@ export function BookingsPage() {
             />
           </div>
         </>
+      )}
+
+      {cancelTarget === null ? null : (
+        <CancelBookingDialog
+          booking={cancelTarget}
+          busy={cancellingId === cancelTarget.id}
+          error={errorFor(cancelTarget.id)}
+          onClose={closeCancel}
+          onConfirm={confirmCancel}
+        />
       )}
     </section>
   );

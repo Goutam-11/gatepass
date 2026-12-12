@@ -4,6 +4,7 @@ import type { BookingEvent, BookingWithEvent } from "../../api/types";
 import { ChevronRightIcon, PinIcon } from "../../components/icons";
 import { formatINR, formatShortDate } from "../../lib/format";
 import { placeholderClass } from "../../lib/placeholder";
+import { bookingReference } from "./bookingReference";
 import { cancelState, ticketCopy } from "./bookingState";
 import { clockOf, dotClass } from "./calendar";
 import { StatusPill } from "./StatusPill";
@@ -13,9 +14,8 @@ export type CalendarSideProps = {
   selected: BookingWithEvent | null;
   /** The soonest confirmed booking after today, across the page on screen. */
   next: BookingWithEvent | null;
-  onCancel(bookingId: string): void;
-  cancellingId: string | null | undefined;
-  errorFor(bookingId: string): string | null;
+  /** Open the confirmation; the page owns the request and its dialog. */
+  onRequestCancel(booking: BookingWithEvent): void;
 };
 
 /**
@@ -23,16 +23,11 @@ export type CalendarSideProps = {
  * Next up row. Both halves render only when they have something to say, so an
  * empty month never leaves an empty card behind.
  */
-export function CalendarSide({ selected, next, onCancel, cancellingId, errorFor }: CalendarSideProps) {
+export function CalendarSide({ selected, next, onRequestCancel }: CalendarSideProps) {
   return (
     <aside className="cal-side" aria-label="Booking details">
       {selected === null ? null : (
-        <SelectedBooking
-          booking={selected}
-          onCancel={onCancel}
-          cancelling={cancellingId === selected.id}
-          error={errorFor(selected.id)}
-        />
+        <SelectedBooking booking={selected} onRequestCancel={onRequestCancel} />
       )}
 
       {next === null ? null : <NextUp booking={next} />}
@@ -42,18 +37,16 @@ export function CalendarSide({ selected, next, onCancel, cancellingId, errorFor 
 
 type SelectedBookingProps = {
   booking: BookingWithEvent;
-  onCancel(bookingId: string): void;
-  cancelling: boolean;
-  error: string | null;
+  onRequestCancel(booking: BookingWithEvent): void;
 };
 
 /**
  * The full stub in the panel: artwork or the category stand-in, the status
- * pill, the title, the clock and venue, the Code/Tickets/Paid facts, and the
- * two actions. Cancel follows the same decision the row uses, so a cancelled,
- * started or eventless booking offers no button.
+ * pill, the title, the clock and venue, the two codes, the seat and money
+ * facts, and the two actions. Cancel follows the same decision the row uses,
+ * so a cancelled, started or eventless booking offers no button.
  */
-function SelectedBooking({ booking, onCancel, cancelling, error }: SelectedBookingProps) {
+function SelectedBooking({ booking, onRequestCancel }: SelectedBookingProps) {
   const event: BookingEvent | null = booking.event ?? null;
   const state = cancelState(booking, event);
 
@@ -84,8 +77,15 @@ function SelectedBooking({ booking, onCancel, cancelling, error }: SelectedBooki
 
           <dl className="side-facts">
             <div>
-              <dt>Code</dt>
+              <dt>Event code</dt>
               <dd className="font-mono text-[0.6875rem] tracking-[0.04em]">{booking.eventCode}</dd>
+            </div>
+            <div>
+              <dt>Booking</dt>
+              <dd title="Booking reference" className="font-mono text-[0.6875rem] tracking-[0.04em]">
+                <span className="sr-only">Booking reference </span>
+                {bookingReference(booking.id)}
+              </dd>
             </div>
             <div>
               <dt>Tickets</dt>
@@ -99,7 +99,7 @@ function SelectedBooking({ booking, onCancel, cancelling, error }: SelectedBooki
 
           <div className="side-actions">
             {event === null ? null : (
-              <Link to={`/events/${booking.eventId}`} className="btn btn-ghost btn-sm">
+              <Link to={`/events/${booking.eventId}`} className="btn btn-primary btn-sm">
                 View event
               </Link>
             )}
@@ -107,9 +107,8 @@ function SelectedBooking({ booking, onCancel, cancelling, error }: SelectedBooki
             {state.kind === "open" ? (
               <button
                 type="button"
-                onClick={() => onCancel(booking.id)}
-                disabled={cancelling}
-                className="btn btn-ghost btn-sm"
+                onClick={() => onRequestCancel(booking)}
+                className="btn btn-danger btn-sm"
               >
                 Cancel
               </button>
@@ -127,12 +126,6 @@ function SelectedBooking({ booking, onCancel, cancelling, error }: SelectedBooki
           {state.kind === "started" ? (
             <p className="text-[0.8125rem] text-muted">Event has started</p>
           ) : null}
-
-          {error === null ? null : (
-            <p role="alert" className="text-[0.75rem] text-danger">
-              {error}
-            </p>
-          )}
         </div>
       </article>
     </>

@@ -529,7 +529,10 @@ describe("BookingsPage — §5.8/§7.3, cancelling a booking", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(cancel).not.toHaveBeenCalled();
     expect(opener).toHaveFocus();
-    expect(within(panel()).getByText("Neon Nights: Synthwave Live")).toBeInTheDocument();
+    // The event also appears in Next up, so name the panel's heading precisely.
+    expect(
+      within(panel()).getByRole("heading", { name: "Neon Nights: Synthwave Live" }),
+    ).toBeInTheDocument();
   });
 
   it("closes on Escape, on Close and on the backdrop without cancelling", async () => {

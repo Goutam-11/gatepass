@@ -4,27 +4,18 @@ import { cancelState } from "./bookingState";
 export type BookingActionProps = {
   booking: BookingWithEvent;
   event: BookingEvent | null;
+  /** Ask the page for the confirmation; the row never fires the request itself. */
   onCancel?: (() => void) | undefined;
-  /** Only this row's request disables only this row's button. */
-  cancelling?: boolean | undefined;
-  /** Inline failure copy owned by the page; never the server's prose. */
-  error?: string | null | undefined;
 };
 
 /**
  * §7.3's action column. The decision is data-driven, never optimistic: only a
  * confirmed booking on a future event offers Cancel, and the countdown is a
- * label, not a permission. Cancel is a ghost control, never a red slab — the
- * row is a stub, not an alarm. `cancelState` is the same decision the calendar
- * panel renders, so the two surfaces cannot disagree.
+ * label, not a permission. `cancelState` is the same decision the calendar
+ * panel renders, so the two surfaces cannot disagree; the confirmation, the
+ * in-flight lock and the failure copy belong to the page's dialog.
  */
-export function BookingAction({
-  booking,
-  event,
-  onCancel,
-  cancelling = false,
-  error = null,
-}: BookingActionProps) {
+export function BookingAction({ booking, event, onCancel }: BookingActionProps) {
   const state = cancelState(booking, event);
 
   if (state.kind === "cancelled") {
@@ -41,23 +32,12 @@ export function BookingAction({
 
   return (
     <div className="flex flex-col items-start gap-1.5 sm:items-end">
-      <button
-        type="button"
-        onClick={onCancel}
-        disabled={cancelling}
-        className="btn btn-ghost btn-sm"
-      >
+      <button type="button" onClick={onCancel} className="btn btn-ghost btn-sm">
         Cancel
       </button>
 
       {state.startsIn === null ? null : (
         <p className="text-[0.75rem] text-muted tabular">{state.startsIn}</p>
-      )}
-
-      {error === null ? null : (
-        <p role="alert" className="text-[0.75rem] text-danger">
-          {error}
-        </p>
       )}
     </div>
   );

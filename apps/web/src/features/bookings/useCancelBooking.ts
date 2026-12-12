@@ -9,6 +9,8 @@ export type RowError = { bookingId: string; message: string };
 /**
  * §5.8/§7.3's cancel flow in one hook: one request at a time, the failure copy
  * owned here, and a refetch after any answer that changed what the list says.
+ * The request is asynchronous so the confirmation dialog can keep itself open
+ * until the outcome is known and close only on success.
  */
 export function useCancelBooking() {
   const queryClient = useQueryClient();
@@ -43,15 +45,18 @@ export function useCancelBooking() {
     },
   });
 
-  const { mutate, isPending, variables } = mutation;
+  const { mutateAsync, isPending, variables } = mutation;
 
-  const cancel = useCallback(
+  const cancelAsync = useCallback(
     (bookingId: string) => {
       setRowError(null);
-      mutate(bookingId);
+      return mutateAsync(bookingId);
     },
-    [mutate],
+    [mutateAsync],
   );
+
+  /** Opening a fresh confirmation must not inherit the last failure's words. */
+  const clearError = useCallback(() => setRowError(null), []);
 
   const errorFor = useCallback(
     (bookingId: string): string | null =>
@@ -59,5 +64,10 @@ export function useCancelBooking() {
     [rowError],
   );
 
-  return { cancel, cancellingId: isPending ? variables : null, errorFor };
+  return {
+    cancelAsync,
+    clearError,
+    cancellingId: isPending ? variables : null,
+    errorFor,
+  };
 }
