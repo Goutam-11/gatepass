@@ -15,7 +15,8 @@ export type BookingActionProps = {
 /**
  * §7.3's action column. The decision is data-driven, never optimistic: only a
  * confirmed booking on a future event offers Cancel, and the countdown is a
- * label, not a permission.
+ * label, not a permission. Cancel is a ghost control, never a red slab — the
+ * row is a stub, not an alarm.
  */
 export function BookingAction({
   booking,
@@ -26,7 +27,7 @@ export function BookingAction({
 }: BookingActionProps) {
   if (booking.status === "cancelled") {
     return (
-      <p className="text-muted">
+      <p className="text-[0.8125rem] text-muted tabular">
         {booking.cancelledAt === null
           ? "Cancelled"
           : `Cancelled on ${formatShortDate(booking.cancelledAt)}`}
@@ -39,27 +40,31 @@ export function BookingAction({
   }
 
   if (isStarted(event.startsAt)) {
-    return <p className="text-muted">Event has started</p>;
+    return <p className="text-[0.8125rem] text-muted">Event has started</p>;
   }
 
   const startsIn = startsInLabel(event.startsAt);
 
   return (
-    <>
+    <div className="flex flex-col items-start gap-1.5 sm:items-end">
       <button
         type="button"
         onClick={onCancel}
         disabled={cancelling}
-        className="btn bg-ink px-3 py-1.5 text-white hover:bg-ink/85"
+        className="btn btn-ghost btn-sm"
       >
         Cancel
       </button>
-      {startsIn === null ? null : <p className="mt-1 text-xs text-muted">{startsIn}</p>}
+
+      {startsIn === null ? null : (
+        <p className="text-[0.75rem] text-muted tabular">{startsIn}</p>
+      )}
+
       {error === null ? null : (
-        <p role="alert" className="mt-2 text-xs text-danger">
+        <p role="alert" className="text-[0.75rem] text-danger">
           {error}
         </p>
       )}
-    </>
+    </div>
   );
 }

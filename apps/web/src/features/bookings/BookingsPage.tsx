@@ -37,7 +37,7 @@ export function BookingsPage() {
 
   return (
     <section aria-labelledby="bookings-heading">
-      <h1 id="bookings-heading" className="text-2xl font-semibold tracking-tight">
+      <h1 id="bookings-heading" className="display-lg">
         My bookings
       </h1>
 
@@ -56,7 +56,7 @@ export function BookingsPage() {
             errorFor={errorFor}
           />
 
-          <div className="mt-4">
+          <div className="mt-6">
             <Pagination
               page={currentPage}
               pageSize={currentPageSize}

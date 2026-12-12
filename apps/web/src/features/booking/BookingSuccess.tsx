@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { CheckIcon } from "../../components/icons";
 
 type BookingSuccessProps = {
   tickets: number;
@@ -6,22 +7,21 @@ type BookingSuccessProps = {
 };
 
 /**
- * The post-booking body: the confirmation, the ticket count, and the one place
- * the modal points at /bookings.
+ * The post-booking body: the stub peels off the counter (`ticket-peel`), states
+ * the confirmation and the ticket count, and points at /bookings.
  */
 export function BookingSuccess({ tickets, eventName }: BookingSuccessProps) {
   return (
-    <div className="mt-6 text-center">
-      <span aria-hidden="true" className="text-3xl text-emerald-600">
-        ✓
+    <div className="ticket-peel mt-6 flex flex-col items-center gap-4 border-t border-dashed border-line pt-8 pb-1 text-center">
+      <span className="grid size-12 place-items-center rounded-full bg-success-soft text-success">
+        <CheckIcon className="size-6" />
       </span>
-      <p className="mt-3 text-base font-medium text-slate-900">
+
+      <p className="card-title max-w-[22rem] text-ink">
         Booked. {tickets} tickets for {eventName}.
       </p>
-      <Link
-        to="/bookings"
-        className="mt-4 inline-block rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
-      >
+
+      <Link to="/bookings" className="btn btn-primary w-full">
         View bookings
       </Link>
     </div>
