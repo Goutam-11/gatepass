@@ -1,3 +1,5 @@
+import { CreateEventForm } from "./CreateEventForm";
+
 /**
  * The organizer console. Phase 7 ships the read-only slice — the create form
  * and the caller's events — while edit, add seats and delete stay in Phase 8
@@ -13,6 +15,7 @@ export function OrganizerConsole() {
 
       <section>
         <h2 className="text-lg font-semibold tracking-tight">New event</h2>
+        <CreateEventForm />
       </section>
     </section>
   );
