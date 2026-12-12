@@ -11,8 +11,7 @@
 const UNIQUE_VIOLATION_CODES = new Set(["23505", "P2002"]);
 
 export function isUniqueViolation(error: unknown): boolean {
-  const code = codeOf(error);
-  return code !== undefined && UNIQUE_VIOLATION_CODES.has(code);
+  return hasCode(error, UNIQUE_VIOLATION_CODES);
 }
 
 /**
@@ -24,8 +23,7 @@ export function isUniqueViolation(error: unknown): boolean {
 const FOREIGN_KEY_VIOLATION_CODES = new Set(["23503", "P2003"]);
 
 export function isForeignKeyViolation(error: unknown): boolean {
-  const code = codeOf(error);
-  return code !== undefined && FOREIGN_KEY_VIOLATION_CODES.has(code);
+  return hasCode(error, FOREIGN_KEY_VIOLATION_CODES);
 }
 
 /**
@@ -35,6 +33,11 @@ export function isForeignKeyViolation(error: unknown): boolean {
  */
 export function isMissingRecord(error: unknown): boolean {
   return codeOf(error) === "P2025";
+}
+
+function hasCode(error: unknown, codes: ReadonlySet<string>): boolean {
+  const code = codeOf(error);
+  return code !== undefined && codes.has(code);
 }
 
 function codeOf(error: unknown): string | undefined {
