@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../api/client";
 import type { EventDto, EventFilters, Page } from "../../api/types";
 import { AuthProvider } from "../../auth/AuthContext";
 import { DashboardPage } from "../../routes/DashboardPage";
@@ -149,5 +150,68 @@ describe("Dashboard — event cards", () => {
     await waitFor(() =>
       expect(currentLocation()).toBe("/login?returnTo=%2F%3Fcategory%3Dconcert"),
     );
+  });
+});
+
+describe("Dashboard — loading, empty and error states", () => {
+  it("shows exactly six skeleton cards while loading and no spinner", async () => {
+    listMock.mockReturnValue(new Promise<Page<EventDto>>(() => undefined));
+
+    renderDashboard();
+
+    expect(await screen.findAllByTestId("event-card-skeleton")).toHaveLength(6);
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(screen.queryByText("Loading…")).not.toBeInTheDocument();
+  });
+
+  it("shows the empty state and Clear filters returns to an unfiltered URL", async () => {
+    const user = userEvent.setup();
+    listMock.mockResolvedValue(makePage([]));
+
+    renderDashboard("/?q=ghost&category=concert");
+
+    expect(await screen.findByText("No events match those filters.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+
+    await waitFor(() => expect(currentLocation()).toBe("/"));
+    await waitFor(() => {
+      expect(listMock.mock.lastCall?.[0]).toMatchObject({ page: 1, pageSize: 12 });
+      expect(listMock.mock.lastCall?.[0]).not.toHaveProperty("q");
+      expect(listMock.mock.lastCall?.[0]).not.toHaveProperty("category");
+    });
+  });
+
+  it("does not flash the empty state while the next filter is still loading", async () => {
+    const user = userEvent.setup();
+    listMock.mockResolvedValueOnce(makePage([]));
+
+    renderDashboard("/?q=ghost");
+    expect(await screen.findByText("No events match those filters.")).toBeInTheDocument();
+
+    listMock.mockReturnValueOnce(new Promise<Page<EventDto>>(() => undefined));
+    await user.click(screen.getByRole("button", { name: "Concert" }));
+
+    expect(screen.queryByText("No events match those filters.")).not.toBeInTheDocument();
+    expect(screen.getAllByTestId("event-card-skeleton")).toHaveLength(6);
+  });
+
+  it("shows the fixed list error without the driver message, and Retry refetches", async () => {
+    const user = userEvent.setup();
+    listMock.mockRejectedValueOnce(
+      new ApiError(500, "INTERNAL_ERROR", "driver leaked the connection string"),
+    );
+
+    renderDashboard();
+
+    expect(await screen.findByText("We couldn't load events.")).toBeInTheDocument();
+    expect(screen.queryByText(/driver leaked/)).not.toBeInTheDocument();
+
+    listMock.mockResolvedValueOnce(makePage([makeEvent()]));
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Neon Nights: Synthwave Live" }),
+    ).toBeInTheDocument();
   });
 });
