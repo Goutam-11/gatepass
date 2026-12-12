@@ -44,9 +44,20 @@ describe("eventsApi — the organizer console's three write calls", () => {
     expect(JSON.parse(String(init?.body))).toEqual({ seats: 25 });
   });
 
-  it("deletes with DELETE and resolves for the 204", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));
+  it("deletes with DELETE on the event's URL and resolves for the 204", async () => {
+    const calls: (readonly [string, RequestInit | undefined])[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        calls.push([typeof input === "string" ? input : input.toString(), init]);
+        return new Response(null, { status: 204 });
+      }),
+    );
 
     await expect(eventsApi.remove("evt_1")).resolves.toBeUndefined();
+
+    const [path, init] = calls[0] ?? ["", undefined];
+    expect(path).toBe("/api/events/evt_1");
+    expect(init?.method).toBe("DELETE");
   });
 });

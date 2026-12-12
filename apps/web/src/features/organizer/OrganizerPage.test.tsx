@@ -933,5 +933,6 @@ describe("OrganizerPage — deleting an event", () => {
     expect(within(dialog).getByRole("button", { name: "Delete event" })).toBeDisabled();
 
     removal.resolve();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 });
