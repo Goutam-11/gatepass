@@ -499,6 +499,36 @@ describe("myEvents", () => {
   });
 });
 
+describe("getEvent", () => {
+  it("returns the event for a known id", async () => {
+    const { service, event } = seeded();
+
+    await expect(service.get(event.id)).resolves.toMatchObject({
+      id: event.id,
+      code: "GP-NEON-NIGHTS",
+    });
+  });
+
+  it("answers 404 for an unknown id", async () => {
+    const { service } = setup();
+
+    const error = await rejection(service.get("event-404"));
+
+    expect(error).toMatchObject({ code: "NOT_FOUND", status: 404 });
+    expect(error.message).toBe("No such event.");
+  });
+
+  it("reads a past event too, because reading one event is not the upcoming list", async () => {
+    const context = setup();
+    const past = context.events.seed({
+      code: "GP-PAST",
+      startsAt: new Date("2026-01-01T00:00:00.000Z"),
+    });
+
+    await expect(context.service.get(past.id)).resolves.toMatchObject({ code: "GP-PAST" });
+  });
+});
+
 describe("addSeats", () => {
   it("raises total and available together for the owner", async () => {
     const { service, event } = seeded();

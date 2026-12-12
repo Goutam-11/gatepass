@@ -341,6 +341,74 @@ describe("GET /api/events/mine", () => {
   });
 });
 
+describe("GET /api/events/:id", () => {
+  it("is public and returns the event itself for a known id", async () => {
+    const result = await call("GET", `/api/events/${eventA.id}`);
+
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({
+      id: eventA.id,
+      code: "GP-A-ONE",
+      name: "Alpha Neon",
+      venue: "Jawahar Kala Kendra, Jaipur",
+      category: "concert",
+      pricePaise: 100000,
+      currency: "INR",
+      seatsTotal: eventA.seatsTotal,
+      seatsAvailable: eventA.seatsAvailable,
+      organizerId: "organizer-a",
+    });
+    // A read, not a page: the body is the event, not `{ data, meta }`.
+    expect(result.body).not.toHaveProperty("data");
+  });
+
+  it("answers 404 in the shared envelope for an unknown id", async () => {
+    const result = await call("GET", "/api/events/00000000-0000-4000-8000-000000000000");
+
+    // One event 404 code for the whole resource: the same helper PUT and DELETE
+    // use, so a caller can branch on one code whichever verb it sent. There is
+    // no separate EVENT_NOT_FOUND, and inventing one here would change the
+    // existing routes' pinned codes.
+    expect(result.status).toBe(404);
+    expect(result.body).toEqual({
+      error: { code: "NOT_FOUND", message: "No such event." },
+    });
+  });
+
+  it("still returns a sold-out event: the seat count is the reader's business", async () => {
+    const soldOut = events.seed({ code: "GP-SOLD-OUT", seatsTotal: 50, seatsAvailable: 0 });
+
+    const result = await call("GET", `/api/events/${soldOut.id}`);
+
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({
+      code: "GP-SOLD-OUT",
+      seatsTotal: 50,
+      seatsAvailable: 0,
+    });
+  });
+
+  it("still returns an event that has already started", async () => {
+    const result = await call("GET", `/api/events/${pastEvent.id}`);
+
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({ code: "GP-PAST", startsAt: "2026-01-01T00:00:00.000Z" });
+  });
+
+  it("does not shadow /search or /mine with the id parameter", async () => {
+    const search = await call("GET", "/api/events/search?q=neon");
+    const mine = await call("GET", "/api/events/mine", { token: tokenOrganizerA });
+
+    expect(search.status).toBe(200);
+    expect((search.body?.data as { code: string }[]).map((row) => row.code)).toEqual(["GP-A-ONE"]);
+    expect(mine.status).toBe(200);
+    expect((mine.body?.data as { code: string }[]).map((row) => row.code)).toEqual([
+      "GP-PAST",
+      "GP-A-ONE",
+    ]);
+  });
+});
+
 describe("PUT /api/events/:id", () => {
   it("lets the owner apply a partial update", async () => {
     const result = await call("PUT", `/api/events/${eventA.id}`, {
