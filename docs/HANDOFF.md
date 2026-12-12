@@ -1,5 +1,10 @@
 # Handoff — start here in a new session
 
+> **Historical snapshot.** This file records the state at the 2026-12-13 00:23 handoff, before the
+> submission package was written. Its figures (633 tests, three deviations) are what was true then. For
+> the current state read [`../README.md`](../README.md) and [`TEST-REPORT.md`](TEST-REPORT.md); for what
+> changed since, the commits after `04ea870`.
+
 `AGENTS.md` at the repo root is the durable rulebook; this file is the *current* state and the
 next task. **The build is done. The next task is the submission package**: a production-facing
 README, the `docs/` set it maps to, the raw `prompts/` session exports, and a test report.
