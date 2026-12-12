@@ -57,7 +57,7 @@ export function DeleteEventDialog({ event, onClose, onDeleted }: DeleteEventDial
   }
 
   return (
-    <DialogShell title="Delete event" initialFocusRef={keepRef} onClose={onClose}>
+    <DialogShell title="Delete event" initialFocusRef={keepRef} onClose={onClose} busy={pending}>
       <p className="mt-4 text-sm text-muted">
         Delete {event.name}? This cannot be undone.
       </p>
@@ -73,6 +73,7 @@ export function DeleteEventDialog({ event, onClose, onDeleted }: DeleteEventDial
           ref={keepRef}
           type="button"
           onClick={onClose}
+          disabled={pending}
           className="btn border border-line px-3 py-2 hover:bg-canvas"
         >
           Keep event

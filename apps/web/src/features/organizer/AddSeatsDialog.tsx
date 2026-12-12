@@ -87,7 +87,7 @@ export function AddSeatsDialog({ event, onClose, onAdded }: AddSeatsDialogProps)
   }
 
   return (
-    <DialogShell title="Add seats" initialFocusRef={seatsRef} onClose={onClose}>
+    <DialogShell title="Add seats" initialFocusRef={seatsRef} onClose={onClose} busy={pending}>
       <form className="mt-6 space-y-4" onSubmit={(submitEvent) => void onSubmit(submitEvent)}>
         <Field id="add-seats-count" label="Seats to add" error={fieldErrors.seats}>
           <input

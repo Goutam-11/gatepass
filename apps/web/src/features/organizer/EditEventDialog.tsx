@@ -161,7 +161,7 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
   }
 
   return (
-    <DialogShell title="Edit event" initialFocusRef={firstFieldRef} onClose={onClose}>
+    <DialogShell title="Edit event" initialFocusRef={firstFieldRef} onClose={onClose} busy={pending}>
       <form className="mt-6 space-y-4" onSubmit={(submitEvent) => void onSubmit(submitEvent)}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="edit-code" label="Code" error={fieldErrors.code}>
