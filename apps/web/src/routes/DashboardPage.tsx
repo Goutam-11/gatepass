@@ -1,67 +1,19 @@
-import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router";
 import { eventsApi } from "../api/gateway";
-import { useDebouncedValue } from "../lib/useDebouncedValue";
 import { EventFilters } from "../features/dashboard/EventFilters";
-import type { FilterState, PriceBand } from "../features/dashboard/filters";
-import {
-  parseFilters,
-  pricesForBand,
-  toApiFilters,
-  toSearchParams,
-} from "../features/dashboard/filters";
-
-const DEBOUNCE_MS = 300;
+import { toApiFilters } from "../features/dashboard/filters";
+import { useDashboardFilters } from "../features/dashboard/useDashboardFilters";
 
 export function DashboardPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const filters = parseFilters(searchParams);
-
-  // The inputs are local so typing is instant; the URL catches up after the debounce.
-  const [qInput, setQInput] = useState(filters.q);
-  const [venueInput, setVenueInput] = useState(filters.venue);
-  const debouncedQ = useDebouncedValue(qInput, DEBOUNCE_MS);
-  const debouncedVenue = useDebouncedValue(venueInput, DEBOUNCE_MS);
-
-  // URL → input, for "Clear filters" and browser back/forward.
-  useEffect(() => {
-    const urlQ = parseFilters(searchParams).q;
-    if (urlQ !== debouncedQ.trim()) {
-      setQInput(urlQ);
-    }
-  }, [searchParams, debouncedQ]);
-
-  useEffect(() => {
-    const urlVenue = parseFilters(searchParams).venue;
-    if (urlVenue !== debouncedVenue.trim()) {
-      setVenueInput(urlVenue);
-    }
-  }, [searchParams, debouncedVenue]);
-
-  // Input → URL, once the typing has settled. A new filter starts at page 1.
-  useEffect(() => {
-    const current = parseFilters(searchParams);
-    const nextQ = debouncedQ.trim();
-    const nextVenue = debouncedVenue.trim();
-
-    if (nextQ === current.q && nextVenue === current.venue) {
-      return;
-    }
-
-    setSearchParams(toSearchParams({ ...current, q: nextQ, venue: nextVenue, page: 1 }), {
-      replace: true,
-    });
-  }, [debouncedQ, debouncedVenue, searchParams, setSearchParams]);
-
-  function applyFilter(patch: Partial<FilterState>): void {
-    setSearchParams(toSearchParams({ ...filters, ...patch, page: 1 }));
-  }
-
-  function applyPriceBand(band: PriceBand): void {
-    const { minPrice, maxPrice } = pricesForBand(band);
-    applyFilter({ minPrice, maxPrice });
-  }
+  const {
+    filters,
+    qInput,
+    venueInput,
+    setQInput,
+    setVenueInput,
+    applyFilter,
+    applyPriceBand,
+  } = useDashboardFilters();
 
   const apiFilters = toApiFilters(filters);
   const eventsQuery = useQuery({
