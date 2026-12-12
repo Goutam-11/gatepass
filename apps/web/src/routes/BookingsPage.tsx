@@ -1,8 +1,5 @@
-/** Phase 7 stub — replaced by the bookings slice (see the task brief). */
-export function BookingsPage() {
-  return (
-    <section>
-      <h1 className="text-2xl font-semibold tracking-tight">My bookings</h1>
-    </section>
-  );
-}
+/**
+ * The route entry point. The page lives with its slice so the tests can render
+ * it without a router shell; the router keeps this stable export.
+ */
+export { BookingsPage } from "../features/bookings/BookingsPage";
