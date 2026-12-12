@@ -227,6 +227,7 @@ describe("parseEventQuery", () => {
     const { filter } = parseEventQuery({
       q: "  neon  ",
       venue: " Jawahar ",
+      city: " Jaipur ",
       category: "concert",
       from: "2027-02-01T00:00:00.000Z",
       to: "2027-03-01T00:00:00.000Z",
@@ -237,6 +238,7 @@ describe("parseEventQuery", () => {
     expect(filter).toEqual({
       q: "neon",
       venue: "Jawahar",
+      city: "Jaipur",
       category: "concert",
       from: new Date("2027-02-01T00:00:00.000Z"),
       to: new Date("2027-03-01T00:00:00.000Z"),
@@ -247,6 +249,9 @@ describe("parseEventQuery", () => {
 
   it("drops empty strings instead of filtering on them", () => {
     expect(parseEventQuery({ q: "   ", venue: "" }).filter).toEqual({});
+    // An empty city is "no filter", exactly like the other optional filters.
+    expect(parseEventQuery({ city: "" }).filter).toEqual({});
+    expect(parseEventQuery({ city: "   " }).filter).toEqual({});
   });
 
   it("clamps pageSize above the ceiling and falls back for nonsense", () => {

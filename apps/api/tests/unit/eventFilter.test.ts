@@ -44,6 +44,20 @@ describe("buildEventWhere", () => {
     });
   });
 
+  it("matches city exactly, case-insensitively, and not as a fragment", () => {
+    expect(buildEventWhere({ filter: { city: "Jaipur" }, upcomingAfter: NOW })).toEqual({
+      AND: [
+        { startsAt: { gt: NOW } },
+        { city: { equals: "Jaipur", mode: "insensitive" } },
+      ],
+    });
+
+    // `equals`, not `contains`: "Jai" is not a city anyone can filter on.
+    expect(buildEventWhere({ filter: { city: "Jai" } })).toEqual({
+      AND: [{ city: { equals: "Jai", mode: "insensitive" } }],
+    });
+  });
+
   it("matches category exactly", () => {
     expect(buildEventWhere({ filter: { category: "concert" }, upcomingAfter: NOW })).toEqual({
       AND: [{ startsAt: { gt: NOW } }, { category: "concert" }],
@@ -88,6 +102,7 @@ describe("buildEventWhere", () => {
       filter: {
         q: "neon",
         venue: "jaipur",
+        city: "Jaipur",
         category: "concert",
         from: FEB_FIRST,
         to: MAR_FIRST,
@@ -107,6 +122,7 @@ describe("buildEventWhere", () => {
           ],
         },
         { venue: { contains: "jaipur", mode: "insensitive" } },
+        { city: { equals: "Jaipur", mode: "insensitive" } },
         { category: "concert" },
         { startsAt: { gte: FEB_FIRST, lte: MAR_FIRST } },
         { pricePaise: { gte: 100000, lte: 300000 } },

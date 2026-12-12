@@ -367,6 +367,24 @@ describe("searchEvents", () => {
     expect(codes(await service.search({ venue: "mumbai" }))).toEqual(["GP-TWO"]);
   });
 
+  it("filters by city exactly, ignoring case", async () => {
+    const { service } = catalogue();
+
+    expect(codes(await service.search({ city: "JAIPUR" }))).toEqual(["GP-ONE", "GP-THREE"]);
+    expect(codes(await service.search({ city: "mumbai" }))).toEqual(["GP-TWO"]);
+    // Exact, not a fragment: a prefix of a real city matches nothing.
+    expect(codes(await service.search({ city: "Jai" }))).toEqual([]);
+  });
+
+  it("combines the city with the other filters", async () => {
+    const { service } = catalogue();
+
+    expect(codes(await service.search({ city: "jaipur", category: "sports" }))).toEqual([
+      "GP-THREE",
+    ]);
+    expect(codes(await service.list({ city: "jaipur", category: "concert" }))).toEqual(["GP-ONE"]);
+  });
+
   it("matches a category exactly", async () => {
     const { service } = catalogue();
 

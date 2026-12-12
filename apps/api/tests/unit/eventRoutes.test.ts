@@ -258,6 +258,30 @@ describe("GET /api/events", () => {
     expect((result.body?.data as { code: string }[]).map((row) => row.code)).toEqual(["GP-B-ONE"]);
   });
 
+  it("filters by city exactly and case-insensitively", async () => {
+    const jaipur = await call("GET", "/api/events?city=jaipur");
+    const mumbai = await call("GET", "/api/events?city=MUMBAI");
+    const nowhere = await call("GET", "/api/events?city=Pune");
+
+    expect(jaipur.status).toBe(200);
+    expect((jaipur.body?.data as { code: string }[]).map((row) => row.code)).toEqual(["GP-A-ONE"]);
+    expect((mumbai.body?.data as { code: string }[]).map((row) => row.code)).toEqual(["GP-B-ONE"]);
+    // Not a `contains`: the filter is the city, not a fragment of one.
+    expect(nowhere.body).toMatchObject({ data: [], meta: { total: 0 } });
+  });
+
+  it("combines the city with every other filter, and treats empty as no filter", async () => {
+    const combined = await call("GET", "/api/events?city=jaipur&category=concert&q=neon");
+    const contradiction = await call("GET", "/api/events?city=jaipur&category=conference");
+    const blank = await call("GET", "/api/events?city=%20");
+
+    expect((combined.body?.data as { code: string }[]).map((row) => row.code)).toEqual([
+      "GP-A-ONE",
+    ]);
+    expect(contradiction.body).toMatchObject({ data: [], meta: { total: 0 } });
+    expect(blank.body).toMatchObject({ meta: { total: 2 } });
+  });
+
   it("narrows a matching q with the other filters instead of ignoring them", async () => {
     // q=bravo matches one event, so a passing first assertion proves nothing
     // about the other filters; these two only pass if they are applied.
@@ -326,11 +350,18 @@ describe("GET /api/events/search", () => {
   it("combines every filter into one result", async () => {
     const result = await call(
       "GET",
-      "/api/events/search?q=bravo&venue=mumbai&category=conference&from=2027-02-01T00:00:00.000Z&to=2027-02-28T00:00:00.000Z&minPrice=100000&maxPrice=300000",
+      "/api/events/search?q=bravo&venue=mumbai&city=Mumbai&category=conference&from=2027-02-01T00:00:00.000Z&to=2027-02-28T00:00:00.000Z&minPrice=100000&maxPrice=300000",
     );
 
     expect(result.status).toBe(200);
     expect((result.body?.data as { code: string }[]).map((row) => row.code)).toEqual(["GP-B-ONE"]);
+  });
+
+  it("filters the search by city too", async () => {
+    const result = await call("GET", "/api/events/search?city=Jaipur");
+
+    expect(result.status).toBe(200);
+    expect((result.body?.data as { code: string }[]).map((row) => row.code)).toEqual(["GP-A-ONE"]);
   });
 });
 
