@@ -1,31 +1,34 @@
 # Test report
 
 The results of the test run performed for the submission package. Every number in
-this file comes from a command run on 2026-12-13 against commit `04ea870`; the raw
+this file comes from a command run on 2026-12-13 against commit `cb2481f`; the raw
 command output is quoted verbatim in the sections below. Nothing here was copied
-from a previous report or from `docs/HANDOFF.md`.
+from a previous report or from `docs/HANDOFF.md`. This is the report **after** the
+phase-10 gap closure (`9fe0c2d..cb2481f`), so the API suite is smaller than it was
+in the pre-fix snapshot and §2.3 explains exactly where the difference went.
 
 ## 1. Environment and revision
 
 | Item | Value |
 | --- | --- |
 | Repository | `/home/goutamsharma/personal-projects/incubyte-assignment/gatepass` |
-| Commit | `04ea870` (`git rev-parse --short HEAD`, read before and after the runs) |
-| Run window | 2026-12-13T00:30:21+05:30 to 2026-12-13T00:30:41+05:30 |
+| Commit | `cb2481f` (`git rev-parse --short HEAD`, read before and after the runs) |
+| Run window | 2026-12-13T01:08:35+05:30 to 2026-12-13T01:08:49+05:30 |
 | Node | v24.18.0 |
 | npm | 12.2.0 |
 | Vitest | 5.1.2 |
 | Vite | 8.4.2 |
 | Wrangler | 4.173.1 |
 | Deployed Worker | `https://gatepass.goutamkumar-sharmq.workers.dev` |
-| Deployed Worker version | `428bb2f8-d2dd-44b8-be46-30ee25a66201`, created `2026-12-12T18:31:18.312Z`, 100% of traffic — verified on 2026-12-13 with `wrangler deployments list` |
+| Deployed Worker version | `428bb2f8-d2dd-44b8-be46-30ee25a66201`, created `2026-12-12T18:31:18.312Z`, 100% of traffic — verified on 2026-12-13 with `wrangler deployments list`. This build predates the gap closure: the malformed-id and email-format fixes are committed and tested here but **not deployed** (a deploy was out of scope for the documentation pass) |
 | Working directory for API tests | `apps/api` |
 | Working directory for web tests and build | repo root / `apps/web` |
 
 ## 2. Suite results
 
 Both suites ran with the repository's own configuration, sequentially, in one
-shell. Exit codes are the shell's `$?` immediately after each command.
+shell. Exit codes are each command's own status, captured immediately after it
+ran.
 
 ### 2.1 API suite
 
@@ -34,10 +37,10 @@ $ cd apps/api && npx vitest run
 
  RUN  v5.1.2 /home/goutamsharma/personal-projects/incubyte-assignment/gatepass/apps/api
 
- Test Files  29 passed (29)
-      Tests  375 passed (375)
-   Start at  00:30:21
-   Duration  6.09s (tests 48%, import 44%, transform 5%, worker 4%)
+ Test Files  28 passed (28)
+      Tests  367 passed (367)
+   Start at  01:08:36
+   Duration  5.23s (tests 51%, import 42%, worker 3%, transform 3%)
 
 api-vitest-exit=0
 ```
@@ -54,8 +57,8 @@ $ npm test -w @gatepass/web
 
  Test Files  25 passed (25)
       Tests  258 passed (258)
-   Start at  00:30:29
-   Duration  10.16s (environment 44%, tests 39%, setup 8%, import 5%, transform 3%)
+   Start at  01:08:41
+   Duration  7.99s (environment 43%, tests 42%, setup 8%, import 5%, transform 1%)
 
 web-test-exit=0
 ```
@@ -67,16 +70,28 @@ The web suite runs in jsdom with `apps/web/tests/setup.ts`, which registers
 
 | Suite | Files | Tests | Duration | Result |
 | --- | ---: | ---: | ---: | --- |
-| API (`npx vitest run` in `apps/api`) | 29 | 375 | 6.09 s | pass |
-| Web (`npm test -w @gatepass/web`) | 25 | 258 | 10.16 s | pass |
-| **Total** | **54** | **633** | 16.25 s sequential | **pass** |
+| API (`npx vitest run` in `apps/api`) | 28 | 367 | 5.23 s | pass |
+| Web (`npm test -w @gatepass/web`) | 25 | 258 | 7.99 s | pass |
+| **Total** | **53** | **625** | 13.22 s sequential | **pass** |
 
-The totals match the figure in `docs/HANDOFF.md`: 633 = 375 API + 258 web across
-29 + 25 files. File counts were also produced independently:
+**625 = 367 API + 258 web across 28 + 25 files.** The count moved down from the
+pre-fix snapshot's 633 on purpose, and the arithmetic is checkable: **15 specs
+were added and 23 were deleted**. The additions are the six malformed-id specs in
+`eventRoutes.test.ts`/`eventService.test.ts` and the nine email-format specs in
+`registration.test.ts`/`authRoutes.test.ts`. The deletions are all of
+`tests/unit/tickets.test.ts`, which exercised `assertValidTicketCount` — a helper
+no route or service imported (removed in `dc9bf6e`). That is coverage of code
+that could not run in production; the live ticket-limit and availability rules
+stay pinned in `bookingValidation.test.ts` and `bookingRoutes.test.ts`, and §6
+names both. Nobody should read the smaller number as lost coverage.
+
+`docs/HANDOFF.md` still states 633 / 375 / 29 because it predates the gap
+closure; this file is the current figure. File counts were also produced
+independently:
 
 ```text
 $ find apps/api/tests -name '*.test.ts' | wc -l
-29
+28
 $ find apps/web/src \( -name '*.test.ts' -o -name '*.test.tsx' \) | wc -l
 25
 ```
@@ -112,7 +127,7 @@ dist/index.html                   0.90 kB │ gzip:   0.43 kB
 dist/assets/index-DV4GpvTI.css   71.72 kB │ gzip:  14.57 kB
 dist/assets/index-BAnKf3Qm.js   416.17 kB │ gzip: 122.21 kB
 
-✓ built in 333ms
+✓ built in 281ms
 build-exit=0
 ```
 
@@ -136,12 +151,16 @@ gitignored and is regenerated by `npm run deploy`.
 
 ```text
 $ curl -s https://gatepass.goutamkumar-sharmq.workers.dev/api/health
-{"ok":true,"db":"ok","ms":67,"queries":1,"steps":[67],"colo":"SIN"}
+{"ok":true,"db":"ok","ms":1103,"queries":1,"steps":[1103],"colo":"SIN"}
 ```
 
 `ms` is the total time for the health handler, `steps` is one entry per probe
 query, and `colo` is the Cloudflare location that served the request. The probe
-ran once (`queries=1`). The handler is `apps/api/src/routes/health.ts`.
+ran once (`queries=1`). The 1103 ms is a cold sample: the Neon Free compute had
+gone idle, so the first query paid the wake-up. An earlier warm probe during the
+documentation pass answered in 67 ms; both are real, and the difference is the
+documented suspend behaviour, not a regression. The handler is
+`apps/api/src/routes/health.ts`.
 
 ## 6. What each API test file pins
 
@@ -149,8 +168,8 @@ Counts are the per-file numbers printed by Vitest in the run above.
 
 | File | Tests | What it pins |
 | --- | ---: | --- |
-| `tests/unit/authRoutes.test.ts` | 7 | HTTP contract for register/login/become-organizer: 201 with a USER token, 400 envelope with `fields`, 409 `EMAIL_TAKEN`, 401 `INVALID_CREDENTIALS`, 401 for a missing token, and promotion returning a token with the new role. |
-| `tests/unit/registration.test.ts` | 16 | Registration rules: USER account + claims-carrying token, stored hash is never the password, exactly-eight-character password accepted, duplicate email refused ignoring case and padding, validation before the repository. |
+| `tests/unit/authRoutes.test.ts` | 9 | HTTP contract for register/login/become-organizer: 201 with a USER token, 400 envelope with `fields`, a malformed email as 400 `VALIDATION` with `fields.email`, 409 `EMAIL_TAKEN`, 401 `INVALID_CREDENTIALS`, 401 for a missing token, a malformed email at login still answering 401 (not 400), and promotion returning a token with the new role. |
+| `tests/unit/registration.test.ts` | 23 | Registration rules: USER account + claims-carrying token, stored hash is never the password, exactly-eight-character password accepted, duplicate email refused ignoring case and padding, validation before the repository, malformed addresses refused with 400 `VALIDATION` and a field error without creating an account — and a `+tag`/multi-label address still accepted. |
 | `tests/unit/login.test.ts` | 2 | Right password returns a token whatever the email casing; an unknown email and a wrong password are refused identically. |
 | `tests/unit/becomeOrganizer.test.ts` | 4 | `USER -> ORGANIZER` promotion, idempotence for an existing organizer, an ADMIN is never demoted, a vanished account is refused. |
 | `tests/unit/tokens.test.ts` | 5 | JWT claims round-trip (id, role, email), 24-hour expiry, and rejection of expired, foreign-secret and tampered tokens. |
@@ -163,8 +182,8 @@ Counts are the per-file numbers printed by Vitest in the run above.
 | `tests/unit/memoryRateLimiter.test.ts` | 3 | The in-memory port used by the route tests: limit, window reopen, per-key budgets. |
 | `tests/unit/cloudflareRateLimiter.test.ts` | 2 | The unwired binding adapter maps `{ success }` to a decision and propagates binding failures. |
 | `tests/unit/clientIp.test.ts` | 4 | Key preference: `CF-Connecting-IP`, then socket address, then the literal `unknown`; an empty CF header is ignored. |
-| `tests/unit/eventRoutes.test.ts` | 48 | The whole event HTTP surface: create 201/409/400/401/403, list and search filters, exact `?city=`, page/pageSize clamps, `/mine` and ADMIN email-exposure rules, public by-id read with 404 for unknown and malformed ids, PUT/DELETE, `409 EVENT_HAS_BOOKINGS`, IDOR 403s, and a 401 sweep across every protected route. |
-| `tests/unit/eventService.test.ts` | 58 | Service rules without HTTP: create/update/delete, code normalisation and duplicates, ownership (IDOR), validation ordering, delete-with-bookings `409`, list/search filters including city, pagination. |
+| `tests/unit/eventRoutes.test.ts` | 51 | The whole event HTTP surface: create 201/409/400/401/403, list and search filters, exact `?city=`, page/pageSize clamps, `/mine` and ADMIN email-exposure rules, public by-id read with 404 for unknown and malformed ids, PUT/DELETE, `409 EVENT_HAS_BOOKINGS`, IDOR 403s, a 401 sweep across every protected route, and a malformed id on `PUT`/`DELETE`/`add-seats` answering 404 without reaching the store. |
+| `tests/unit/eventService.test.ts` | 61 | Service rules without HTTP: create/update/delete, code normalisation and duplicates, ownership (IDOR), validation ordering, delete-with-bookings `409`, list/search filters including city, pagination, and a malformed id on update/remove/add-seats refused before `findById`. |
 | `tests/unit/eventValidation.test.ts` | 49 | Code shape and normalisation, future `startsAt`, https-only `imageUrl`, int4 ceilings including the ten-ticket price ceiling, partial-update semantics, city re-derivation. |
 | `tests/unit/eventFilter.test.ts` | 12 | The Prisma `where` builder: upcoming-only, `q` as the only OR over name/venue, exact city, inclusive date/price bounds, LIKE wildcard escaping, organizer scope. |
 | `tests/unit/eventRepository.test.ts` | 17 | Repository mapping, `23505`/`P2002` duplicate translation, both seat counters written together, add-seats as one statement, null on a vanished row. |
@@ -173,8 +192,7 @@ Counts are the per-file numbers printed by Vitest in the run above.
 | `tests/unit/bookingRoutes.test.ts` | 14 | Book: 201 with snapshotted price, 400 `TICKET_LIMIT` / `TICKET_INVALID_COUNT`, 409 `EVENT_NOT_BOOKABLE`, 401, budget keyed per user, 429 + `Retry-After`, an invalid count still charges one attempt. Cancel: 200, 409 `NOT_CANCELLABLE`, 401. `/me`: page envelope with the event. |
 | `tests/unit/bookingService.test.ts` | 12 | Book/cancel decisions, malformed ids answered 409 before the repository is read, validation before the write, unexpected failures not disguised as domain errors, `/me` page clamping. |
 | `tests/unit/bookingRepository.test.ts` | 10 | The booking and cancel CTEs are each one statement with the required predicates and bound values, no `$transaction`; null means "not bookable" / "not cancellable"; `/me` ordering and join mapping. |
-| `tests/unit/bookingValidation.test.ts` | 13 | Whole ticket counts, `>10` refused as `TICKET_LIMIT`, page defaults and clamps (pageSize max 48, page minimum 1). |
-| `tests/unit/tickets.test.ts` | 23 | Ticket-count rules against availability and the per-booking cap, including sold-out and negative-inventory refusals and cap precedence. |
+| `tests/unit/bookingValidation.test.ts` | 13 | Whole ticket counts, `>10` refused as `TICKET_LIMIT`, page defaults and clamps (pageSize max 48, page minimum 1). This file and `bookingRoutes.test.ts` are now the only places the ticket-limit rule is pinned; the uncalled `assertValidTicketCount` and its 23 specs were deleted in `dc9bf6e`. |
 | `tests/unit/errorMapping.test.ts` | 4 | Unexpected errors return a generic 500 and never echo the driver message; malformed JSON is 400 `VALIDATION`; oversized body is 413; an internal error carrying a 4xx status still answers 500. |
 | `tests/unit/geoRoutes.test.ts` | 5 | `/api/geo` is public, returns three nulls without visitor headers, reads CF city/region/country, is privately cacheable for 60 s, and never echoes the client IP. |
 | `tests/unit/visitorHeaders.test.ts` | 6 | The Worker's `request.cf` to `cf-ipcity`/`cf-region` forwarding: both, city only, no `cf`, blank fields, never overwrites an existing header, casing-insensitive preservation. |
@@ -194,7 +212,7 @@ Counts are the per-file numbers printed by Vitest in the run above.
 | `src/components/SelectField.test.tsx` | 6 | Button field skin with id and label, listbox choice, cloned field aria wiring, keyboard, Escape/outside close. |
 | `src/components/MobileMenu.test.tsx` | 8 | Closed until opened, full-page menu with focus moved and trapped, three destinations, Escape/Close, body scroll lock, close on navigation, Tab wrap. |
 | `src/components/Pagination.test.tsx` | 7 | Hidden when empty, singular/plural, Prev/Next disabling, page-size options 12/24/48, booking noun variant. |
-| `src/components/Typewriter.test.tsx` | 5 | Type/hold/delete/advance, single static word, reduced motion, timer cleanup on unmount. |
+| `src/components/Typewriter.test.tsx` | 4 | Type/hold/delete/advance, single static word, reduced motion, timer cleanup on unmount. |
 | `src/features/dashboard/DashboardPage.test.tsx` | 25 | URL as the source of truth for `q`, page, pageSize, city and filters; debounce; card anatomy; sold-out/started disabled reasons; signed-out booking redirect; six-card loading skeleton; empty state with Clear filters; error state with Retry and no driver text; date/price filters; pagination and clamping. |
 | `src/features/dashboard/DashboardHero.test.tsx` | 5 | Typed city with a stable accessible name, reserved width, no-city fallback, static single city, reduced motion. |
 | `src/features/dashboard/EventCard.test.tsx` | 3 | Category placeholder when `imageUrl` is absent, broken image swapped for the placeholder, artwork/title linked to the event page. |
@@ -230,7 +248,8 @@ Counts are the per-file numbers printed by Vitest in the run above.
 | A booked event cannot be deleted, confirmed or cancelled | `apps/api/tests/unit/eventRoutes.test.ts` and `eventService.test.ts` | Routes: `answers 409 EVENT_HAS_BOOKINGS when the event has been booked`. Service: `answers 409 EVENT_HAS_BOOKINGS instead of destroying them`. |
 | Catalog filters compose, and `q` is the only OR | `apps/api/tests/unit/eventFilter.test.ts` | `composes every filter into one AND, with q as the only OR`, `matches city exactly, case-insensitively, and not as a fragment`, `escapes LIKE wildcards in q and venue`. |
 | Pagination clamps instead of erroring | `apps/api/tests/unit/eventRoutes.test.ts` | `clamps pageSize and a page beyond the end`, `reads a zero pageSize and a negative page as their fallbacks`. |
-| A malformed event id is a 404, not a 500 | `apps/api/tests/unit/eventRoutes.test.ts` | `answers 404 for a malformed id without reaching the store`. |
+| A malformed event id is a 404, not a 500, on every event route | `apps/api/tests/unit/eventRoutes.test.ts` and `eventService.test.ts` | Routes: `answers 404 for a malformed id without reaching the store` in the `PUT /api/events/:id`, `DELETE /api/events/:id` and `POST /api/events/:id/add-seats` describes — status 404, body `{"error":{"code":"NOT_FOUND","message":"No such event."}}`, `findByIdCalls === 0` (plus `updateCalls`/`addSeatsCalls === 0`). Service: `answers 404 for a malformed id without asking the store` in `updateEvent`, `deleteEvent` and `addSeats`. The by-id read keeps its own spec with the same counter assertion. |
+| Registration refuses a malformed email; login does not | `apps/api/tests/unit/registration.test.ts`, `authRoutes.test.ts` | `refuses the malformed email "not-an-email" without creating an account` (six shapes, 400 `VALIDATION`, `fields.email`, `users.rows` empty) and `answers 400 VALIDATION with a field error for a malformed email`. The control `still answers 401 INVALID_CREDENTIALS for a malformed email` keeps login at its single refusal, and `still accepts an address with a plus tag and a multi-label domain` keeps the rule conservative. |
 | A driver error never leaks the connection string | `apps/api/tests/unit/errorMapping.test.ts` | `returns a generic 500 without leaking driver detail`; the thrown error embeds a fake `postgresql://` string and the body must not contain it. |
 | The UI distinguishes loading, empty, error, 403, 404 and 409 | web files in section 7 | `shows exactly six skeleton cards while loading and no spinner`, `shows the empty state and Clear filters returns to an unfiltered URL`, `shows the fixed list error without the driver message, and Retry refetches`, `says you don't manage this event on a 403` (three write paths), `treats a 404 as not found, with no retry`, `explains a booked event and leaves the row in place`, `re-renders a stale 409 inline and keeps the form usable`. |
 
@@ -248,7 +267,7 @@ distinguishes them:
    produced exactly one `201` and seven `409`; the independent verifier ran 24
    concurrent books against a two-seat event and granted exactly two).
 
-What is **not** present at commit `04ea870` is an automated integration test that
+What is **not** present at commit `cb2481f` is an automated integration test that
 performs those parallel requests. `apps/api/tests/` contains only `support/` and
 `unit/`; there is no `tests/integration` directory and no CI workflow file in the
 repository (`git ls-files` matches no `.github`, `workflow` or `integration`
@@ -261,12 +280,15 @@ test fires two HTTP calls.
 
 ## 9. Findings
 
-### 9.1 Verified against `docs/HANDOFF.md`
+### 9.1 Compared with `docs/HANDOFF.md`
+
+`HANDOFF.md` predates the phase-10 gap closure. Where it disagrees with this run,
+the difference is explained rather than hidden.
 
 | Handoff claim | This run | Verdict |
 | --- | --- | --- |
-| 633 tests: 375 API + 258 web | 375 + 258 = 633 | correct |
-| 29 API test files, 25 web test files | 29 and 25 | correct |
+| 633 tests: 375 API + 258 web | 367 + 258 = 625 | **stale**: 15 specs added and 23 deleted with the uncalled helper — §2.3 has the arithmetic |
+| 29 API test files, 25 web test files | 28 and 25 | **stale for API**: `tests/unit/tickets.test.ts` was deleted with `assertValidTicketCount` (`dc9bf6e`) |
 | Both `tsc --noEmit` clean | both exited 0 with no diagnostics | correct |
 | Web JS ~415 kB (122 kB gzip) | 416.17 kB (122.21 kB gzip) | stale by ~1 kB; the current build is 416.17 kB |
 | CSS ~72 kB (14.5 kB gzip) | 71.72 kB (14.57 kB gzip) | consistent with the approximation |
@@ -281,7 +303,7 @@ test fires two HTTP calls.
    the file has no such section; `docs/PLAN.md` D6 describes "a thin integration
    suite on the `test` branch"; `docs/HANDOFF.md` and `decisions/phase-8-spa-rest.md`
    list the CI integration spec for parallel booking as remaining work. At
-   `04ea870`, `apps/api/tests/` has only `support/` and `unit/`, and no
+   `cb2481f`, `apps/api/tests/` has only `support/` and `unit/`, and no
    `.github/workflows` file is tracked. The unit evidence above is real; the
    claimed automated concurrency test does not exist in this checkout.
 2. **No coverage command.** D24 says CI "typecheck + lint + unit tests +
@@ -297,16 +319,45 @@ test fires two HTTP calls.
    on the same files reports 121,037 B / 14,493 B. Both are correct for their
    compressor settings; the report uses Vite's because it comes from the build
    command.
-5. **`AGENTS.md`'s status table is stale.** It reports Phase 6 as "323 API
-   tests" and Phase 8 as "120 web tests + 323 API = 443 total"; the measured
-   totals are 375 API, 258 web, 633. `docs/HANDOFF.md` carries the current
-   figures, so no reader of the handoff is misled, but the rulebook's version is
-   two generations behind.
-6. **No flaky test was observed in this run.** All 54 files passed once, with no
+5. **`AGENTS.md`'s status table is now current.** During the documentation pass
+   it still reported Phase 6 as "323 API tests" and Phase 8 as "120 web tests +
+   323 API = 443 total". It has since been updated to 625 tests — 367 API across
+   28 files, 258 web across 25 — with the 15-added / 23-deleted note. The
+   remaining stale copy is `docs/HANDOFF.md` (§9.1).
+6. **No flaky test was observed in this run.** All 53 files passed once, with no
    retries and no skipped tests. One green run cannot prove the absence of
    flakiness; the only timing-sensitive files are the jsdom component tests that
-   use fake timers or user-event (the run took 10.16 s for 258 web tests), and
+   use fake timers or user-event (the run took 7.99 s for 258 web tests), and
    none failed or warned.
+
+### 9.3 Closed by the phase-10 gap closure
+
+The fixes below are in `9fe0c2d..cb2481f` and are green in this run. They are
+**not deployed**; the Worker version in §1 predates them, so a reviewer testing
+the live API still sees the old `500` and the account created for `not-an-email`
+until the next deploy.
+
+1. **A malformed id on the three event write routes was a 500.** `PUT`,
+   `DELETE` and `add-seats` passed the raw `:id` to Postgres and the `uuid` cast
+   error became `500 INTERNAL_ERROR`. Fixed in `619c5a2` by refusing the shape
+   in `requireMutableEvent` before the store (the same `404 NOT_FOUND` /
+   "No such event." the by-id read already used), tidied in `a061c83` into one
+   shared `assertEventId`. Pinned in `9fe0c2d`: six specs, three naming their
+   route, on `findByIdCalls === 0`. The bookings routes deliberately keep their
+   `409 NOT_CANCELLABLE` / `409 EVENT_NOT_BOOKABLE` for a malformed id.
+2. **Registration accepted any non-empty string as an email.** Fixed in
+   `b3d7bfb`: `assertEmailFormat` runs after trim/lowercase on the
+   account-creation path only, answering `400 VALIDATION` with
+   `fields.email: "is not a valid email"`. Login is untouched and pinned in
+   `f92d098` to keep answering `401 INVALID_CREDENTIALS` for a malformed
+   address, so the endpoint still cannot be used to tell strings apart.
+3. **Two declared error codes could never be raised and one rule was
+   duplicated.** `dc9bf6e` deletes `assertValidTicketCount` — a second
+   implementation of the booking rules that no route imported — together with
+   `SEATS_INSUFFICIENT` and `EVENT_PAST`, and removes its 23 specs (390 → 367
+   API tests). `2ed2425` removes the unused `notImplemented()` and
+   `BookingQuery`. The live ticket-limit coverage remains in
+   `bookingValidation.test.ts` and `bookingRoutes.test.ts` (§6).
 
 The stderr lines printed during the API run are expected, not failures: the
 `errorMapping` tests deliberately throw a fake connection string to prove it is

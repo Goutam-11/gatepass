@@ -158,9 +158,9 @@ knows Prisma or SQL.
 
 | Module | Port (type) | Adapter | Service | Validation / domain rules |
 | --- | --- | --- | --- | --- |
-| `auth/` | `UserRepository` (`auth/types.ts`) | `auth/repository.ts` (Prisma; translates `23505`/`P2002` into `DuplicateEmailError`) | `auth/service.ts` (register, login, become-organizer) | `auth/credentials.ts` (email normalisation, password length), `lib/password.ts` (PBKDF2), `lib/tokens.ts` (JWT) |
+| `auth/` | `UserRepository` (`auth/types.ts`) | `auth/repository.ts` (Prisma; translates `23505`/`P2002` into `DuplicateEmailError`) | `auth/service.ts` (register, login, become-organizer) | `auth/credentials.ts` (email normalisation and format check, password length), `lib/password.ts` (PBKDF2), `lib/tokens.ts` (JWT) |
 | `events/` | `EventRepository` (`events/types.ts`) | `events/repository.ts` (typed Prisma; `deleteMany` for the RESTRICT path) | `events/service.ts` (ownership, pagination, create/update/delete/add-seats) | `events/validation.ts`, `events/filter.ts` (one `where` builder), `events/city.ts` (D33 derivation), `lib/eventCode.ts`, `lib/pagination.ts` |
-| `bookings/` | `BookingRepository` (`bookings/types.ts`) | `bookings/repository.ts` (Prisma reads) + `bookings/booking.sql.ts` (the two raw CTE writes) | `bookings/service.ts` | `bookings/validation.ts`, `lib/tickets.ts` (1 ≤ tickets ≤ 10) |
+| `bookings/` | `BookingRepository` (`bookings/types.ts`) | `bookings/repository.ts` (Prisma reads) + `bookings/booking.sql.ts` (the two raw CTE writes) | `bookings/service.ts` | `bookings/validation.ts` (whole count, 1 ≤ tickets ≤ 10 via `lib/tickets.ts`'s `MAX_TICKETS_PER_BOOKING`) |
 | `geo/` | none | none | none | `geo/routes.ts` (three headers, three nulls), `geo/visitorHeaders.ts` (pure Worker helper) |
 | `lib/` | ports and pure rules | `postgresRateLimiter.ts`, `rateLimitCounter.ts`; `cloudflareRateLimiter.ts` is **not wired** | `rateLimit.ts` middleware | `errors.ts`, `tickets.ts`, `eventCode.ts`, `pagination.ts`, `uuid.ts`, `prismaErrors.ts`, `httpErrors.ts`, `clock.ts`, `actor.ts`, `password.ts`, `tokens.ts` |
 | `db/` | — | `db/client.ts` (`PrismaNeonHttp`) | — | — |
@@ -171,14 +171,16 @@ Where validation lives, precisely:
 - **Body shape** is validated in the module's `validation.ts` (or `auth/credentials.ts`
   for credentials) before the repository is touched. `assertEventCreate`,
   `assertEventUpdate`, `assertSeatIncrease`, `assertBookRequest`, `normalizeEmail`,
-  `assertPasswordStrength`.
+  `assertEmailFormat` (register only), `assertPasswordStrength`.
 - **Query strings** are parsed by `lib/pagination.ts` (`page`, `pageSize`, defaults 12
   and 48, D28) and `events/validation.ts` (filters, including the from > to and min > max
   contradictions).
-- **Path ids** are shape-checked by `lib/uuid.ts`: `uuidOr` in bookings maps a non-uuid
-  to the same `409` the domain uses, and `events/service.ts get()` maps it to the same
-  `404` (D32). `PUT`, `DELETE` and `add-seats` still send a malformed id to the driver,
-  which is the known gap PLAN D32 records.
+- **Path ids** are shape-checked by `lib/uuid.ts`. `uuidOr` in bookings maps a non-uuid
+  to the same `409` the domain uses. Every event path — `events/service.ts get()` and
+  the shared `requireMutableEvent` behind `PUT`, `DELETE` and `add-seats` — calls
+  `assertEventId` first, which maps the same shape failure to the resource's
+  `404 NOT_FOUND` before the store is read (D32, phase 10). There is no event route
+  left that can send a malformed id to the driver.
 - **Rules that need the row** are not pre-checked; they are predicates inside the
   statement that writes (`booking.sql.ts`, §7–§8), or, for the event delete, the foreign
   key itself (§9).
@@ -324,7 +326,8 @@ an event with any booking cannot be deleted (§9).
 application code. The path:
 
 1. `events/routes.ts` → `authenticate` → `service.remove(currentActor(req), id)`.
-2. `events/service.ts` `requireMutableEvent` loads the row: missing → `404 NOT_FOUND`,
+2. `events/service.ts` `requireMutableEvent` refuses a non-uuid `:id` with `404
+   NOT_FOUND` before anything else, then loads the row: missing → `404 NOT_FOUND`,
    not the owner and not an ADMIN → `403 FORBIDDEN` (D11).
 3. `events/repository.ts` `remove` issues `prisma.event.deleteMany({ where: { id } })`
    and catches a refusal through `isRefusedDelete` (`23001`, `23503`, `P2003`, `P2014`),

@@ -361,7 +361,7 @@ Request body:
 
 | Field | Type | Required | Validation |
 | --- | --- | --- | --- |
-| `email` | string | yes | Trimmed and lowercased; must be non-empty. There is **no format check** beyond that — any non-empty string is accepted as an email (`credentials.ts`, `normalizeEmail`) |
+| `email` | string | yes | Trimmed and lowercased, then checked against `^[^\s@]+@[^\s@]+\.[^\s@]+$` — no whitespace, one `@`, a dot in the domain. `not-an-email`, `asha@` and `asha@example` are refused; `+` tags and multi-label domains are accepted (`credentials.ts`, `normalizeEmail` then `assertEmailFormat`) |
 | `password` | string | yes | At least 8 characters; no other composition rule |
 
 ```json
@@ -388,13 +388,16 @@ submitted casing.
 | Status | Code | Condition |
 | --- | --- | --- |
 | 201 | — | Account created |
-| 400 | `VALIDATION` | `email` missing, not a string, or blank (`{"email":"is required"}`); `password` not a string or shorter than 8 (`{"password":"must be at least 8 characters"}`) |
+| 400 | `VALIDATION` | `email` missing, not a string, or blank (`{"email":"is required"}`); **or** present but not shaped like an address (`{"email":"is not a valid email"}`, message `"Email is not valid."`); `password` not a string or shorter than 8 (`{"password":"must be at least 8 characters"}`) |
 | 409 | `EMAIL_TAKEN` | The normalised email already exists (`fields: {"email":"is already registered"}`) |
 | 429 | `RATE_LIMITED` | Sixth attempt from this IP inside the window |
 | 500 | `INTERNAL_ERROR` | Unexpected failure |
 
-Check order: rate limit → email → password → duplicate insert. A request that fails
-validation still spent one of the five attempts.
+Check order: rate limit → email presence and shape → password → duplicate insert.
+The format check runs before the password is hashed, so a malformed address
+cannot spend a 100 000-iteration PBKDF2. A request that fails validation still
+spent one of the five attempts. The format check is **register-only**: login
+deliberately does not apply it (§7.2).
 
 ### 7.2 `POST /api/auth/login`
 
@@ -404,9 +407,10 @@ validation still spent one of the five attempts.
 | Rate limit | 10 per 60 s per client IP, charged before validation |
 | Success | `200 OK` |
 
-Request body: `email` and `password`. The email is normalised exactly as registration
-does it. The password is not length-checked on this path: a missing or non-string
-password simply fails verification.
+Request body: `email` and `password`. The email is trimmed and lowercased exactly as
+registration does it, but the **format check is not applied**: a malformed address is
+treated as an unknown account and answers the same `401`. The password is not
+length-checked on this path: a missing or non-string password simply fails verification.
 
 ```json
 { "email": "organizer@gatepass.dev", "password": "Gatepass#2027" }
@@ -429,13 +433,16 @@ password simply fails verification.
 | --- | --- | --- |
 | 200 | — | Credentials match |
 | 400 | `VALIDATION` | `email` missing, not a string, or blank (`"Email is required."`, `fields.email`) |
-| 401 | `INVALID_CREDENTIALS` | Unknown email **or** wrong password — deliberately the same code and message (`"Invalid email or password."`), so the response does not reveal which |
+| 401 | `INVALID_CREDENTIALS` | Unknown email, a malformed (non-blank) email, **or** wrong password — deliberately the same code and message (`"Invalid email or password."`), so the response does not reveal which |
 | 429 | `RATE_LIMITED` | Eleventh attempt from this IP inside the window |
 | 500 | `INTERNAL_ERROR` | Unexpected failure |
 
 A request with a valid email and no password is `401 INVALID_CREDENTIALS`, not `400`;
 the missing password only fails verification. A blank email is `400` because
-normalisation refuses it first.
+normalisation refuses it first. A malformed but non-blank address is `401`, exactly
+like an unknown one: applying registration's format check here would give the endpoint
+a second, distinguishable failure mode for the same question, and would tell a caller
+which strings are accounts.
 
 ### 7.3 `POST /api/auth/become-organizer`
 
@@ -641,7 +648,8 @@ An `ORGANIZER`'s rows do **not** contain `organizerEmail` at all — absent, not
 
 One event by id, including sold-out and already-started events. Unlike the list, this
 read applies no clock and no ownership filter: it is the public catalogue's by-id
-lookup.
+lookup. An id that is not a UUID shape is refused before the store; the same guard
+now covers the three write routes too (§11.4).
 
 Example: `GET /api/events/74cf9e41-6660-4a2f-9a43-f746d259ffb8` (the deliberately sold
 out event)
@@ -823,14 +831,15 @@ Content-Type: application/json
 | 400 | `VALIDATION` | Invalid partial body, `seatsTotal` present, no updatable fields, `startsAt` not in the future, or any other field rule from §8.5 |
 | 401 | `NOT_AUTHENTICATED` | No or invalid token |
 | 403 | `FORBIDDEN` | Signed in but neither the owner nor an `ADMIN` (`"You do not have access to this event."`) |
-| 404 | `NOT_FOUND` | The event does not exist (`"No such event."`) |
+| 404 | `NOT_FOUND` | The event does not exist, **or** `:id` is not a UUID shape — both `"No such event."`, and the shape is refused before the store |
 | 409 | `EVENT_CODE_TAKEN` | A `code` change collides with another event |
-| 500 | `INTERNAL_ERROR` | Includes a malformed (non-UUID) `:id`, which is a known gap — §11.4 |
+| 500 | `INTERNAL_ERROR` | Unexpected failure |
 
-Check order: auth → load event → `404` if absent → `403` if not the owner/admin →
-body validation → write. Ownership is settled before the body is read, so a stranger
-with an invalid body gets `403`, and a body cannot be used to probe the schema. This
-is pinned by the IDOR tests in `apps/api/tests/unit/eventRoutes.test.ts`.
+Check order: auth → id shape (`404`) → load event → `404` if absent → `403` if not
+the owner/admin → body validation → write. Ownership is settled before the body is
+read, so a stranger with an invalid body gets `403`, and a body cannot be used to
+probe the schema. This is pinned by the IDOR tests in
+`apps/api/tests/unit/eventRoutes.test.ts`.
 
 ### 8.7 `DELETE /api/events/:id`
 
@@ -857,9 +866,9 @@ Authorization: Bearer <jwt>
 | 204 | — | Deleted; no body |
 | 401 | `NOT_AUTHENTICATED` | No or invalid token |
 | 403 | `FORBIDDEN` | Signed in as neither owner nor `ADMIN` |
-| 404 | `NOT_FOUND` | The event is already gone, including a second delete of the same id |
+| 404 | `NOT_FOUND` | The event is already gone, including a second delete of the same id, **or** `:id` is not a UUID shape — refused before the store |
 | 409 | `EVENT_HAS_BOOKINGS` | Any booking references the event (`"This event has bookings and cannot be deleted."`) |
-| 500 | `INTERNAL_ERROR` | Includes a malformed (non-UUID) `:id` — §11.4 |
+| 500 | `INTERNAL_ERROR` | Unexpected failure |
 
 The service distinguishes the two reasons a delete matched no row: it re-reads the
 event; if it is gone, a concurrent delete won and `204` is the honest answer; if it is
@@ -898,11 +907,11 @@ response's counters are `seatsTotal: 310`, `seatsAvailable: 310`.
 | 400 | `VALIDATION` | `seats` missing, not an integer, < 1, or > 10000; or a body that is not an object |
 | 401 | `NOT_AUTHENTICATED` | No or invalid token |
 | 403 | `FORBIDDEN` | Not the owner and not an `ADMIN` |
-| 404 | `NOT_FOUND` | No such event |
-| 500 | `INTERNAL_ERROR` | Includes a malformed (non-UUID) `:id` — §11.4 |
+| 404 | `NOT_FOUND` | No such event, **or** `:id` is not a UUID shape — both `"No such event."`, the shape refused before the store |
+| 500 | `INTERNAL_ERROR` | Unexpected failure |
 
-Check order: auth → load event / ownership (`404`, then `403`) → body validation →
-write.
+Check order: auth → id shape (`404`) → load event / ownership (`404`, then `403`) →
+body validation → write.
 
 ## 9. Booking endpoints
 
@@ -1260,7 +1269,7 @@ Properties:
 
 | Code | HTTP | Fires when | Message |
 | --- | --- | --- | --- |
-| `VALIDATION` | 400 | A body or query field fails its rule: missing email, short password, non-object body, empty update, bad category, unparseable date, inverted range, add-seats out of range | Field-specific, e.g. `"venue is required."`, `"No updatable fields were provided."`, `"category must be one of …"`; `fields` names the offender |
+| `VALIDATION` | 400 | A body or query field fails its rule: missing, blank or malformed email, short password, non-object body, empty update, bad category, unparseable date, inverted range, add-seats out of range | Field-specific, e.g. `"venue is required."`, `"Email is not valid."`, `"No updatable fields were provided."`, `"category must be one of …"`; `fields` names the offender |
 | `VALIDATION` | 400 | The JSON body cannot be parsed | `"The request body could not be read."` |
 | `VALIDATION` | 413 | The body exceeds 256 kB | `"The request body is too large."` |
 | `TICKET_INVALID_COUNT` | 400 | Booking body is not an object, or `tickets` is not an integer ≥ 1 | `"Tickets must be a whole number of at least 1."`; `fields.tickets: "must be an integer >= 1"` |
@@ -1270,36 +1279,43 @@ Properties:
 | `EVENT_NOT_BOOKABLE` | 409 | The booking statement matched no row: unknown/non-UUID event id, event already started, sold out, or fewer than `tickets` seats left | `"This event is not bookable."` |
 | `EVENT_HAS_BOOKINGS` | 409 | Delete is refused because at least one booking (confirmed or cancelled) references the event | `"This event has bookings and cannot be deleted."` |
 | `NOT_CANCELLABLE` | 409 | The cancel statement matched no row: unknown/non-UUID booking id, not the owner, already cancelled, or event already started | `"This booking cannot be cancelled."` |
-| `NOT_FOUND` | 404 | A single-event read, update, delete or add-seats names an event that does not exist; `GET /api/events/:id` also for a non-UUID id | `"No such event."` |
+| `NOT_FOUND` | 404 | Any event route — by-id read, update, delete or add-seats — names an event that does not exist, **or** an `:id` that is not a UUID shape (refused before the store) | `"No such event."` |
 | `NOT_FOUND` | 404 | No route matched, including a known path with an unsupported method | `"No such route."` |
 | `FORBIDDEN` | 403 | A valid token lacks the required role or ownership | Role gate: `"You do not have access to this resource."`; ownership: `"You do not have access to this event."` |
 | `NOT_AUTHENTICATED` | 401 | Missing, malformed, expired or badly signed bearer token; or `become-organizer` for a user row that no longer exists | `"Your session is not valid. Sign in again."` |
 | `EMAIL_TAKEN` | 409 | Registration email already exists, compared after trim/lowercase | `"That email is already registered."`; `fields.email: "is already registered"` |
-| `INVALID_CREDENTIALS` | 401 | Unknown email or wrong password at login | `"Invalid email or password."` |
+| `INVALID_CREDENTIALS` | 401 | Unknown email, a malformed (non-blank) email, or wrong password at login | `"Invalid email or password."` |
 | `RATE_LIMITED` | 429 | The register, login or booking budget is spent | Route-specific §4; `Retry-After: 60` |
-| `INTERNAL_ERROR` | 500 | Anything unmapped, including a database driver failure and a non-UUID `:id` on `PUT`, `DELETE` or `add-seats` | `"Something went wrong. Try again."` — never the underlying error text, because driver errors can embed the connection string |
+| `INTERNAL_ERROR` | 500 | Anything unmapped, including a database driver failure | `"Something went wrong. Try again."` — never the underlying error text, because driver errors can embed the connection string |
 
-### 11.3 Declared codes that no route currently emits
+### 11.3 Codes removed in phase 10
 
-`apps/api/src/lib/errors.ts` declares two codes that are unreachable over HTTP:
+Two codes used to be declared in `apps/api/src/lib/errors.ts` with nothing able to
+raise them, and both were removed in `dc9bf6e`:
 
-| Code | Where it exists | Why it is unreachable |
-| --- | --- | --- |
-| `SEATS_INSUFFICIENT` | `apps/api/src/lib/tickets.ts`, `assertValidTicketCount` | That function is not imported by any router or service; the booking path collapses sold-out and insufficient-seat cases into `EVENT_NOT_BOOKABLE` (D13's single statement). The unit suite tests the helper in isolation. |
-| `EVENT_PAST` | `errors.ts` only | Nothing constructs it; the booking statement's `starts_at > $now` predicate turns a past event into `EVENT_NOT_BOOKABLE`. |
+- `SEATS_INSUFFICIENT` was thrown only by `assertValidTicketCount`, a helper in
+  `apps/api/src/lib/tickets.ts` that no route or service imported. The live booking
+  path validates the count in `bookings/validation.ts` and lets the SQL statement own
+  availability, so the code could never reach a client. The helper and its 23 specs
+  were deleted rather than left as a second, unreachable copy of the same rules; the
+  live rule is pinned in `bookingValidation.test.ts` and `bookingRoutes.test.ts`.
+- `EVENT_PAST` was never constructed. A past event is `409 EVENT_NOT_BOOKABLE` from
+  the booking statement's `starts_at > $now` predicate; there is no separate
+  "event has started" error.
 
-`apps/api/src/lib/password.ts` has an empty-password `VALIDATION` branch that the
-register path cannot reach: `assertPasswordStrength` rejects anything shorter than
-eight characters first. These are dead branches in the type/code, not behaviours a
-client can observe; the table in §11.2 is the complete list of responses.
+The `ErrorCode` union now holds only codes the code can raise. §11.2 remains the
+complete list of responses; it also includes `INTERNAL_ERROR`, which the error mapper
+produces rather than a `DomainError`.
 
-### 11.4 Known defect: malformed event ids on the mutation routes
+One dead branch remains in code: `apps/api/src/lib/password.ts` has an
+empty-password `VALIDATION` branch the register path cannot reach, because
+`assertPasswordStrength` rejects anything shorter than eight characters first. It is
+unreachable defensive code, not a response a client can observe.
 
-`GET /api/events/:id` refuses a non-UUID id with `404 NOT_FOUND` before querying
-(D32). The three mutation routes do not: `PUT /api/events/:id`,
-`DELETE /api/events/:id` and `POST /api/events/:id/add-seats` pass the raw path
-parameter to Prisma, the driver raises a `uuid` cast error, and the error middleware
-returns `500 INTERNAL_ERROR`. Verified against the deployed Worker:
+### 11.4 Malformed event ids are refused before the store
+
+Every event route refuses an `:id` that is not a UUID shape before it touches
+Postgres, and answers the resource's existing `404 NOT_FOUND`:
 
 ```http
 PUT /api/events/not-a-uuid HTTP/2
@@ -1310,14 +1326,24 @@ Content-Type: application/json
 ```
 
 ```http
-HTTP/2 500
-{"error":{"code":"INTERNAL_ERROR","message":"Something went wrong. Try again."}}
+HTTP/2 404
+{"error":{"code":"NOT_FOUND","message":"No such event."}}
 ```
 
-`DELETE` and `add-seats` behave the same way. D32 records this as a known, pre-existing
-gap outside its remit; the fix would be to apply `isUuid` (as `GET` does) before the
-ownership read. It is documented here rather than changed, because this is a
-documentation pass.
+`GET /api/events/:id` has behaved this way since the phase-9 follow-up (D32);
+`PUT`, `DELETE` and `add-seats` did not, so a non-UUID reached the driver as a `uuid`
+parameter and the cast error became `500 INTERNAL_ERROR`. Phase 10 closed the gap:
+the shape is refused in `requireMutableEvent` (`apps/api/src/events/service.ts`, one
+shared `assertEventId` for all four event paths), so the repository is never asked
+about an id it could not have stored. The guard is `619c5a2`; the shared helper is
+`a061c83`. The specs assert `findByIdCalls === 0`, not only the status, because the
+fake would otherwise answer `null` and hide the driver difference.
+
+The bookings routes are unchanged and deliberately different: `POST
+/api/events/:id/book` answers `409 EVENT_NOT_BOOKABLE` and `POST
+/api/bookings/:id/cancel` answers `409 NOT_CANCELLABLE` for a malformed id — one
+refusal code per endpoint, so a caller cannot tell a bad id from a full event or an
+already-cancelled booking (phase 6, D32).
 
 ### 11.5 Check order and status-code prediction
 
@@ -1332,8 +1358,8 @@ For any request, apply these in order:
 4. **Rate limit**: register/login before validation; booking after authentication.
    Spent → `429 RATE_LIMITED`.
 5. **Role** (`POST /api/events` only): `USER` → `403 FORBIDDEN`.
-6. **Existence and ownership** (`PUT`, `DELETE`, `add-seats`): missing → `404`,
-   not owner/admin → `403`.
+6. **Id shape and ownership** (`PUT`, `DELETE`, `add-seats`): a non-UUID `:id` is
+   `404` before any query; missing → `404`; not owner/admin → `403`.
 7. **Validation** → `400` with the specific code or `VALIDATION`.
 8. **Domain conflict** → `404` or `409` (`EVENT_CODE_TAKEN`, `EVENT_HAS_BOOKINGS`,
    `EVENT_NOT_BOOKABLE`, `NOT_CANCELLABLE`).
@@ -1373,12 +1399,12 @@ README.
 | JWT sign/verify, claims, 24-hour lifetime | `apps/api/src/lib/tokens.ts` |
 | Bearer parsing, 401/403 guards, `requireRole` | `apps/api/src/auth/guard.ts` |
 | Register/login/become-organizer steps | `apps/api/src/auth/service.ts`, `apps/api/src/auth/routes.ts` |
-| Email normalisation, password length | `apps/api/src/auth/credentials.ts` |
+| Email normalisation and format, password length | `apps/api/src/auth/credentials.ts` |
 | PBKDF2 record and verification | `apps/api/src/lib/password.ts` |
 | Pagination defaults, clamping, page windows | `apps/api/src/lib/pagination.ts` |
 | Event routes and mount points | `apps/api/src/events/routes.ts` |
 | Event body/query validation, limits | `apps/api/src/events/validation.ts` |
-| Ownership, listing, create/update/delete rules, 404 helper | `apps/api/src/events/service.ts` |
+| Ownership, listing, create/update/delete rules, 404 helper, uuid-shape guard | `apps/api/src/events/service.ts` |
 | Event filters and LIKE escaping | `apps/api/src/events/filter.ts` |
 | City derivation, 80-character column rule | `apps/api/src/events/city.ts` |
 | Event row mapping and admin join | `apps/api/src/events/repository.ts` |

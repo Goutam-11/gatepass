@@ -13,7 +13,7 @@ use the repository cache configured in `.npmrc`; if a command is invoked through
 
 | What | Command | Result |
 | --- | --- | --- |
-| API suite | `cd apps/api && npx vitest run` | 29 files, 375 tests |
+| API suite | `cd apps/api && npx vitest run` | 28 files, 367 tests |
 | API watch mode | `cd apps/api && npx vitest` | same files, reruns on change |
 | API type check | `npx tsc -p apps/api/tsconfig.json --noEmit` | clean |
 | Web suite | `npm test -w @gatepass/web` | 25 files, 258 tests |
@@ -35,7 +35,7 @@ Configuration:
 
 - `apps/api/vitest.config.ts` includes `tests/**/*.test.ts`, `environment: "node"`,
   and `fileParallelism: false`. Serial files are deliberate: the suites share
-  process-wide module state and are cheap enough (6.09 s for 29 files) that
+  process-wide module state and are cheap enough (5.23 s for 28 files) that
   parallel workers buy little.
 - `apps/web/vite.config.ts` adds a `test` block: `environment: "jsdom"`,
   `setupFiles: ["./tests/setup.ts"]`, `css: false`,
@@ -52,19 +52,23 @@ integration layer.
 ### 2.1 Pure unit tests (no HTTP, no Express)
 
 Examples: `tests/unit/eventCode.test.ts`, `tests/unit/city.test.ts`,
-`tests/unit/tickets.test.ts`, `tests/unit/eventFilter.test.ts`,
+`tests/unit/bookingValidation.test.ts`, `tests/unit/eventFilter.test.ts`,
 `tests/unit/postgresRateLimiter.test.ts`, `tests/unit/tokens.test.ts`,
 `tests/unit/password.test.ts`.
 
 They prove one rule per test against plain values or a small seam (an injected
 clock, a fake counter). They are fast and precise, and they are where boundary
 conditions live: the 4-to-32-character event code, the 80-character city clamp,
-the ten-ticket cap, expiry and tampering, the fixed-window boundary.
+the ten-ticket cap, expiry and tampering, the fixed-window boundary. The
+ten-ticket cap is pinned in `bookingValidation.test.ts` (the refusal) and
+`bookingRoutes.test.ts` (the `400 TICKET_LIMIT` over HTTP); the uncalled
+`assertValidTicketCount` and its 23 specs were deleted in `dc9bf6e`, so there is
+no longer a second, unreachable copy of that rule to test.
 
 ### 2.2 Service tests against faked repositories
 
-Examples: `tests/unit/eventService.test.ts` (58 tests),
-`tests/unit/bookingService.test.ts` (12), `tests/unit/registration.test.ts` (16),
+Examples: `tests/unit/eventService.test.ts` (61 tests),
+`tests/unit/bookingService.test.ts` (12), `tests/unit/registration.test.ts` (23),
 `tests/unit/login.test.ts` (2), `tests/unit/becomeOrganizer.test.ts` (4).
 
 They prove the application rules with the persistence boundary replaced:
@@ -128,7 +132,7 @@ each file truncates `Booking`, `Event`, `User` in `beforeEach` and runs serially
 The parallel-booking race is the first spec that belongs there
 (`docs/PLAN.md`§2 risks table).
 
-The repository at `04ea870` does not contain that suite yet.
+The repository at `cb2481f` does not contain that suite yet.
 `apps/api/tests/` holds only `support/` and `unit/`; there is no
 `tests/integration` directory and no `.github/workflows` file. The statements
 above describe the intended CI layer, not something this checkout runs. The
@@ -155,7 +159,7 @@ database suite unreliable here:
 The suite is consequently structured so that everything that can be proven
 without a database is local, and everything that needs real concurrency,
 constraints or the migration ledger is deferred to CI. Unit files stay local and
-fast (6.09 s for the API suite), and a reviewer needs no credentials to run them.
+fast (5.23 s for the API suite), and a reviewer needs no credentials to run them.
 
 ## 4. The fakes and the `createApp(config)` seams
 
@@ -345,6 +349,21 @@ passing IDOR test cannot be explained by a malformed token.
   one`.
 - `eventRoutes.test.ts` — `answers 400, not 500, for a filter bound Postgres
   cannot store`, `answers 400 for an unparseable filter`.
+- Malformed ids — `eventRoutes.test.ts` has `answers 404 for a malformed id
+  without reaching the store` once in each of the `GET`, `PUT`, `DELETE` and
+  `add-seats` describes, asserting the shared 404 body and `findByIdCalls === 0`;
+  `eventService.test.ts` pins the same before the store in `updateEvent`,
+  `deleteEvent` and `addSeats` (`answers 404 for a malformed id without asking
+  the store`). The bookings routes are the deliberate exception and keep one
+  refusal each: `bookingService.test.ts` — `answers the same 409 for an id that
+  cannot be an event, without reading anything` and `answers the same 409 for an
+  id that cannot be a booking`.
+- Email format — `authRoutes.test.ts` — `answers 400 VALIDATION with a field
+  error for a malformed email`, and the control `still answers 401
+  INVALID_CREDENTIALS for a malformed email`; `registration.test.ts` —
+  `refuses the malformed email "not-an-email" without creating an account` (six
+  shapes) and `still accepts an address with a plus tag and a multi-label
+  domain`.
 
 ### 5.6 UI states
 
@@ -398,7 +417,7 @@ The SPA's state coverage is spread across the feature tests rather than a single
 
 ## 7. Known gaps
 
-These are the honest limits of the local suite at `04ea870`:
+These are the honest limits of the local suite at `cb2481f`:
 
 1. No committed integration suite and no CI workflow, so no test in this
    checkout runs against Postgres. The SQL predicates and the schema constraints
