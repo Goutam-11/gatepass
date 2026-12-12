@@ -1,31 +1,33 @@
 import { Link } from "react-router";
+import { TicketIcon } from "../../components/icons";
 
 /**
- * Frame 01's hero: the season's eyebrow, the display headline with its script
- * word, the dek, the two ways in and the three season stats, with the season
- * card floating on a soft radial wash. The city and the zone live in the top
- * bar's status chip, so the eyebrow only carries the season.
+ * Frame 01's hero, selling the platform rather than one season's catalogue: a
+ * ticket desk for the city, two ways in, and three promises in place of live
+ * counts. Nothing here reads the events query — the numbers the first draft
+ * showed would be stale by next week and would make a ticketing platform look
+ * like a single season's flyer.
  */
 export function DashboardHero() {
   return (
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-grid">
         <div>
-          <p className="eyebrow">Feb–Apr 2027 · six events</p>
+          <p className="eyebrow">The city's ticket desk</p>
 
           <h1 id="hero-title" className="hero-title">
-            Six nights out.
+            Find your next{" "}
             <br />
-            One pass in your <em>pocket</em>.
+            night out in the <em>pink city</em>.
           </h1>
 
           <p className="hero-dek">
-            Synthwave at Jawahar Kala Kendra, kathak under the Albert Hall arches, the derby
-            at Sawai Mansingh — booked in three taps, cancelled without a phone call.
+            Gatepass is Jaipur's ticket desk: browse what's on, hold your seats the moment you
+            confirm, and cancel without a phone call. Organisers publish in minutes.
           </p>
 
           <div className="hero-actions">
-            <a href="#events" className="btn btn-primary">
+            <a href="#events" className="btn-ticket btn-ticket-primary">
               Browse events
               <svg
                 viewBox="0 0 24 24"
@@ -40,23 +42,24 @@ export function DashboardHero() {
                 <path d="M12 5v14M6 13l6 6 6-6" />
               </svg>
             </a>
-            <Link to="/bookings" className="btn btn-ghost">
+            <Link to="/bookings" className="btn-ticket btn-ticket-ghost">
               My bookings
+              <TicketIcon />
             </Link>
           </div>
 
           <dl className="hero-stats">
             <div>
-              <dt>6</dt>
-              <dd>events on sale</dd>
+              <dt>Seats held instantly</dt>
+              <dd>on confirm</dd>
             </div>
             <div>
-              <dt>1</dt>
-              <dd>sold out</dd>
+              <dt>Free cancellation</dt>
+              <dd>before the event</dd>
             </div>
             <div>
-              <dt>₹599+</dt>
-              <dd>from</dd>
+              <dt>INR, all fees in</dt>
+              <dd>UPI &amp; cards</dd>
             </div>
           </dl>
         </div>

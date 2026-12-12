@@ -59,7 +59,9 @@ export function EventCard({ event, onBook, index = 0 }: EventCardProps) {
           type="button"
           disabled={blocked}
           onClick={() => onBook(event)}
-          className={blocked ? "btn btn-sm btn-blocked" : "btn btn-sm btn-primary"}
+          className={
+            blocked ? "btn btn-sm btn-blocked btn-ticket-sm" : "btn btn-sm btn-primary btn-ticket-sm"
+          }
         >
           {blocked ? <LockIcon /> : null}
           {label}
