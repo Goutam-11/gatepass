@@ -1,10 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
-import { Link } from "react-router";
 import { eventsApi } from "../../api/gateway";
 import type { BookingDto, EventDto } from "../../api/types";
 import { formatIST } from "../../lib/format";
 import { BookingSummary } from "./BookingSummary";
+import { BookingSuccess } from "./BookingSuccess";
 import { TicketStepper } from "./TicketStepper";
 import { useDismissOnEscape } from "./useDialogDismiss";
 
@@ -123,20 +123,7 @@ export function BookingModal({ event, onClose, book }: BookingModalProps) {
             </button>
           </>
         ) : (
-          <div className="mt-6 text-center">
-            <span aria-hidden="true" className="text-3xl text-emerald-600">
-              ✓
-            </span>
-            <p className="mt-3 text-base font-medium text-slate-900">
-              Booked. {booking.tickets} tickets for {event.name}.
-            </p>
-            <Link
-              to="/bookings"
-              className="mt-4 inline-block rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
-            >
-              View bookings
-            </Link>
-          </div>
+          <BookingSuccess tickets={booking.tickets} eventName={event.name} />
         )}
       </div>
     </div>
