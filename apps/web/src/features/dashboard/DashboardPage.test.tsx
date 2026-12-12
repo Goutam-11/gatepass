@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -99,19 +99,28 @@ describe("Dashboard — the URL is the source of truth for filters", () => {
 });
 
 describe("Dashboard — event cards", () => {
-  it("renders the anatomy the spec pins: eyebrow, title, meta, price and seats", async () => {
+  it("renders the anatomy the spec pins: stamped date, title, venue, time, price and seats", async () => {
     renderDashboard();
 
-    expect(
-      await screen.findByRole("heading", { name: "Neon Nights: Synthwave Live" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("14 FEB · Jaipur")).toBeInTheDocument();
-    expect(
-      screen.getByText("14 Feb 2027 · 7:00 PM · Jawahar Kala Kendra, Jaipur"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("₹1,499")).toBeInTheDocument();
-    expect(screen.getByText("37 of 240 seats left")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Book tickets" })).toBeEnabled();
+    const heading = await screen.findByRole("heading", {
+      name: "Neon Nights: Synthwave Live",
+    });
+    expect(heading).toBeInTheDocument();
+
+    // The design pass splits the old one-line eyebrow into a date stamped on the
+    // artwork and two meta lines, so the card reads top-down: stamp, title,
+    // venue, time. This pins that anatomy rather than a single joined string.
+    const card = heading.closest("article");
+    expect(card).not.toBeNull();
+    const scope = within(card as HTMLElement);
+
+    expect(scope.getByText("14")).toBeInTheDocument();
+    expect(scope.getByText("FEB")).toBeInTheDocument();
+    expect(scope.getByText("Jawahar Kala Kendra, Jaipur")).toBeInTheDocument();
+    expect(scope.getByText("14 Feb 2027 · 7:00 PM")).toBeInTheDocument();
+    expect(scope.getByText("₹1,499")).toBeInTheDocument();
+    expect(scope.getByText("37 of 240 seats left")).toBeInTheDocument();
+    expect(scope.getByRole("button", { name: "Book tickets" })).toBeEnabled();
   });
 
   it("keeps a sold-out and a started event listed, each with a disabled reason", async () => {
