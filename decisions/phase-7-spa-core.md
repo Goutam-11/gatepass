@@ -107,7 +107,7 @@ GET /api/events          → 200 { data: [...], meta: { …, total: 6 } }
 GET /api/health          → 200 { ok: true, db: "ok", … }
 ```
 
-Browser journey, Chromium 1248 through Playwright, first against `:5173` and then against the deployed Worker, **zero page errors and zero console errors** in both runs:
+Browser journey, Chromium 1248 through Playwright, first against `:5173` and then against the deployed Worker, **zero page errors and zero console errors** in every run:
 
 ```
 register journey.<stamp>@gatepass.dev → landed on /
@@ -117,6 +117,8 @@ search Hawa Mahal → Book tickets → + → 2 tickets → Total ₹998 → Conf
 → Booked. 2 tickets for Hawa Mahal Heritage Walk. → View bookings
 My bookings → row: 2 tickets · ₹998, Confirmed → Cancel → Cancelled on 12 Dec
 ```
+
+A second, single-session run on the final deploy (`6c4c27c7`) repeated the whole path with a unique event name: register `final.<stamp>@gatepass.dev` → become organizer → create `GP-AMBER-<stamp>` (Amber Fort Sound & Light, 15 Aug 2027, ₹799 × 60) → search → book 3 for ₹2,397 → My bookings → cancel → sign out. The dialog showed `Total ₹2,397`, the row read `3 tickets · ₹2,397` then `Cancelled on 12 Dec` and `Showing 1–1 of 1 booking` (the singular fix, live). With no session, `/bookings` redirected to `/login?returnTo=%2Fbookings`. The dashboard then read `Showing 1–6 of 6 events`, and all six images reported `naturalWidth > 0`.
 
 The D19 seed ran before the journey and `seed:reset` ran after it, so the final catalogue is exactly the six seeded events, all with `imageUrl` and Jaipur venues, and `GET /api/events` reports `total: 6`. The reset also removed the journey's event and its cancelled booking, which is the only way to undo a booking under D31.
 
