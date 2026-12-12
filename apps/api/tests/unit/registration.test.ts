@@ -74,6 +74,40 @@ describe("register", () => {
     );
   });
 
+  it.each([
+    "not-an-email",
+    "  Not-An-Email  ",
+    "asha@",
+    "@example.com",
+    "asha example@example.com",
+    "asha@example",
+  ])("refuses the malformed email %j without creating an account", async (email) => {
+    const { users, service } = setup();
+
+    // The deployed API created an account for "not-an-email": normalizeEmail
+    // trims and lowercases but never asks whether the string is an address, so
+    // the only refusal was an empty string. A present but malformed value is
+    // still a field error, not a 500 and not an account.
+    await expect(service.register({ email, password: PASSWORD })).rejects.toThrowError(
+      expect.objectContaining({
+        code: "VALIDATION",
+        status: 400,
+        fields: { email: expect.any(String) },
+      }),
+    );
+    expect(users.rows).toHaveLength(0);
+  });
+
+  it("still accepts an address with a plus tag and a multi-label domain", async () => {
+    const { service } = setup();
+
+    // Conservative on purpose: the rule must not refuse addresses real people
+    // use, so the checks are no whitespace, one @, and a dot in the domain.
+    await expect(
+      service.register({ email: "asha+tickets@mail.example.co.in", password: PASSWORD }),
+    ).resolves.toMatchObject({ user: { email: "asha+tickets@mail.example.co.in" } });
+  });
+
   it("rejects an email that is already registered, ignoring case and padding", async () => {
     const { users, service } = setup();
     await service.register({ email: "asha@example.com", password: PASSWORD });

@@ -98,6 +98,24 @@ describe("POST /api/auth/register", () => {
     });
   });
 
+  it("answers 400 VALIDATION with a field error for a malformed email", async () => {
+    const result = await post("/api/auth/register", {
+      email: "not-an-email",
+      password: PASSWORD,
+    });
+
+    // No new error code: a malformed address is the same field-error envelope
+    // a weak password gets, keyed on `email`. The deployed API answered 201
+    // and created the account.
+    expect(result.status).toBe(400);
+    expect(result.body.error).toMatchObject({
+      code: "VALIDATION",
+      message: expect.any(String),
+      fields: { email: expect.any(String) },
+    });
+    expect(users.rows.map((row) => row.email)).not.toContain("not-an-email");
+  });
+
   it("maps a duplicate email to 409 EMAIL_TAKEN", async () => {
     await post("/api/auth/register", { email: "taken@example.com", password: PASSWORD });
 
@@ -132,6 +150,19 @@ describe("POST /api/auth/login", () => {
     const result = await post("/api/auth/login", {
       email: "wrong@example.com",
       password: "not-the-password",
+    });
+
+    expect(result.status).toBe(401);
+    expect(result.body.error).toMatchObject({ code: "INVALID_CREDENTIALS" });
+  });
+
+  it("still answers 401 INVALID_CREDENTIALS for a malformed email", async () => {
+    // The control for the register fix: the login route must not grow the new
+    // 400. A distinguishable validation answer would say which strings are
+    // accounts, and one failure shape for every rejected sign-in is the point.
+    const result = await post("/api/auth/login", {
+      email: "login-not-an-email",
+      password: PASSWORD,
     });
 
     expect(result.status).toBe(401);
