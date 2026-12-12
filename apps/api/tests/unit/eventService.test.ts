@@ -8,6 +8,7 @@ import { FakeEventRepository } from "../support/fakeEvents.js";
 const NOW = fixedClock("2026-12-11T12:00:00.000Z");
 const ORGANIZER: Actor = { id: "organizer-a", role: "ORGANIZER" };
 const ADMIN: Actor = { id: "admin-1", role: "ADMIN" };
+const USER: Actor = { id: "user-1", role: "USER" };
 
 function setup() {
   const events = new FakeEventRepository();
@@ -529,6 +530,38 @@ describe("myEvents", () => {
     await expect(service.mine(ORGANIZER, { page: "2", pageSize: "3" })).resolves.toMatchObject({
       data: [expect.objectContaining({ code: "GP-FIVE" })],
       meta: { page: 2, pageSize: 3, total: 4 },
+    });
+  });
+
+  it("gives an ADMIN every organizer's events, because an admin can manage them", async () => {
+    const { service } = catalogue();
+
+    // The console shows what the caller can edit and delete (D11). The seeded
+    // admin owns nothing, so an organizer-id filter left them with an empty
+    // console while the API happily let them manage every event.
+    const mine = await service.mine(ADMIN, {});
+
+    expect(codes(mine)).toEqual(["GP-PAST", "GP-ONE", "GP-TWO", "GP-THREE", "GP-FOUR", "GP-FIVE"]);
+    expect(mine.meta).toEqual({ page: 1, pageSize: 12, total: 6 });
+  });
+
+  it("paginates the ADMIN's view over the whole catalogue", async () => {
+    const { service } = catalogue();
+
+    await expect(service.mine(ADMIN, { page: "2", pageSize: "4" })).resolves.toMatchObject({
+      data: [expect.objectContaining({ code: "GP-FIVE" })],
+      meta: { page: 2, pageSize: 4, total: 6 },
+    });
+  });
+
+  it("keeps a USER's list empty when the caller owns nothing", async () => {
+    const { service } = catalogue();
+
+    // A USER cannot publish, so they own no events: the admin widening must not
+    // hand them the catalogue through the console route.
+    await expect(service.mine(USER, {})).resolves.toEqual({
+      data: [],
+      meta: { page: 1, pageSize: 12, total: 0 },
     });
   });
 });

@@ -383,6 +383,20 @@ describe("GET /api/events/mine", () => {
     expect(result.status).toBe(401);
     expect(errorCode(result)).toBe("NOT_AUTHENTICATED");
   });
+
+  it("returns every organizer's events to an ADMIN", async () => {
+    const result = await call("GET", "/api/events/mine", { token: tokenAdmin });
+
+    // An admin may edit and delete any event (D11), so the console that lists
+    // what they can manage has to list every event, not the (empty) set they own.
+    expect(result.status).toBe(200);
+    expect((result.body?.data as { code: string }[]).map((row) => row.code)).toEqual([
+      "GP-PAST",
+      "GP-A-ONE",
+      "GP-B-ONE",
+    ]);
+    expect(result.body).toMatchObject({ meta: { total: 3 } });
+  });
 });
 
 describe("GET /api/events/:id", () => {
