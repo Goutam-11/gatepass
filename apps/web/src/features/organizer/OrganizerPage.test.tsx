@@ -408,3 +408,151 @@ describe("OrganizerPage — editing an event", () => {
     await waitFor(() => expect(eventsApi.mine).toHaveBeenCalledTimes(2));
   });
 });
+
+/** A promise whose settlement the test decides, for the pending-state case. */
+function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((settle) => {
+    resolve = settle;
+  });
+  return { promise, resolve };
+}
+
+describe("OrganizerPage — dismissing the edit dialog", () => {
+  it("closes on Escape", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(makeEvent()));
+    const user = userEvent.setup();
+    renderPage();
+
+    await openEdit(user);
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("closes on the Close button", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(makeEvent()));
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await openEdit(user);
+    await user.click(within(dialog).getByRole("button", { name: "Close" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("closes when the backdrop is pressed, and not when the panel is", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(makeEvent()));
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await openEdit(user);
+    const backdrop = dialog.parentElement as HTMLElement;
+
+    fireEvent.mouseDown(dialog);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    fireEvent.mouseDown(backdrop);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("disables the submit button while the update is in flight", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(makeEvent()));
+    const update = deferred<EventDto>();
+    vi.mocked(eventsApi.update).mockReturnValue(update.promise);
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await openEdit(user);
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+    expect(within(dialog).getByRole("button", { name: "Save changes" })).toBeDisabled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    update.resolve(makeEvent());
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+});
+
+describe("OrganizerPage — an update the API refuses", () => {
+  async function editThenSave(
+    user: ReturnType<typeof userEvent.setup>,
+  ): Promise<HTMLElement> {
+    const dialog = await openEdit(user);
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    return dialog;
+  }
+
+  it("names a taken event code", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(makeEvent()));
+    vi.mocked(eventsApi.update).mockRejectedValue(
+      new ApiError(409, "EVENT_CODE_TAKEN", "That event code is already in use."),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await editThenSave(user);
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "That event code is already in use.",
+    );
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("shows a VALIDATION message and puts each field error under its field", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(makeEvent()));
+    vi.mocked(eventsApi.update).mockRejectedValue(
+      new ApiError(400, "VALIDATION", "startsAt must be in the future.", {
+        startsAt: "must be in the future",
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await editThenSave(user);
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "startsAt must be in the future.",
+    );
+    const field = within(dialog).getByLabelText("Starts at (IST)").closest("div") as HTMLElement;
+    expect(within(field).getByText("must be in the future")).toBeInTheDocument();
+  });
+
+  it("says you don't manage this event on a 403", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(makeEvent()));
+    vi.mocked(eventsApi.update).mockRejectedValue(new ApiError(403, "FORBIDDEN", "Forbidden"));
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await editThenSave(user);
+    const alert = await within(dialog).findByRole("alert");
+
+    expect(alert.textContent).toBe("You don't manage this event.");
+  });
+
+  it("reports a vanished event and refetches the list", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine)
+      .mockResolvedValueOnce(pageOf(makeEvent()))
+      .mockResolvedValue(emptyPage());
+    vi.mocked(eventsApi.update).mockRejectedValue(
+      new ApiError(404, "EVENT_NOT_FOUND", "Event not found"),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await editThenSave(user);
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "This event no longer exists.",
+    );
+    await waitFor(() => expect(eventsApi.mine).toHaveBeenCalledTimes(2));
+  });
+});
