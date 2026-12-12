@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { eventsApi } from "../../api/gateway";
 import type { EventDto } from "../../api/types";
 import { formatINR, formatIST } from "../../lib/format";
+import { EditEventDialog } from "./EditEventDialog";
 import { MY_EVENTS_QUERY_KEY } from "./queries";
 
 /** The API caps `pageSize` at 48, so one request is the whole personal list. */
@@ -22,6 +24,8 @@ const ACTION = "btn border border-line px-3 py-1.5 hover:bg-canvas";
  * they open live beside this list and only one can be open at a time.
  */
 export function OrganizerEventList() {
+  const [editing, setEditing] = useState<EventDto | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
   const query = useQuery({
     queryKey: MY_EVENTS_QUERY_KEY,
     queryFn: () => eventsApi.mine({ pageSize: PAGE_SIZE }),
@@ -53,28 +57,47 @@ export function OrganizerEventList() {
   }
 
   return (
-    <div className="mt-4 overflow-x-auto rounded-card border border-line bg-surface">
-      <table className="w-full text-left text-sm">
-        <thead className="border-b border-line text-xs tracking-wide text-muted">
-          <tr>
-            {COLUMNS.map((column) => (
-              <th key={column} scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                {column}
-              </th>
+    <>
+      {feedback !== null && (
+        <p role="status" className="mt-4 text-sm font-medium text-success">
+          {feedback}
+        </p>
+      )}
+
+      <div className="mt-4 overflow-x-auto rounded-card border border-line bg-surface">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-line text-xs tracking-wide text-muted">
+            <tr>
+              {COLUMNS.map((column) => (
+                <th key={column} scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
+                  {column}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {query.data.data.map((event) => (
+              <EventRow key={event.id} event={event} onEdit={() => setEditing(event)} />
             ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-line">
-          {query.data.data.map((event) => (
-            <EventRow key={event.id} event={event} />
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </tbody>
+        </table>
+      </div>
+
+      {editing !== null && (
+        <EditEventDialog
+          event={editing}
+          onClose={() => setEditing(null)}
+          onUpdated={(code) => {
+            setEditing(null);
+            setFeedback(`Event updated. ${code}`);
+          }}
+        />
+      )}
+    </>
   );
 }
 
-function EventRow({ event }: { event: EventDto }) {
+function EventRow({ event, onEdit }: { event: EventDto; onEdit: () => void }) {
   return (
     <tr>
       <td className="whitespace-nowrap px-4 py-3">
@@ -96,6 +119,7 @@ function EventRow({ event }: { event: EventDto }) {
             type="button"
             aria-label={`Edit ${event.code}`}
             className={ACTION}
+            onClick={onEdit}
           >
             Edit
           </button>
