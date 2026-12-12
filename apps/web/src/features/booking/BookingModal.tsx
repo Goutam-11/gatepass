@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { eventsApi } from "../../api/gateway";
 import type { BookingDto, EventDto } from "../../api/types";
-import { formatIST } from "../../lib/format";
+import { formatIST, isStarted } from "../../lib/format";
 import { describeBookingFailure } from "./bookingErrors";
 import { BookingSummary } from "./BookingSummary";
 import { BookingSuccess } from "./BookingSuccess";
@@ -33,6 +33,14 @@ export function BookingModal({ event, onClose, book }: BookingModalProps) {
   // The server's per-request cap is 10; the seats left may be tighter. Both
   // ceilings are surfaced on the plus button rather than in a later 409.
   const maxTickets = Math.min(10, event.seatsAvailable);
+  // Sold out wins over started: the seats, not the clock, is why the last
+  // customer cannot act, and D15 asks for a reason, never a silent failure.
+  const closedLabel =
+    event.seatsAvailable === 0
+      ? "Sold out"
+      : isStarted(event.startsAt)
+        ? "Booking closed"
+        : null;
 
   useEffect(() => {
     dialogRef.current?.focus();
@@ -132,10 +140,10 @@ export function BookingModal({ event, onClose, book }: BookingModalProps) {
               onClick={() => {
                 void handleConfirm();
               }}
-              disabled={pending}
+              disabled={pending || closedLabel !== null}
               className="mt-6 w-full rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Confirm booking
+              {closedLabel ?? "Confirm booking"}
             </button>
           </>
         ) : (
