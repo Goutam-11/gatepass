@@ -336,7 +336,8 @@ Every one of these is recorded with its rationale in the decision table
 ## Known gaps
 
 The documentation pass found four defects by reading the code against the docs; three of them are
-now **closed**, test-first, in phase 10 ([`decisions/phase-10-gap-closure.md`](decisions/phase-10-gap-closure.md)):
+now **closed**, test-first, and **deployed** — the live app answers the way this README says it does
+([`decisions/phase-10-gap-closure.md`](decisions/phase-10-gap-closure.md)):
 
 | Was | Now |
 | --- | --- |

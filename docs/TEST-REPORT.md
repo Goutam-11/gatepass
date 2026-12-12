@@ -322,8 +322,11 @@ the difference is explained rather than hidden.
 5. **`AGENTS.md`'s status table is now current.** During the documentation pass
    it still reported Phase 6 as "323 API tests" and Phase 8 as "120 web tests +
    323 API = 443 total". It has since been updated to 625 tests — 367 API across
-   28 files, 258 web across 25 — with the 15-added / 23-deleted note. The
-   remaining stale copy is `docs/HANDOFF.md` (§9.1).
+   28 files, 258 web across 25 — with the 15-added / 23-deleted note. The only
+   document still carrying the old figures is `docs/HANDOFF.md` (§9.1), and that
+   is deliberate: it is the record of the state at the 2026-12-13 00:23 handoff,
+   and it now opens with a header saying so and pointing here for the current
+   numbers.
 6. **No flaky test was observed in this run.** All 53 files passed once, with no
    retries and no skipped tests. One green run cannot prove the absence of
    flakiness; the only timing-sensitive files are the jsdom component tests that
@@ -332,10 +335,32 @@ the difference is explained rather than hidden.
 
 ### 9.3 Closed by the phase-10 gap closure
 
-The fixes below are in `9fe0c2d..cb2481f` and are green in this run. They are
-**not deployed**; the Worker version in §1 predates them, so a reviewer testing
-the live API still sees the old `500` and the account created for `not-an-email`
-until the next deploy.
+The fixes below are in `9fe0c2d..cb2481f`, green in this run, and **deployed**:
+version `289248a1-78c3-45d4-becf-bd1440995611` went live on 2026-12-13 at 01:23 IST. Each claim was then
+re-checked against the deployed Worker, not just the fakes:
+
+```text
+$ curl -s -X PUT $BASE/api/events/not-a-uuid -H "authorization: Bearer $TOKEN" \
+       -H 'content-type: application/json' -d '{"name":"x"}'
+404 {"error":{"code":"NOT_FOUND","message":"No such event."}}
+$ curl -s -X DELETE      $BASE/api/events/not-a-uuid -H "authorization: Bearer $TOKEN"
+404 {"error":{"code":"NOT_FOUND","message":"No such event."}}
+$ curl -s -X POST        $BASE/api/events/not-a-uuid/add-seats -H "authorization: Bearer $TOKEN" \
+       -H 'content-type: application/json' -d '{"seats":1}'
+404 {"error":{"code":"NOT_FOUND","message":"No such event."}}
+$ curl -s -X POST $BASE/api/auth/register -H 'content-type: application/json' \
+       -d '{"email":"not-an-email","password":"Gatepass#2027"}'
+400 {"error":{"code":"VALIDATION","message":"Email is not valid.","fields":{"email":"is not a valid email"}}}
+$ curl -s -X POST $BASE/api/auth/login -H 'content-type: application/json' \
+       -d '{"email":"not-an-email","password":"Gatepass#2027"}'
+401 {"error":{"code":"INVALID_CREDENTIALS","message":"Invalid email or password."}}
+```
+
+The last line matters as much as the fourth: login stays `401` and stays
+indistinguishable from a wrong password, which is what keeps the register-only
+check from becoming an account oracle. `GET /api/events/:id` still answers `404`
+for a malformed id, the catalogue still reads `meta.total = 9`, and a deep link
+still returns the SPA.
 
 1. **A malformed id on the three event write routes was a 500.** `PUT`,
    `DELETE` and `add-seats` passed the raw `:id` to Postgres and the `uuid` cast

@@ -72,11 +72,13 @@ XDG_CONFIG_HOME="$PWD/.wrangler-home" npx wrangler versions list
 ```
 
 `wrangler versions list` prints the ten most recent Worker versions with their
-ids; the current one is the deployment record to quote in an incident. Verified
-on 2026-12-13 with `XDG_CONFIG_HOME="$PWD/.wrangler-home" npx wrangler
-deployments list`: the live version is **`428bb2f8-d2dd-44b8-be46-30ee25a66201`**,
-created `2026-12-12T18:31:18.312Z`, serving 100% of traffic — the same id
-`docs/HANDOFF.md` records.
+ids; the current one is the deployment record to quote in an incident. The live
+version on 2026-12-13 is **`289248a1-78c3-45d4-becf-bd1440995611`**,
+created `2026-12-12T19:53:27.421Z`, serving 100% of traffic — the deploy that carried the
+phase-10b fixes (malformed ids answering `404`, registration refusing a
+malformed email). The version it replaced, `428bb2f8-d2dd-44b8-be46-30ee25a66201`,
+is the one `docs/HANDOFF.md` records as current at handoff; `wrangler rollback`
+returns to it if the new one misbehaves.
 
 Do not redeploy for documentation changes. Docs do not affect the Worker, and
 `npm run deploy` rebuilds and re-uploads the SPA.
