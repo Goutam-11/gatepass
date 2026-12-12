@@ -150,7 +150,8 @@ describe("EventSide — copying the link", () => {
       });
 
       expect(screen.queryByTestId("copy-confirmation")).not.toBeInTheDocument();
-      expect(screen.getByRole("status")).not.toHaveTextContent("Link copied.");
+      // The confirmation paragraph is gone too, not just its tick.
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }

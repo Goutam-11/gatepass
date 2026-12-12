@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { EventDto } from "../../api/types";
 import { CATEGORY_LABELS } from "../../api/types";
-import { CalendarIcon, PinIcon } from "../../components/icons";
+import { CalendarIcon, ExternalLinkIcon, PinIcon } from "../../components/icons";
 import { formatINR, formatIST, formatISTDay } from "../../lib/format";
 import { placeholderClass } from "../../lib/placeholder";
 
@@ -89,10 +89,18 @@ export function EventMain({ event }: { event: EventDto }) {
       </div>
 
       <div className="venue-card">
-        <div className="venue-map" aria-hidden="true">
-          <span className="pin" />
+        <div className="col-span-full">
+          <iframe
+            src={`https://maps.google.com/maps?q=${encodeURIComponent(event.venue)}&z=15&output=embed`}
+            title={`Map of ${event.venue}`}
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+            className="block aspect-[16/9] w-full rounded-[0.75rem] border-0"
+          />
+          <p className="meta mt-1.5">Maps loads from Google.</p>
         </div>
-        <div>
+
+        <div className="col-span-full">
           <p className="eyebrow">Venue</p>
           <h3>{event.venue}</h3>
           <a
@@ -101,6 +109,7 @@ export function EventMain({ event }: { event: EventDto }) {
             target="_blank"
             rel="noreferrer"
           >
+            <ExternalLinkIcon className="size-4" />
             Open in Maps
           </a>
         </div>
