@@ -1,6 +1,6 @@
 import type { Event as EventModel } from "../generated/prisma/client.js";
 import type { PrismaHandle } from "../db/client.js";
-import { isMissingRecord, isUniqueViolation } from "../lib/prismaErrors.js";
+import { isForeignKeyViolation, isMissingRecord, isUniqueViolation } from "../lib/prismaErrors.js";
 import { buildEventWhere } from "./filter.js";
 import {
   DuplicateEventCodeError,
@@ -45,21 +45,20 @@ export function createEventRepository(prisma: PrismaHandle): EventRepository {
     },
 
     async remove(id: string): Promise<boolean> {
-      // The booking check is part of the delete, not a read before it, so an
-      // existing booking always stops it and a row that vanished is "nothing to
-      // do" rather than a 500.
-      //
-      // Known limit, recorded in decisions/phase-6-bookings.md: the NOT EXISTS
-      // is evaluated against this statement's snapshot, so a booking that
-      // commits after that snapshot but before this row lock is taken would be
-      // invisible and the ON DELETE CASCADE would remove it. The fix is to make
-      // bookings_event_id_fkey RESTRICT and map 23503 to EVENT_HAS_BOOKINGS; it
-      // needs a migration, so it is an open item rather than a claim.
-      const { count } = await prisma.event.deleteMany({
-        where: { id, bookings: { none: {} } },
-      });
+      // No booking pre-check: `bookings_event_id_fkey` is RESTRICT, so the
+      // database refuses the delete whenever any booking — committed or racing
+      // this very statement — references the row. The constraint sees state a
+      // statement snapshot cannot, which is what closes the delete-vs-book race.
+      try {
+        const { count } = await prisma.event.deleteMany({ where: { id } });
+        return count > 0;
+      } catch (error) {
+        if (isForeignKeyViolation(error)) {
+          return false;
+        }
 
-      return count > 0;
+        throw error;
+      }
     },
 
     async addSeats(id: string, seats: number): Promise<EventRecord | null> {
