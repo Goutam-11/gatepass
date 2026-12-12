@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import type { FilterState, PriceBand } from "./filters";
 import { clearedFilters, parseFilters, pricesForBand, toSearchParams } from "./filters";
 
-const DEBOUNCE_MS = 300;
+/** D21: long enough that a whole word is one request, short enough to feel live. */
+const DEBOUNCE_MS = 400;
 
 export type DashboardFilterControls = {
   filters: FilterState;
@@ -19,9 +20,17 @@ export type DashboardFilterControls = {
   setPageSize(pageSize: number): void;
 };
 
+type TextFilters = { q: string; venue: string };
+
 /**
  * D21 in one hook: the URL owns the filter state, the two text inputs are
  * debounced before they write it, and every non-page control resets the page.
+ *
+ * The two directions must not fight. The URL is the *stale* side while a burst
+ * is being typed, so the URL → input effect only resets the field for a
+ * navigation the hook did not write itself — Back/Forward, a shared link,
+ * Clear filters — never for its own echo. `written` is that memory; the
+ * input → URL effect stamps it before asking the router to change the URL.
  */
 export function useDashboardFilters(): DashboardFilterControls {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -33,35 +42,46 @@ export function useDashboardFilters(): DashboardFilterControls {
   const debouncedQ = useDebouncedValue(qInput, DEBOUNCE_MS);
   const debouncedVenue = useDebouncedValue(venueInput, DEBOUNCE_MS);
 
+  // What this hook last asked the URL to say. A URL value that matches it is
+  // our own echo, not a navigation, and must never overwrite the field.
+  const written = useRef<TextFilters>({ q: filters.q, venue: filters.venue });
+
   // URL → input, for "Clear filters" and browser back/forward.
   useEffect(() => {
-    const urlQ = parseFilters(searchParams).q;
-    if (urlQ !== debouncedQ.trim()) {
-      setQInput(urlQ);
-    }
-  }, [searchParams, debouncedQ]);
+    const url = parseFilters(searchParams);
 
-  useEffect(() => {
-    const urlVenue = parseFilters(searchParams).venue;
-    if (urlVenue !== debouncedVenue.trim()) {
-      setVenueInput(urlVenue);
+    if (url.q !== written.current.q) {
+      written.current.q = url.q;
+      setQInput(url.q);
     }
-  }, [searchParams, debouncedVenue]);
 
-  // Input → URL, once the typing has settled. A new filter starts at page 1.
+    if (url.venue !== written.current.venue) {
+      written.current.venue = url.venue;
+      setVenueInput(url.venue);
+    }
+  }, [searchParams]);
+
+  // Input → URL, once the burst has settled into exactly these values. A stale
+  // debounced value (the URL→input reset just landed, or a keystroke is still
+  // in flight) is skipped rather than written back.
   useEffect(() => {
     const current = parseFilters(searchParams);
     const nextQ = debouncedQ.trim();
     const nextVenue = debouncedVenue.trim();
 
+    if (nextQ !== qInput.trim() || nextVenue !== venueInput.trim()) {
+      return;
+    }
+
     if (nextQ === current.q && nextVenue === current.venue) {
       return;
     }
 
+    written.current = { q: nextQ, venue: nextVenue };
     setSearchParams(toSearchParams({ ...current, q: nextQ, venue: nextVenue, page: 1 }), {
       replace: true,
     });
-  }, [debouncedQ, debouncedVenue, searchParams, setSearchParams]);
+  }, [debouncedQ, debouncedVenue, qInput, venueInput, searchParams, setSearchParams]);
 
   function applyFilter(patch: Partial<FilterState>): void {
     setSearchParams(toSearchParams({ ...filters, ...patch, page: 1 }));
