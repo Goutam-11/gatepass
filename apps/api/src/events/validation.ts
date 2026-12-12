@@ -129,6 +129,11 @@ function parseFilter(query: Record<string, unknown>): EventFilter {
   const venue = text(query.venue);
   if (venue !== undefined) filter.venue = venue;
 
+  // D33: the city is its own dimension, exact rather than a fragment — "Jaipur"
+  // is a city, "Jai" is a typo.
+  const city = text(query.city);
+  if (city !== undefined) filter.city = city;
+
   const category = text(query.category);
   if (category !== undefined) filter.category = requiredCategory(category);
 

@@ -179,6 +179,13 @@ export class FakeEventRepository implements EventRepository {
         return false;
       }
 
+      if (
+        filter.city !== undefined &&
+        row.city.toLowerCase() !== filter.city.toLowerCase()
+      ) {
+        return false;
+      }
+
       if (filter.category !== undefined && row.category !== filter.category) {
         return false;
       }

@@ -35,6 +35,12 @@ export function buildEventWhere({
     conditions.push(containsOne("venue", filter.venue));
   }
 
+  // D33: `equals` with an insensitive mode is `city ILIKE 'Jaipur'` with no
+  // wildcards — case-insensitive, but exactly the city, not a fragment of it.
+  if (filter.city !== undefined) {
+    conditions.push({ city: { equals: filter.city, mode: "insensitive" } });
+  }
+
   if (filter.category !== undefined) {
     conditions.push({ category: filter.category });
   }
