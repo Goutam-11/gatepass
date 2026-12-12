@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,6 +7,7 @@ import { ApiError } from "../../api/client";
 import { authApi, eventsApi } from "../../api/gateway";
 import type { AuthResponse, EventDto, Page, Role } from "../../api/types";
 import { AuthProvider } from "../../auth/AuthContext";
+import { formatINR, formatIST } from "../../lib/format";
 import { OrganizerPage } from "../../routes/OrganizerPage";
 
 /**
@@ -212,5 +213,78 @@ describe("OrganizerPage — a create the API refuses", () => {
       .getByLabelText("Price per ticket (₹)")
       .closest("div") as HTMLElement;
     expect(within(priceField).getByText("must be at least 0")).toBeInTheDocument();
+  });
+});
+
+function pageOf(...events: EventDto[]): Page<EventDto> {
+  return { data: events, meta: { page: 1, pageSize: 48, total: events.length } };
+}
+
+describe("OrganizerPage — the caller's events", () => {
+  it("lists each event with its code, IST start, seats and price", async () => {
+    writeSession("ORGANIZER");
+    const event = makeEvent({ seatsAvailable: 37, pricePaise: 149_900 });
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(event));
+    renderPage();
+
+    const row = (await screen.findByText("Neon Nights")).closest("li") as HTMLElement;
+    expect(eventsApi.mine).toHaveBeenCalledWith({ pageSize: 48 });
+    expect(row).toHaveTextContent("NEON-2027");
+    expect(row).toHaveTextContent(formatIST(event.startsAt));
+    expect(row).toHaveTextContent("seats 37/240");
+    expect(row).toHaveTextContent(formatINR(149_900));
+    // Read-only slice: no Phase 8 actions on the row.
+    expect(within(row).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("says No events yet. when the caller has none", async () => {
+    writeSession("ORGANIZER");
+    renderPage();
+
+    expect(await screen.findByText("No events yet.")).toBeInTheDocument();
+  });
+
+  it("shows a loading skeleton before the list arrives", () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockReturnValue(new Promise<Page<EventDto>>(() => {}));
+    renderPage();
+
+    expect(screen.getByRole("status")).toHaveTextContent("Loading events…");
+  });
+
+  it("shows the list error state and retries", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine)
+      .mockRejectedValueOnce(new ApiError(500, "INTERNAL", "Internal error"))
+      .mockResolvedValue(pageOf(makeEvent()));
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong.");
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(await screen.findByText("Neon Nights")).toBeInTheDocument();
+    expect(eventsApi.mine).toHaveBeenCalledTimes(2);
+  });
+
+  it("refreshes the list after a create", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine)
+      .mockResolvedValueOnce(emptyPage())
+      .mockResolvedValue(pageOf(makeEvent()));
+    vi.mocked(eventsApi.create).mockResolvedValue(makeEvent());
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(await screen.findByText("No events yet.")).toBeInTheDocument();
+
+    await fillCreateForm(user);
+    await user.click(screen.getByRole("button", { name: "Create event" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Event created. NEON-2027",
+    );
+    expect(await screen.findByText("Neon Nights")).toBeInTheDocument();
+    await waitFor(() => expect(eventsApi.mine).toHaveBeenCalledTimes(2));
   });
 });
