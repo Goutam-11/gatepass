@@ -35,6 +35,11 @@ export type EventDto = {
   seatsTotal: number;
   seatsAvailable: number;
   organizerId: string;
+  /**
+   * Only an ADMIN's `/api/events/mine` carries the owner's email; organizers
+   * read their own list and the public catalogue never has it.
+   */
+  organizerEmail?: string | null;
   createdAt: string;
   updatedAt: string;
 };

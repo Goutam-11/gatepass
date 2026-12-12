@@ -770,6 +770,55 @@ describe("OrganizerPage — an admin's console", () => {
     expect(screen.queryByText("across all organizers")).not.toBeInTheDocument();
   });
 
+  it("adds the organizer's email to an admin's rows, not to the name cell", async () => {
+    writeSession("ADMIN");
+    vi.mocked(eventsApi.mine).mockResolvedValue(
+      pageOf(
+        makeEvent({ organizerEmail: "organizer@example.com" }),
+        makeEvent({
+          id: "evt_derby",
+          code: "DERBY-2027",
+          name: "Rajasthan Derby",
+          category: "sports",
+          organizerEmail: "second@example.com",
+        }),
+      ),
+    );
+    renderPage();
+
+    await screen.findByText("Neon Nights");
+
+    expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+      "Code",
+      "Name",
+      "Organizer",
+      "Date",
+      "Seats",
+      "Price",
+      "Actions",
+    ]);
+
+    const row = screen.getByText("Neon Nights").closest("tr") as HTMLElement;
+    const email = within(row).getByText("organizer@example.com");
+    expect(email).toHaveAttribute("title", "organizer@example.com");
+    expect(email).toHaveClass("truncate");
+
+    // The name cell keeps its venue sub-line; the email gets a cell of its own.
+    const subline = within(row).getByText("Jawahar Kala Kendra");
+    expect(subline.closest("td")).not.toBe(email.closest("td"));
+  });
+
+  it("shows an em dash when an admin's row has no organizer email", async () => {
+    writeSession("ADMIN");
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(makeEvent()));
+    renderPage();
+
+    const row = (await screen.findByText("Neon Nights")).closest("tr") as HTMLElement;
+    const dash = within(row).getByText("—");
+    expect(dash).toBeInTheDocument();
+    expect(dash).not.toHaveAttribute("title");
+  });
+
   it("tells an admin when the platform has no events yet", async () => {
     writeSession("ADMIN");
     renderPage();
