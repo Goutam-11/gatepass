@@ -589,6 +589,23 @@ describe("PUT /api/events/:id", () => {
     expect(result.status).toBe(404);
     expect(errorCode(result)).toBe("NOT_FOUND");
   });
+
+  it("answers 404 for a malformed id without reaching the store", async () => {
+    const result = await call("PUT", "/api/events/does-not-exist", {
+      token: tokenOrganizerA,
+      body: { name: "Nowhere" },
+    });
+
+    expect(result.status).toBe(404);
+    expect(result.body).toEqual({
+      error: { code: "NOT_FOUND", message: "No such event." },
+    });
+    // The same defect the by-id GET had: the raw string reached Postgres and
+    // became a `uuid` cast error the 500 handler swallowed. The fake answers
+    // null for any id, so only the store counter can catch it.
+    expect(events.findByIdCalls).toBe(0);
+    expect(events.updateCalls).toBe(0);
+  });
 });
 
 describe("DELETE /api/events/:id", () => {
@@ -606,6 +623,16 @@ describe("DELETE /api/events/:id", () => {
     });
 
     expect(result.status).toBe(404);
+  });
+
+  it("answers 404 for a malformed id without reaching the store", async () => {
+    const result = await call("DELETE", "/api/events/does-not-exist", { token: tokenOrganizerA });
+
+    expect(result.status).toBe(404);
+    expect(result.body).toEqual({
+      error: { code: "NOT_FOUND", message: "No such event." },
+    });
+    expect(events.findByIdCalls).toBe(0);
   });
 
   it("answers 409 EVENT_HAS_BOOKINGS when the event has been booked", async () => {
@@ -647,6 +674,20 @@ describe("POST /api/events/:id/add-seats", () => {
 
     expect(result.status).toBe(400);
     expect(result.body).toMatchObject({ error: { code: "VALIDATION", fields: { seats: expect.any(String) } } });
+  });
+
+  it("answers 404 for a malformed id without reaching the store", async () => {
+    const result = await call("POST", "/api/events/does-not-exist/add-seats", {
+      token: tokenOrganizerA,
+      body: { seats: 5 },
+    });
+
+    expect(result.status).toBe(404);
+    expect(result.body).toEqual({
+      error: { code: "NOT_FOUND", message: "No such event." },
+    });
+    expect(events.findByIdCalls).toBe(0);
+    expect(events.addSeatsCalls).toBe(0);
   });
 });
 

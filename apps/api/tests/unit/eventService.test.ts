@@ -166,6 +166,20 @@ describe("updateEvent", () => {
     expect(error.code).toBe("VALIDATION");
     expect(events.updateCalls).toBe(0);
   });
+
+  it("answers 404 for a malformed id without asking the store", async () => {
+    const { events, service } = setup();
+
+    // The deployed Worker answered this with a 500: a non-uuid reaches Postgres
+    // as a `uuid` parameter and the driver raises before findById can return
+    // null. The shape is refused before the read, exactly like the by-id GET.
+    const error = await rejection(service.update(ORGANIZER, "does-not-exist", { name: "x" }));
+
+    expect(error).toMatchObject({ code: "NOT_FOUND", status: 404 });
+    expect(error.message).toBe("No such event.");
+    expect(events.findByIdCalls).toBe(0);
+    expect(events.updateCalls).toBe(0);
+  });
 });
 
 describe("updateEvent — the row vanished mid-request", () => {
@@ -195,6 +209,16 @@ describe("deleteEvent", () => {
       code: "NOT_FOUND",
       status: 404,
     });
+  });
+
+  it("answers 404 for a malformed id without asking the store", async () => {
+    const { events, service } = setup();
+
+    const error = await rejection(service.remove(ORGANIZER, "does-not-exist"));
+
+    expect(error).toMatchObject({ code: "NOT_FOUND", status: 404 });
+    expect(error.message).toBe("No such event.");
+    expect(events.findByIdCalls).toBe(0);
   });
 });
 
@@ -687,5 +711,16 @@ describe("addSeats", () => {
     await expect(rejection(service.addSeats(ORGANIZER, "event-404", { seats: 5 }))).resolves.toMatchObject(
       { code: "NOT_FOUND", status: 404 },
     );
+  });
+
+  it("answers 404 for a malformed id without asking the store", async () => {
+    const { events, service } = setup();
+
+    const error = await rejection(service.addSeats(ORGANIZER, "does-not-exist", { seats: 5 }));
+
+    expect(error).toMatchObject({ code: "NOT_FOUND", status: 404 });
+    expect(error.message).toBe("No such event.");
+    expect(events.findByIdCalls).toBe(0);
+    expect(events.addSeatsCalls).toBe(0);
   });
 });
