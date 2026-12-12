@@ -14,6 +14,7 @@ import type { BookingLimiters, BookingRepository } from "./bookings/types.js";
 import { createEventRepository } from "./events/repository.js";
 import { registerEventRouter } from "./events/routes.js";
 import type { EventRepository } from "./events/types.js";
+import { geoRouter } from "./geo/routes.js";
 import { systemClock, type Clock } from "./lib/clock.js";
 import { isDomainError } from "./lib/errors.js";
 import { isBodyParserError } from "./lib/httpErrors.js";
@@ -107,6 +108,9 @@ export function createApp(config: AppConfig): Express {
   app.use(express.json({ limit: "256kb" }));
 
   app.use("/api", healthRouter(prisma));
+  // D33: public, header-only, and registered without any dependency so it keeps
+  // answering when the database or the signing secret is missing.
+  app.use("/api", geoRouter());
   if (users !== null && jwtSecret.length > 0) {
     app.use(
       "/api/auth",
