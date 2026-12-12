@@ -1,7 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../api/client";
 import { formatINR, formatIST } from "../../lib/format";
 import type { BookingWithEvent, Page, PageMeta } from "../../api/types";
 import { bookingsApi } from "../../api/bookings";
@@ -156,5 +158,71 @@ describe("BookingsPage — §7.3, Cancel only when the booking is still cancelab
 
     expect(await screen.findByText("This event was removed.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+  });
+});
+
+describe("BookingsPage — §5.8/§7.3, cancelling a booking", () => {
+  it("cancels the clicked row, disables that button while pending and refetches", async () => {
+    const user = userEvent.setup();
+    let resolveCancel: (booking: BookingWithEvent) => void = () => undefined;
+    cancel.mockReturnValue(
+      new Promise<BookingWithEvent>((resolve) => {
+        resolveCancel = resolve;
+      }),
+    );
+    mine
+      .mockResolvedValueOnce(pageOf([makeBooking()]))
+      .mockResolvedValueOnce(
+        pageOf([
+          makeBooking({ status: "cancelled", cancelledAt: "2026-12-12T06:30:00.000Z" }),
+        ]),
+      );
+
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
+
+    expect(cancel).toHaveBeenCalledWith("bkg_upcoming");
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+
+    resolveCancel(makeBooking({ status: "cancelled", cancelledAt: "2026-12-12T06:30:00.000Z" }));
+
+    expect(await screen.findByText("Cancelled on 12 Dec")).toBeInTheDocument();
+    expect(mine).toHaveBeenCalledTimes(2);
+  });
+
+  it("says the booking can no longer be cancelled, in our words, and refetches", async () => {
+    const user = userEvent.setup();
+    cancel.mockRejectedValue(
+      new ApiError(409, "NOT_CANCELLABLE", "booking 3f2a is already cancelled"),
+    );
+    mine.mockResolvedValue(pageOf([makeBooking()]));
+
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
+
+    expect(
+      await screen.findByText("This booking can no longer be cancelled."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("booking 3f2a is already cancelled")).not.toBeInTheDocument();
+    await waitFor(() => expect(mine).toHaveBeenCalledTimes(2));
+    expect(screen.getByText("Neon Nights: Synthwave Live")).toBeInTheDocument();
+  });
+
+  it("never shows the server's message for an unexpected failure", async () => {
+    const user = userEvent.setup();
+    cancel.mockRejectedValue(
+      new ApiError(500, "INTERNAL", "connect ECONNREFUSED postgres://user:secret@host/db"),
+    );
+    mine.mockResolvedValue(pageOf([makeBooking()]));
+
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
+
+    expect(await screen.findByText("Something went wrong. Try again.")).toBeInTheDocument();
+    expect(screen.queryByText(/ECONNREFUSED/)).not.toBeInTheDocument();
+    expect(screen.getByText("Neon Nights: Synthwave Live")).toBeInTheDocument();
   });
 });
