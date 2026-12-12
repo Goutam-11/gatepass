@@ -86,13 +86,7 @@ export function createEventService({ events, clock }: EventServiceDeps): EventSe
     },
 
     async get(id) {
-      // A path parameter that is not a uuid reaches Postgres as a `uuid`
-      // parameter and the driver raises a cast error before findById can return
-      // null — a 500 for a request whose answer is plainly "no such event". The
-      // shape is refused before the store, so the 404 stays the domain answer.
-      if (!isUuid(id)) {
-        throw noSuchEvent();
-      }
+      assertEventId(id);
 
       // No clock, no ownership, no filter: reading one event is the public
       // catalogue's by-id lookup, so a past or sold-out row is still readable.
@@ -124,19 +118,13 @@ export function createEventService({ events, clock }: EventServiceDeps): EventSe
  * first so "does not exist" (404) is distinguishable from "not yours" (403);
  * ownership is settled before the request body is read, so a stranger cannot
  * probe the schema with invalid payloads.
- *
- * The id's shape is settled before the store for the same reason it is on the
- * by-id read: a non-uuid would reach Postgres as a `uuid` parameter and the
- * driver would raise a cast error, turning "no such event" into a 500.
  */
 async function requireMutableEvent(
   events: EventRepository,
   actor: Actor,
   id: string,
 ): Promise<EventRecord> {
-  if (!isUuid(id)) {
-    throw noSuchEvent();
-  }
+  assertEventId(id);
 
   const event = await events.findById(id);
 
@@ -154,6 +142,19 @@ async function requireMutableEvent(
 /** The same 404 from every place an event can turn out to be gone. */
 function noSuchEvent(): DomainError {
   return new DomainError("NOT_FOUND", "No such event.", 404);
+}
+
+/**
+ * A path parameter that is not a uuid reaches Postgres as a `uuid` parameter
+ * and the driver raises a cast error before findById can return null — a 500
+ * for a request whose answer is plainly "no such event". Every event path
+ * refuses the shape before the store, so the 404 stays the domain answer and
+ * the repository is never asked about an id it could not have stored.
+ */
+function assertEventId(id: string): void {
+  if (!isUuid(id)) {
+    throw noSuchEvent();
+  }
 }
 
 /**
