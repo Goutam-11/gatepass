@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from "react";
 import type { BookingDto, EventDto } from "../../api/types";
 import { formatIST } from "../../lib/format";
+import { useDismissOnEscape } from "./useDialogDismiss";
 
 export type BookingModalProps = {
   event: EventDto;
@@ -22,18 +23,7 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
     dialogRef.current?.focus();
   }, []);
 
-  useEffect(() => {
-    function handleKeyDown(keyboardEvent: KeyboardEvent): void {
-      if (keyboardEvent.key === "Escape") {
-        onClose();
-      }
-    }
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [onClose]);
+  useDismissOnEscape(onClose);
 
   return (
     <div
