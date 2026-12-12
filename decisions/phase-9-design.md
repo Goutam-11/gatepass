@@ -131,7 +131,17 @@ claimed “Concert / Sports / Theatre / Conference”. Fixed properly rather tha
 bookings query now selects `category`, the type carries it, and the legend describes real data.
 This is the second additive API change and it is recorded with D32.
 
-**5. Token migration is not free of judgement.** The board's periwinkle did not survive as a
+**5. The unit fakes hid a live-only 500, and only a probe found it.** After the deploy, `GET
+/api/events/does-not-exist` answered `500 INTERNAL_ERROR` instead of `404 NOT_FOUND`. The route
+passed the raw id to `findById`, and Postgres rejects a non-UUID string against the `id uuid`
+column before the repository can return `null` — a driver error the fake repository could never
+reproduce, so 85 specs stayed green. Fixed test-first by making the *store read* the assertion
+(“a malformed id never reaches the repository”, via a new call counter on the fake) and guarding
+in the service with the uuid helper the booking path already used. `PUT`, `DELETE` and
+`add-seats` still 500 on a malformed id; that is pre-existing, unpinned, and now recorded in D32
+rather than quietly fixed inside a design pass.
+
+**6. Token migration is not free of judgement.** The board's periwinkle did not survive as a
 surface colour — a large periwinkle field reads cold against warm paper — so it became a
 supporting accent and the conference tint. The accent was darkened from `#e9558c` to `#d63b78`
 so 14px semibold link text clears AA on cream; the board's pink survives as decorative fill and
@@ -160,11 +170,11 @@ in the quilt strip.
 | Gate | Result |
 | --- | --- |
 | `npm test -w @gatepass/web` | **160 passed** (14 files) |
-| `cd apps/api && npx vitest run` | **331 passed** (26 files) — includes the nine new `GET /events/:id` specs and the booking `category` specs |
+| `cd apps/api && npx vitest run` | **333 passed** (26 files) — includes the `GET /events/:id` specs, the malformed-id guard and the booking `category` specs |
 | `tsc --noEmit` (web + api) | clean |
 | `npm run build -w @gatepass/web` | 393.46 kB JS (115.66 kB gzip), 68.23 kB CSS (14.02 kB gzip), `hero.png` 455 kB |
-| Deploy | Worker `2a65c446-a83a-450e-8a42-d503aa0ae775` |
-| Browser pass against the deployment | `/`, `/?category=concert`, `/?q=zzzz-nothing`, `/events/<id>`, its booking success state, `/bookings` in calendar and list modes, `/organizer`, the edit dialog, `/login`, and at 390px the dashboard, the full-page menu and the event page — **zero page or console errors** |
+| Deploy | Worker `50215667-8ae7-4c28-aa89-3ef5ca19bc71` |
+| Browser pass against the deployment (build `2a65c446`; the only later change is the malformed-id 404 guard, which alters no pixels) | `/`, `/?category=concert`, `/?q=zzzz-nothing`, `/events/<id>`, its booking success state, `/bookings` in calendar and list modes, `/organizer`, the edit dialog, `/login`, and at 390px the dashboard, the full-page menu and the event page — **zero page or console errors** |
 | Catalogue | six events before and after; every offerable event back at full seats (`240/240`, `500/500`, `180/180`, `300/300`, `400/400`) after the book-and-cancel; the cancelled booking stays visible in the calendar as a dashed chip |
 
 Screenshots: `docs/SCREENSHOTS/01…13` — dashboard, filtered, empty, event page, booking success,
