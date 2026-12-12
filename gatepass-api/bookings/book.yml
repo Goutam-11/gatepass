@@ -1,0 +1,67 @@
+info:
+  name: Book (organizer A, three tickets)
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/events/{{fixtureId}}/book"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: "Bearer {{token}}"
+  body:
+    type: json
+    data: |-
+      {
+        "tickets": 3
+      }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 201", function() {
+          expect(res.status).to.equal(201);
+        });
+
+        test("returns the booking shape", function() {
+          expect(res.body).to.include.keys([
+            "id",
+            "eventId",
+            "eventCode",
+            "userId",
+            "tickets",
+            "totalPaise",
+            "status",
+            "bookedAt",
+            "cancelledAt"
+          ]);
+        });
+
+        test("is confirmed, for the caller, on the fixture", function() {
+          expect(res.body.status).to.equal("confirmed");
+          expect(res.body.cancelledAt).to.equal(null);
+          expect(res.body.eventId).to.equal(bru.getVar("fixtureId"));
+          expect(res.body.eventCode).to.equal(bru.getVar("fixtureCodeCreated"));
+          expect(res.body.userId).to.equal(bru.getVar("userId"));
+          expect(res.body.tickets).to.equal(3);
+        });
+
+        test("snapshots the total as price x tickets", function() {
+          // The fixture costs 250000 paise (2,500.00), so three tickets are
+          // 750000 paise and never a float.
+          expect(res.body.totalPaise).to.equal(750000);
+          expect(res.body.bookedAt).to.be.a("string");
+        });
+    - type: after-response
+      code: |-
+        bru.setVar("bookingId", res.body.id);
+        bru.setVar("bookingBookedAt", res.body.bookedAt);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

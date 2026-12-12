@@ -1,0 +1,57 @@
+info:
+  name: Booking fixture (a five-seat event for the over-capacity case)
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/events"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: "Bearer {{tokenB}}"
+  body:
+    type: json
+    data: |-
+      {
+        "code": "{{smallCode}}",
+        "name": "{{smallName}}",
+        "venue": "Gatepass Test Hall Jaipur",
+        "category": "other",
+        "startsAt": "{{smallStartsAt}}",
+        "pricePaise": 100000,
+        "seatsTotal": 5
+      }
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Five seats so that a six-ticket booking is refused for capacity alone:
+        // the request itself is legal, the event is not. This event never gets a
+        // booking, so it CAN be deleted and the run cleans it up at seq 20.
+        const suffix = String(Date.now());
+        bru.setVar("smallSuffix", suffix);
+        bru.setVar("smallCode", "GP-SMALL-" + suffix);
+        bru.setVar("smallName", "Tiny Session " + suffix);
+        bru.setVar("smallStartsAt", new Date(Date.now() + 150 * 86400000).toISOString());
+    - type: tests
+      code: |-
+        test("status is 201", function() {
+          expect(res.status).to.equal(201);
+        });
+
+        test("has exactly five seats", function() {
+          expect(res.body.seatsTotal).to.equal(5);
+          expect(res.body.seatsAvailable).to.equal(5);
+        });
+    - type: after-response
+      code: |-
+        bru.setVar("smallEventId", res.body.id);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

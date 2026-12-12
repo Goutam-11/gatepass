@@ -1,0 +1,38 @@
+info:
+  name: Cancel (organizer A cancels their own booking)
+  type: http
+  seq: 12
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/bookings/{{bookingId}}/cancel"
+  headers:
+    - name: Authorization
+      value: "Bearer {{token}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 200", function() {
+          expect(res.status).to.equal(200);
+        });
+
+        test("returns the booking as cancelled", function() {
+          expect(res.body.id).to.equal(bru.getVar("bookingId"));
+          expect(res.body.status).to.equal("cancelled");
+          expect(res.body.cancelledAt).to.be.a("string");
+          expect(res.body.cancelledAt).to.not.equal(null);
+        });
+
+        test("keeps the booked amount and ticket count", function() {
+          expect(res.body.tickets).to.equal(3);
+          expect(res.body.totalPaise).to.equal(750000);
+          expect(res.body.bookedAt).to.equal(bru.getVar("bookingBookedAt"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

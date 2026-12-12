@@ -1,0 +1,70 @@
+info:
+  name: Booking fixture (the event this run books)
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/events"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: "Bearer {{tokenB}}"
+  body:
+    type: json
+    data: |-
+      {
+        "code": "{{fixtureCode}}",
+        "name": "{{fixtureName}}",
+        "venue": "Gatepass Test Hall Jaipur",
+        "category": "other",
+        "startsAt": "{{fixtureStartsAt}}",
+        "pricePaise": 250000,
+        "seatsTotal": 40
+      }
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // The fixture is the one booked event a run leaves behind, deliberately:
+        // a booking has no delete endpoint and an event with bookings answers
+        // 409 EVENT_HAS_BOOKINGS, so there is no path that removes it. A per-run
+        // suffix keeps reruns from colliding on the unique code.
+        const suffix = String(Date.now());
+        bru.setVar("fixtureSuffix", suffix);
+        bru.setVar("fixtureCode", "GP-BOOKING-FIX-" + suffix);
+        bru.setVar("fixtureName", "Bookings Fixture " + suffix);
+        bru.setVar("fixtureStartsAt", new Date(Date.now() + 120 * 86400000).toISOString());
+    - type: tests
+      code: |-
+        test("status is 201", function() {
+          expect(res.status).to.equal(201);
+        });
+
+        test("is owned by the second organizer", function() {
+          // Owning the fixtures with B keeps A's GET /api/events/mine exact in the
+          // events folder, where `mine` asserts precisely the three events that
+          // folder creates.
+          expect(res.body.organizerId).to.equal(bru.getVar("userIdB"));
+          expect(res.body.code).to.equal(bru.getVar("fixtureCode"));
+        });
+
+        test("starts with 40 seats at a known price", function() {
+          expect(res.body.seatsTotal).to.equal(40);
+          expect(res.body.seatsAvailable).to.equal(40);
+          expect(res.body.pricePaise).to.equal(250000);
+          expect(res.body.currency).to.equal("INR");
+        });
+    - type: after-response
+      code: |-
+        bru.setVar("fixtureId", res.body.id);
+        bru.setVar("fixtureCodeCreated", res.body.code);
+        bru.setVar("fixtureStartsAtCreated", res.body.startsAt);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

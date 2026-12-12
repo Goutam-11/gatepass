@@ -1,0 +1,35 @@
+info:
+  name: Delete the five-seat fixture (cleanup)
+  type: http
+  seq: 20
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/events/{{smallEventId}}"
+  headers:
+    - name: Authorization
+      value: "Bearer {{tokenB}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 204", function() {
+          expect(res.status).to.equal(204);
+        });
+
+        test("returns an empty body", function() {
+          const isEmpty = res.body === "" || res.body === null || res.body === undefined;
+          expect(isEmpty).to.equal(true);
+        });
+
+        // The five-seat event never got a booking (the six-ticket attempt was
+        // refused), so it is deletable and the run keeps only the booked
+        // fixture. The booked fixture is deliberately left alone: an event with
+        // bookings cannot be deleted, which is Phase 6's new rule.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

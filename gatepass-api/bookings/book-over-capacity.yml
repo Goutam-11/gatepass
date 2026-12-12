@@ -1,0 +1,44 @@
+info:
+  name: Book (more tickets than the event has seats)
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/events/{{smallEventId}}/book"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: "Bearer {{token}}"
+  body:
+    type: json
+    data: |-
+      {
+        "tickets": 6
+      }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 409", function() {
+          expect(res.status).to.equal(409);
+        });
+
+        test("code is EVENT_NOT_BOOKABLE", function() {
+          // Six tickets against five seats. The request is well formed, so the
+          // refusal comes from the conditional UPDATE that would oversell.
+          expect(res.body.error.code).to.equal("EVENT_NOT_BOOKABLE");
+        });
+
+        test("no booking is returned", function() {
+          expect(res.body.data).to.equal(undefined);
+          expect(res.body.id).to.equal(undefined);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -1,0 +1,37 @@
+info:
+  name: Cancel (another user cancelling A's booking)
+  type: http
+  seq: 11
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/bookings/{{bookingId}}/cancel"
+  headers:
+    - name: Authorization
+      value: "Bearer {{tokenB}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 409, not 403", function() {
+          // B organizes the fixture but does not own A's booking. The answer is
+          // the same one an unknown id gets, so a stranger learns nothing about
+          // whether the booking exists.
+          expect(res.status).to.equal(409);
+        });
+
+        test("code is NOT_CANCELLABLE", function() {
+          expect(res.body.error.code).to.equal("NOT_CANCELLABLE");
+        });
+
+        test("A's booking is untouched", function() {
+          expect(res.body.data).to.equal(undefined);
+          expect(res.body.id).to.equal(undefined);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

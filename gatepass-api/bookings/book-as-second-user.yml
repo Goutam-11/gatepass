@@ -1,0 +1,50 @@
+info:
+  name: Book (the second organizer books too)
+  type: http
+  seq: 10
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/events/{{fixtureId}}/book"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: "Bearer {{tokenB}}"
+  body:
+    type: json
+    data: |-
+      {
+        "tickets": 2
+      }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 201", function() {
+          expect(res.status).to.equal(201);
+        });
+
+        test("any authenticated user may book, including the organizer", function() {
+          expect(res.body.status).to.equal("confirmed");
+          expect(res.body.userId).to.equal(bru.getVar("userIdB"));
+          expect(res.body.tickets).to.equal(2);
+          expect(res.body.totalPaise).to.equal(500000);
+        });
+
+        test("is a different booking from A's", function() {
+          expect(res.body.id).to.not.equal(bru.getVar("bookingId"));
+          expect(res.body.eventId).to.equal(bru.getVar("fixtureId"));
+        });
+    - type: after-response
+      code: |-
+        // B keeps one confirmed booking on the fixture: cancelling it is the
+        // cross-user case below, and it is part of the residue a run leaves.
+        bru.setVar("bookingIdB", res.body.id);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

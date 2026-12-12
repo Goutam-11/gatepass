@@ -1,0 +1,39 @@
+info:
+  name: Book (unknown event)
+  type: http
+  seq: 8
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/events/00000000-0000-4000-8000-000000000000/book"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: "Bearer {{token}}"
+  body:
+    type: json
+    data: |-
+      {
+        "tickets": 1
+      }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 409", function() {
+          expect(res.status).to.equal(409);
+        });
+
+        test("code is EVENT_NOT_BOOKABLE, not 404", function() {
+          // One code for missing, started and sold out on purpose: a 404 here
+          // would let anybody probe which event ids exist.
+          expect(res.body.error.code).to.equal("EVENT_NOT_BOOKABLE");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

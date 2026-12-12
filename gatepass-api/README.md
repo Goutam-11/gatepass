@@ -2,8 +2,8 @@
 
 An [OpenCollection YAML](https://docs.usebruno.com/opencollection-yaml/overview) collection
 (Bruno v4 / Bruno ≥ 3.0) for the Gatepass API. It covers the endpoints that are
-implemented today: health, auth and events (Phase 5). Bookings are not part of
-this collection yet.
+implemented today: health, auth, events (Phase 5) and bookings with cancellation
+(Phase 6). The organizer console's SPA is not part of this collection.
 
 ## Open it in Bruno
 
@@ -18,9 +18,10 @@ this collection yet.
 
 ## Run order
 
-A full run is 46 requests: `auth/`, then `events/`, then `health/`. Folders run in
-name order, and `info.seq` orders the requests inside a folder, so `seq` restarts
-at 1 in each folder.
+A full run is 68 requests: `auth/`, then `bookings/`, then `events/`, then
+`health/`. Folders run in name order, and `info.seq` orders the requests inside a
+folder, so `seq` restarts at 1 in each folder. The order matters: `bookings/`
+creates the booked fixture that `events/` seq 37 then tries and fails to delete.
 
 ### `auth/` — two accounts, before anything else
 
@@ -41,6 +42,48 @@ the caller is *allowed* to organize but does not own the event — otherwise a
 `403` and a `404` are indistinguishable. `userToken` is A's plain-`USER` token,
 kept from seq 1 before the role change replaces `token`, so the "a `USER` cannot
 create an event" case costs no extra registration.
+
+### `bookings/` — book, cancel, list, and leave one fixture behind
+
+| seq | Request | What it proves |
+| --- | --- | --- |
+| 1 | Booking fixture | `201`; a 40-seat, ₹2,500 event owned by **B**, stamped per run |
+| 2 | Five-seat fixture | `201`; a small event for the over-capacity case |
+| 3 | Book (A, 3 tickets) | `201`; booking shape, `confirmed`, `cancelledAt` null, `totalPaise = 250000 × 3` |
+| 4 | Event seats after the booking | `seatsAvailable` fell 40 → 37 (read back from `/api/events/search`) |
+| 5–6 | Book 11 tickets, Book 0 tickets | `400 TICKET_LIMIT`, `400 TICKET_INVALID_COUNT` with `fields.tickets` |
+| 7 | Book 6 tickets on the 5-seat event | `409 EVENT_NOT_BOOKABLE` |
+| 8 | Book an unknown event | `409 EVENT_NOT_BOOKABLE`, not `404` — no existence oracle |
+| 9 | Book with no token | `401 NOT_AUTHENTICATED` |
+| 10 | Book as B | `201`; any authenticated user may book, including the organizer |
+| 11 | Cancel as B (someone else's booking) | `409 NOT_CANCELLABLE`, deliberately not `403` |
+| 12 | Cancel (A, own booking) | `200`; `cancelled`, `cancelledAt` set, amount unchanged |
+| 13 | Event seats after the cancellation | 35 → 38: exactly the three tickets returned |
+| 14–15 | Cancel twice, cancel unknown id | `409 NOT_CANCELLABLE` both — one code, no inventory credited twice |
+| 16 | Cancel with no token | `401 NOT_AUTHENTICATED` |
+| 17 | Book again after the cancellation | `201`; the freed seat is really free |
+| 18 | My bookings | A's two bookings, newest first, each with its nested `event` |
+| 19 | My bookings (no token) | `401 NOT_AUTHENTICATED` |
+| 20 | Delete the five-seat fixture | `204`; it never got a booking, so it is removable |
+
+The fixtures belong to organizer **B** on purpose: `GET /api/events/mine` asserts
+exactly the three events A creates in `events/`, so A must not own anything else.
+
+### Residue: one event and three bookings per run, by design
+
+A booking has no delete endpoint, and `DELETE /api/events/:id` answers
+`409 EVENT_HAS_BOOKINGS` once an event has any booking — cancelled or confirmed.
+So a run **cannot** be net-zero this phase, and the collection does not pretend
+otherwise. Each full run leaves:
+
+- one event, `GP-BOOKING-FIX-<timestamp>` (40 seats, `seatsAvailable` 37 after the
+  run's bookings), owned by the second organizer;
+- three bookings on it: A's cancelled 3-ticket booking, A's confirmed 1-ticket
+  re-booking, and B's confirmed 2-ticket booking.
+
+`events/` seq 37 asserts that this event cannot be deleted, and seq 38 asserts it
+is still listed with its inventory intact. Removing the residue needs the database
+owner, not the collection.
 
 ### `events/` — create, filter, mutate, delete
 
@@ -69,13 +112,15 @@ create an event" case costs no extra registration.
 | 29–31 | Delete as B, no token, unknown id | `403`, `401`, `404` |
 | 32 | Delete | `204` with an empty body |
 | 33–34 | List mine / search after delete | the deleted event is gone from both |
-| 35–36 | Delete second, Delete third | `204` each; the run leaves the catalogue as it found it |
+| 35–36 | Delete second, Delete third | `204` each; the events this folder created are all gone |
+| 37 | Delete the booked fixture | `409 EVENT_HAS_BOOKINGS` — owner B asks, the bookings refuse |
+| 38 | Search the fixture after the refused delete | still listed, `seatsAvailable` 37: nothing was half-deleted |
 
 Every mutating request asserts the state change rather than the status alone:
 add-seats checks that `seatsTotal` and `seatsAvailable` moved together, update
 checks that the fields it did not send survived, seq 33 proves that exactly one
 delete landed (B's `403` and the unauthenticated `401` did not), and seqs 35–36
-remove the two survivors so a full run is **net-zero** on the catalogue. Those
+remove the two survivors so the events this folder creates are **net-zero**. Those
 two cleanups are strictly last because `list-mine` and the post-delete requests
 need the second and third events to still exist.
 
@@ -83,9 +128,12 @@ Event codes and names carry a `Date.now()` stamp generated in a before-request
 script, so a rerun never collides with the previous run's unique code and the
 exact-match assertions stay exact in a shared database.
 
-**Verified:** 46/46 requests and 133/133 tests against the deployed Worker, plus
-two runs against a local stand-in for the Phase 5 contract — once on an empty
-database and once with the previous run's events still present.
+**Verified:** 68/68 requests and 193/193 tests against the deployed Worker
+(version `815d86b6`, Phase 6), plus three consecutive runs against a local
+stand-in for the contract on a database that kept each run's fixture. A
+production run adds exactly one event — `GP-BOOKING-FIX-<timestamp>` at 37/40
+seats — and three bookings to it; the five-seat fixture is created and deleted
+inside the run.
 
 ## Rate limits — why a second run can get `429`
 
@@ -100,6 +148,12 @@ working, not a broken test. Wait 60 seconds and run again.
 
 `POST /api/auth/login` has a separate budget of 10 per minute per IP, which a
 single run does not approach (2 requests).
+
+`POST /api/events/:id/book` is limited to **20 bookings per minute per user**. A
+run spends 6 for organizer A (three that succeed, three refused for a bad count,
+the cap, or capacity — every call is charged) and 1 for B, so the limiter is not
+approached. `429 RATE_LIMITED` carries `Retry-After: 60`; the collection never
+provokes it on purpose.
 
 ## Run from the CLI
 

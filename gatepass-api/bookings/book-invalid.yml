@@ -1,0 +1,44 @@
+info:
+  name: Book (zero tickets is not a count)
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/events/{{fixtureId}}/book"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: "Bearer {{token}}"
+  body:
+    type: json
+    data: |-
+      {
+        "tickets": 0
+      }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 400", function() {
+          expect(res.status).to.equal(400);
+        });
+
+        test("code is TICKET_INVALID_COUNT", function() {
+          // Not TICKET_LIMIT: zero tickets is a malformed count, not a policy
+          // breach, and the same check covers "2", 1.5, -1 and a missing field.
+          expect(res.body.error.code).to.equal("TICKET_INVALID_COUNT");
+        });
+
+        test("blames the tickets field", function() {
+          expect(res.body.error.fields).to.be.an("object");
+          expect(res.body.error.fields).to.have.property("tickets");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

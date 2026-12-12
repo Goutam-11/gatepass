@@ -14,5 +14,11 @@ docs: |-
   sequence: `register` creates a throwaway user, `login` captures its token,
   and `become-organizer` spends it. A second organizer is registered so that
   `events/` can prove the ownership guard against somebody who is allowed to
-  organize but does not own the event; `events/` then creates, filters, mutates
-  and deletes an event in the order its `seq` numbers give.
+  organize but does not own the event.
+
+  Folders run in name order — `auth/`, `bookings/`, `events/`, `health/` — and
+  `seq` orders the requests inside each folder. `bookings/` books and cancels on
+  a fixture it creates, leaving that booked fixture behind on purpose: bookings
+  cannot be deleted and an event with bookings answers 409 EVENT_HAS_BOOKINGS,
+  which `events/` seq 37 then demonstrates. See README.md for the full order and
+  the residue a run leaves.

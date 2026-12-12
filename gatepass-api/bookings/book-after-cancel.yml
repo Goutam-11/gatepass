@@ -1,0 +1,46 @@
+info:
+  name: Book again after the cancellation
+  type: http
+  seq: 17
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/events/{{fixtureId}}/book"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: "Bearer {{token}}"
+  body:
+    type: json
+    data: |-
+      {
+        "tickets": 1
+      }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 201", function() {
+          expect(res.status).to.equal(201);
+        });
+
+        test("the freed seat is bookable again", function() {
+          // The cancellation restored inventory, so a new booking succeeds and
+          // A now owns two bookings: this confirmed one and the cancelled one.
+          expect(res.body.status).to.equal("confirmed");
+          expect(res.body.tickets).to.equal(1);
+          expect(res.body.totalPaise).to.equal(250000);
+          expect(res.body.id).to.not.equal(bru.getVar("bookingId"));
+        });
+    - type: after-response
+      code: |-
+        bru.setVar("bookingIdAfterCancel", res.body.id);
+        bru.setVar("bookingAfterCancelBookedAt", res.body.bookedAt);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

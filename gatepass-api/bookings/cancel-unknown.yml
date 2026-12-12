@@ -1,0 +1,31 @@
+info:
+  name: Cancel (unknown booking)
+  type: http
+  seq: 15
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/bookings/00000000-0000-4000-8000-000000000000/cancel"
+  headers:
+    - name: Authorization
+      value: "Bearer {{token}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 409", function() {
+          expect(res.status).to.equal(409);
+        });
+
+        test("code is NOT_CANCELLABLE", function() {
+          // An unknown id and somebody else's id answer identically; there is no
+          // 404 to distinguish "never existed" from "not yours".
+          expect(res.body.error.code).to.equal("NOT_CANCELLABLE");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

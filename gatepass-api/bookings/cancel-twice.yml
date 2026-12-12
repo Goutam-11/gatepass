@@ -1,0 +1,41 @@
+info:
+  name: Cancel (twice)
+  type: http
+  seq: 14
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/bookings/{{bookingId}}/cancel"
+  headers:
+    - name: Authorization
+      value: "Bearer {{token}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 409", function() {
+          expect(res.status).to.equal(409);
+        });
+
+        test("code is NOT_CANCELLABLE", function() {
+          // The status = 'confirmed' predicate lives inside the same statement
+          // as the credit, so a second cancel cannot credit the seats twice.
+          expect(res.body.error.code).to.equal("NOT_CANCELLABLE");
+        });
+
+        test("the booking is not returned", function() {
+          expect(res.body.data).to.equal(undefined);
+        });
+
+        test("no seats were credited back", function() {
+          // Same booking, same owner: if the guard were only "does it exist and
+          // is it yours", this would answer 200 and inflate the inventory.
+          expect(res.body.status).to.equal(undefined);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

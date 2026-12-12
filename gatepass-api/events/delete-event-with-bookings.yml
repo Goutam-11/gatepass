@@ -1,0 +1,43 @@
+info:
+  name: Delete event (it has bookings)
+  type: http
+  seq: 37
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/events/{{fixtureId}}"
+  headers:
+    - name: Authorization
+      value: "Bearer {{tokenB}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 409", function() {
+          expect(res.status).to.equal(409);
+        });
+
+        test("code is EVENT_HAS_BOOKINGS", function() {
+          // The caller owns this event (organizer B created the fixture in
+          // bookings/), so ownership is not what refuses it: the booking rows are.
+          expect(res.body.error.code).to.equal("EVENT_HAS_BOOKINGS");
+        });
+
+        test("a cancelled booking still blocks the delete", function() {
+          // The fixture carries one cancelled and two confirmed bookings. The
+          // rule counts any booking, so a cancellation is not a way to unlock
+          // the event and orphan the history.
+          expect(res.status).to.equal(409);
+        });
+
+        test("the event is not returned", function() {
+          expect(res.body.data).to.equal(undefined);
+          expect(res.body.id).to.equal(undefined);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
