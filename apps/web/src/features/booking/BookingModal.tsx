@@ -8,7 +8,7 @@ import { bookingGate } from "./bookingRules";
 import { BookingSummary } from "./BookingSummary";
 import { BookingSuccess } from "./BookingSuccess";
 import { TicketStepper } from "./TicketStepper";
-import { useDismissOnEscape } from "./useDialogDismiss";
+import { useDismissOnEscape } from "../../lib/useDialogDismiss";
 
 export type BookingModalProps = {
   event: EventDto;
