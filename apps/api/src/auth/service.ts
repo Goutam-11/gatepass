@@ -1,7 +1,7 @@
 import { DomainError } from "../lib/errors.js";
 import { hashPassword, verifyPassword } from "../lib/password.js";
 import { signAccessToken, type Role } from "../lib/tokens.js";
-import { assertPasswordStrength, normalizeEmail } from "./credentials.js";
+import { assertEmailFormat, assertPasswordStrength, normalizeEmail } from "./credentials.js";
 import {
   DuplicateEmailError,
   type AuthResult,
@@ -26,7 +26,9 @@ export function createAuthService({ users, secret }: AuthServiceDeps): AuthServi
   return {
     async register({ email, password }: RegisterInput): Promise<AuthResult> {
       const user = await persistNewUser(users, {
-        email: normalizeEmail(email),
+        // Account creation refuses a malformed address before it hashes
+        // anything; `login` uses `normalizeEmail` alone (see credentials.ts).
+        email: assertEmailFormat(normalizeEmail(email)),
         passwordHash: await hashPassword(assertPasswordStrength(password)),
         role: "USER",
       });
