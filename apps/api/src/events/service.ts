@@ -10,6 +10,7 @@ import {
   type EventRepository,
   type PageRequest,
 } from "./types.js";
+import { clampPage, pageWindow } from "../lib/pagination.js";
 import {
   assertEventCreate,
   assertEventUpdate,
@@ -137,14 +138,9 @@ async function paginate(
   request: PageRequest,
 ): Promise<EventPageResult> {
   const total = await events.count(query);
-  const lastPage = Math.max(1, Math.ceil(total / request.pageSize));
-  const page = Math.min(Math.max(request.page, 1), lastPage);
+  const clamped = clampPage(request, total);
+  const data = await events.page(query, pageWindow(clamped));
 
-  const data = await events.page(query, {
-    skip: (page - 1) * request.pageSize,
-    take: request.pageSize,
-  });
-
-  return { data, meta: { page, pageSize: request.pageSize, total } };
+  return { data, meta: { ...clamped, total } };
 }
 

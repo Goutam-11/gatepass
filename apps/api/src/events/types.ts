@@ -53,7 +53,8 @@ export type EventFilter = {
   maxPrice?: number;
 };
 
-export type PageRequest = { page: number; pageSize: number };
+import type { PageRequest, PageWindow } from "../lib/pagination.js";
+export type { PageRequest, PageWindow };
 
 /** What the repository is asked to match; `upcomingAfter` is the clock's now(). */
 export type EventQuery = {
@@ -61,8 +62,6 @@ export type EventQuery = {
   upcomingAfter?: Date;
   organizerId?: string;
 };
-
-export type PageWindow = { skip: number; take: number };
 
 export type EventMeta = { page: number; pageSize: number; total: number };
 
