@@ -1,5 +1,11 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useLocation, useNavigate } from "react-router";
 import { eventsApi } from "../api/gateway";
+import type { EventDto } from "../api/types";
+import { useAuth } from "../auth/AuthContext";
+import { BookingModal } from "../features/booking/BookingModal";
+import { EventCard } from "../features/dashboard/EventCard";
 import { EventFilters } from "../features/dashboard/EventFilters";
 import { toApiFilters } from "../features/dashboard/filters";
 import { useDashboardFilters } from "../features/dashboard/useDashboardFilters";
@@ -14,12 +20,26 @@ export function DashboardPage() {
     applyFilter,
     applyPriceBand,
   } = useDashboardFilters();
+  const { session } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [bookingEvent, setBookingEvent] = useState<EventDto | null>(null);
 
   const apiFilters = toApiFilters(filters);
   const eventsQuery = useQuery({
     queryKey: ["events", apiFilters],
     queryFn: () => eventsApi.list(apiFilters),
   });
+
+  function handleBook(event: EventDto): void {
+    if (session === null) {
+      const returnTo = `${location.pathname}${location.search}`;
+      navigate(`/login?returnTo=${encodeURIComponent(returnTo)}`);
+      return;
+    }
+
+    setBookingEvent(event);
+  }
 
   return (
     <section>
@@ -48,10 +68,16 @@ export function DashboardPage() {
       ) : (
         <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {eventsQuery.data.data.map((event) => (
-            <li key={event.id}>{event.name}</li>
+            <li key={event.id}>
+              <EventCard event={event} onBook={handleBook} />
+            </li>
           ))}
         </ul>
       )}
+
+      {bookingEvent !== null ? (
+        <BookingModal event={bookingEvent} onClose={() => setBookingEvent(null)} />
+      ) : null}
     </section>
   );
 }
