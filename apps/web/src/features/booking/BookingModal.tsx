@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { BookingDto, EventDto } from "../../api/types";
 import { formatIST } from "../../lib/format";
+import { TicketStepper } from "./TicketStepper";
 import { useDismissOnEscape } from "./useDialogDismiss";
 
 export type BookingModalProps = {
@@ -73,39 +74,7 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
         <div className="mt-6 flex items-center justify-between">
           <span className="text-sm font-medium text-slate-900">Tickets</span>
 
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              aria-label="Decrease tickets"
-              onClick={() => {
-                setTickets((current) => Math.max(1, current - 1));
-              }}
-              disabled={tickets <= 1}
-              className="h-9 w-9 rounded-full border border-slate-300 text-lg leading-none text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <span aria-hidden="true">−</span>
-            </button>
-
-            <output
-              role="status"
-              aria-live="polite"
-              className="min-w-8 text-center text-base font-semibold tabular-nums text-slate-900"
-            >
-              {tickets}
-            </output>
-
-            <button
-              type="button"
-              aria-label="Increase tickets"
-              onClick={() => {
-                setTickets((current) => Math.min(maxTickets, current + 1));
-              }}
-              disabled={tickets >= maxTickets}
-              className="h-9 w-9 rounded-full border border-slate-300 text-lg leading-none text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <span aria-hidden="true">+</span>
-            </button>
-          </div>
+          <TicketStepper value={tickets} max={maxTickets} onChange={setTickets} />
         </div>
       </div>
     </div>
