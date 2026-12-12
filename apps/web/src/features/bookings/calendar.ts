@@ -37,6 +37,12 @@ const monthName = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
 });
 
+const longDay = new Intl.DateTimeFormat("en-GB", {
+  timeZone: TIME_ZONE,
+  day: "numeric",
+  month: "long",
+});
+
 const pad = (value: number): string => String(value).padStart(2, "0");
 
 type DayParts = { year: number; month: number; day: number };
@@ -81,6 +87,11 @@ export function monthOf(iso: string): Month | null {
 /** The month "today" falls in, in IST. */
 export function todayMonth(now: Date = new Date()): Month {
   return monthOf(now.toISOString()) ?? { year: 1970, month: 0 };
+}
+
+/** `14 February` — the day a busy-cell count names, spelled out for its label. */
+export function longDayLabel(iso: string): string {
+  return longDay.format(new Date(iso));
 }
 
 /** `March 2027` — the month switcher's label. */
@@ -134,6 +145,13 @@ function byStart(left: BookingWithEvent, right: BookingWithEvent): number {
   const rightStart = right.event?.startsAt ?? "";
   return leftStart.localeCompare(rightStart) || left.id.localeCompare(right.id);
 }
+
+/**
+ * A month cell shows at most two chips. A third would push the week's row to
+ * ~200px and make the month ragged; the rest are counted in a `+N more` line,
+ * never silently dropped.
+ */
+export const MAX_CHIPS_PER_DAY = 2;
 
 /** One bucket per IST day, each in start order, for chips and their day cell. */
 export function bookingsByDay(bookings: BookingWithEvent[]): Map<string, BookingWithEvent[]> {

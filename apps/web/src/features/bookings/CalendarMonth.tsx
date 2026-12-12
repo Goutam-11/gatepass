@@ -8,6 +8,8 @@ import {
   chipName,
   clockOf,
   dotClass,
+  longDayLabel,
+  MAX_CHIPS_PER_DAY,
   monthLabel,
   todayKey,
   WEEKDAYS,
@@ -21,6 +23,8 @@ export type CalendarMonthProps = {
   bookings: BookingWithEvent[];
   selectedId: string | null;
   onSelect(bookingId: string): void;
+  /** The `+N more` line folds the day into List mode, where nothing is hidden. */
+  onShowAll(): void;
 };
 
 /**
@@ -30,7 +34,13 @@ export type CalendarMonthProps = {
  * numbers are decoration for the eye, so the accessible names carry the full
  * date instead of relying on a grid the reader has to reconstruct.
  */
-export function CalendarMonth({ month, bookings, selectedId, onSelect }: CalendarMonthProps) {
+export function CalendarMonth({
+  month,
+  bookings,
+  selectedId,
+  onSelect,
+  onShowAll,
+}: CalendarMonthProps) {
   const cells = buildMonthGrid(month, todayKey());
   const byDay = bookingsByDay(bookings);
   // The legend explains the chips on screen, so it names only their categories.
@@ -45,26 +55,47 @@ export function CalendarMonth({ month, bookings, selectedId, onSelect }: Calenda
       </div>
 
       <div className="cal-grid">
-        {cells.map((cell) => (
-          <div
-            key={cell.key}
-            data-testid="calendar-cell"
-            data-day={cell.key}
-            className={cellClass(cell)}
-          >
-            <span className="cal-date" aria-hidden="true">
-              {cell.day}
-            </span>
-            {(byDay.get(cell.key) ?? []).map((booking) => (
-              <BookingChip
-                key={booking.id}
-                booking={booking}
-                selected={booking.id === selectedId}
-                onSelect={onSelect}
-              />
-            ))}
-          </div>
-        ))}
+        {cells.map((cell) => {
+          const chips = byDay.get(cell.key) ?? [];
+          const visible = chips.slice(0, MAX_CHIPS_PER_DAY);
+          const hidden = chips.length - visible.length;
+          const firstVisible = visible[0];
+
+          return (
+            <div
+              key={cell.key}
+              data-testid="calendar-cell"
+              data-day={cell.key}
+              className={cellClass(cell)}
+            >
+              <span className="cal-date" aria-hidden="true">
+                {cell.day}
+              </span>
+
+              {visible.map((booking) => (
+                <BookingChip
+                  key={booking.id}
+                  booking={booking}
+                  selected={booking.id === selectedId}
+                  onSelect={onSelect}
+                />
+              ))}
+
+              {hidden > 0 && firstVisible !== undefined ? (
+                <button
+                  type="button"
+                  className="cal-more"
+                  onClick={onShowAll}
+                  aria-label={`${hidden} more ${
+                    hidden === 1 ? "booking" : "bookings"
+                  } on ${longDayLabel(firstVisible.event.startsAt)}`}
+                >
+                  {`+${hidden} more`}
+                </button>
+              ) : null}
+            </div>
+          );
+        })}
       </div>
 
       {categories.length === 0 ? null : (

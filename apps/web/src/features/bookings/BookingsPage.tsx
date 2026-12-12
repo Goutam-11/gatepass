@@ -141,6 +141,7 @@ export function BookingsPage() {
                 bookings={shown}
                 selectedId={selected?.id ?? null}
                 onSelect={setSelectedId}
+                onShowAll={() => setView("list")}
               />
 
               {hasSide ? (
