@@ -28,7 +28,7 @@ Built for the **Incubyte Software Craftsperson Apprentice assessment** (`Event T
 | D16 | Category | Postgres enum: `concert`, `conference`, `sports`, `theatre`, `other` |
 | D17 | Booking status | Enum `confirmed` / `cancelled` + `cancelled_at` nullable timestamp |
 | D18 | API shape | Brief-exact URLs, plus `GET /api/events/mine` for organizers; `/api/events/search` **is** the list with a filter — one filter builder, one service, one `{ data, meta }` page envelope (amended in Phase 5) |
-| D19 | Seed | Idempotent `npm run seed`: one admin, one organizer, six future events |
+| D19 | Seed | Idempotent `npm run seed`: one admin, one organizer, six future events. `npm run seed:reset` is the explicitly destructive catalogue replacement (deletes every event and booking first), for a database the API cannot clean because D31 refuses to delete a booked event |
 | D20 | Frontend | Vite 8 + React 19 + TypeScript strict + Tailwind 4.3 (`@tailwindcss/vite`, CSS-first `@theme`), React Router 8, TanStack Query 5 |
 | D21 | Interaction | Booking is a **modal with a ticket stepper**; filters are **debounced and URL-synced** |
 | D22 | Visual direction | **Deferred to the `opendesign` pass.** Constraints: modern, Luma-grade restraint (space, type, calm surfaces) with BookMyShow information density; light theme first; tokens live in `DESIGN.md`, owned by the design pass |
@@ -439,7 +439,7 @@ Cards lead with `imageUrl` at a 16:9 fixed ratio (`object-cover`, `aspect-video`
 | **4. Auth** | Register, login, become-organizer, guards, rate limiting | ✅ register `201`, duplicate `409`, login `200`, wrong password `401`, weak password `400`, missing/bad token `401`, become-organizer `200` with a fresh `ORGANIZER` token, and the 6th registration in a minute `429` with `Retry-After: 60` — all verified against the live Worker |
 | **5. Events** | CRUD, ownership, search filters, `mine`, pagination | ✅ **Done 2026-12-11** — organizer B gets `403` on organizer A's event for update, add-seats and delete, and the event is byte-identical afterwards; all seven filters verified independently and combined; a case-only duplicate code returns `409 EVENT_CODE_TAKEN`; the independent verifier's four findings all fixed, including the public unauthenticated int4 `500` and the unstable page order; 261 tests in 22 files, `tsc` clean; live curl matrix 63/63; Bruno 46 requests / 133 tests, twice, catalogue 4 before and 4 after |
 | **6. Bookings** | `bookSeats`, `cancelBooking`, `me`, event-delete rule | ✅ **Done 2026-12-12** — 24 concurrent bookings across two users against a 2-seat event yielded exactly two `201`, seats `0/2` and matching rows; eight parallel bookings for a one-seat event yielded exactly one `201`; double-cancel restored the seat once; the 21st attempt in a minute got `429` with `Retry-After: 60`; 323 tests in 26 files, `tsc` clean; Bruno 68 requests / 193 tests; and the delete-vs-book race is closed by the `RESTRICT` key: a six-round book-and-delete-at-once harness lost zero bookings, and a raw delete of a booked event is refused with both rows intact |
-| **7. SPA core** | Router, auth shell, dashboard, URL-synced filters, booking modal | Sold-out and started events are unbookable in the UI; filter state survives a page reload |
+| **7. SPA core** | Router, auth shell, dashboard, URL-synced filters, booking modal | ✅ **Done 2026-12-12** — 78 web tests in 9 files plus the untouched 323 API tests; `tsc` clean; build 334.62 kB JS (102.40 kB gzip); one deploy (`6c4c27c7`) serves the SPA and the API on one host, `/api/*` to the Worker and the SPA fallback elsewhere; the Playwright journey register → become organizer → create → book 2 (₹998) → cancel → My bookings passed with zero console errors; sold-out and started cards are disabled with their reason; filter state survives reload and Back; `seed:reset` leaves exactly six image-bearing Jaipur events |
 | **8. SPA rest** | My bookings, organizer console, role-gated routes | Full journey from register → become organizer → create → book → cancel in one browser session |
 | **9. Finish** | Design pass (`opendesign`), a11y sweep, README, screenshots, test report, `prompts/` audit | README setup works from a clean clone; every deliverable in §10 present |
 
@@ -455,7 +455,7 @@ Cards lead with `imageUrl` at a 16:9 fixed ratio (`object-cover`, `aspect-video`
 | Search result pagination | Superseded the old hard `LIMIT 100`: count and page share one predicate, and every list/search response is one `page`/`pageSize` window of that predicate. A trigram index is the next step when `q` stops being fast |
 | Toast/notification library | `sonner` |
 | Icons | `lucide-react` |
-| Forms | `react-hook-form` + shared zod schemas from `packages/shared` |
+| Forms | Phase 7 shipped one controlled form; `react-hook-form` + shared zod from `packages/shared` land with the Phase 8 organizer console |
 | Client-side validation | Same zod schemas as the API, single source of truth |
 | Theme | Single light theme; no dark toggle |
 | i18n | None; INR and IST only |
@@ -463,7 +463,7 @@ Cards lead with `imageUrl` at a 16:9 fixed ratio (`object-cover`, `aspect-video`
 | Health endpoint | `GET /api/health` → `{ ok, db }` |
 | API versioning | None |
 | Coverage target | ≥ 90 % lines on `auth/`, `events/`, `bookings/` services; global number reported but not enforced |
-| Frontend tests | Vitest + Testing Library: booking modal stepper, disabled states, filter → URL sync (3 specs) |
+| Frontend tests | Vitest + Testing Library: the stepper cap, sold-out/started disabled states, filter → URL sync, plus the shell/auth/list states — 78 specs, all stubbed |
 | `Co-authored-by:` trailer name | The actual tool used for that commit, never a generic "AI" |
 | Deadline | **Unknown** — confirm from the Cutshort message/email before planning the calendar |
 

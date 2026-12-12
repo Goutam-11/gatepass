@@ -14,16 +14,16 @@ Public repo: `https://github.com/Goutam-11/gatepass` · Deployed API: `https://g
 | --- | --- |
 | 0 Foundation, 1 platform spike, 2 domain, 3 schema, 4 auth, 4b rate limiting | **done** |
 | 5 Events CRUD + ownership + search + pagination | **done** |
-| 6 Bookings (atomic seat CTE, event-delete rule) | **done** (323 tests total) |
-| 7 SPA core | next |
-| 8–9 SPA rest, design pass, submission artifacts | planned |
+| 6 Bookings (atomic seat CTE, event-delete rule) | **done** (323 API tests) |
+| 7 SPA core (router, auth shell, dashboard, booking modal) | **done** (78 web tests; 401 total) |
+| 8–9 SPA rest, design pass, submission artifacts | next |
 
 ## Stack
 
 - **API**: Express 5 on Cloudflare Workers via the `node:http` bridge (`createServer` + `httpServerHandler` from `cloudflare:node`). Entry `apps/api/src/worker.ts`; `app.ts` is platform-free (`createApp(config)`) with Node and Vercel adapters alongside.
 - **Database**: Neon Postgres (Singapore) via Prisma **7.10.1 pinned** + `@prisma/adapter-neon` (`PrismaNeonHttp`). Generator is `prisma-client` with `runtime = "workerd"`.
 - **Tests**: Vitest 5, unit against fakes; integration reserved for CI (see "Integration tests").
-- **Web**: Vite + React 19 + Tailwind 4 — *not built yet*.
+- **Web**: Vite 8 + React 19 + TypeScript strict + Tailwind 4.3 (CSS-first `@theme` via `@tailwindcss/vite`), React Router 8, TanStack Query 5; `apps/web/src`.
 - **API collection**: Bruno v4, OpenCollection YAML, in `gatepass-api/`.
 
 ## Commands
@@ -35,8 +35,16 @@ npm install --cache "$PWD/.npm-cache"
 # tests / types
 cd apps/api && npx vitest run
 npx tsc -p apps/api/tsconfig.json --noEmit
+npm test -w @gatepass/web
+npx tsc -p apps/web/tsconfig.json --noEmit
+npm run build -w @gatepass/web
+
+# demo data (D19)
+npm run seed            # idempotent: one admin, one organizer, six events
+npm run seed:reset      # DESTRUCTIVE: deletes every event and booking, then seeds
 
 # local Worker (needs .dev.vars with DATABASE_URL and JWT_SECRET)
+# run `npm run build:web` once first: wrangler serves apps/web/dist
 XDG_CONFIG_HOME="$PWD/.wrangler-home" npx wrangler dev --port 8788
 XDG_CONFIG_HOME="$PWD/.wrangler-home" npx wrangler deploy
 XDG_CONFIG_HOME="$PWD/.wrangler-home" npx wrangler tail --format pretty
@@ -55,6 +63,7 @@ cd gatepass-api && npm_config_cache="$PWD/../.npm-cache" npx --yes @usebruno/cli
 - `$HOME` is read-only: npm needs `--cache "$PWD/.npm-cache"`, wrangler needs `XDG_CONFIG_HOME="$PWD/.wrangler-home"`.
 - `apps/api/.env` (gitignored) holds `DATABASE_URL` (pooled), `DIRECT_URL` (unpooled, migrations only) and `JWT_SECRET`. `.dev.vars` mirrors the first and third for `wrangler dev`. **Never read, print or commit these.**
 - Worker secrets are set with `wrangler secret put DATABASE_URL` / `JWT_SECRET`.
+- `wrangler dev` serves Static Assets now, so `apps/web/dist` must exist before it starts: run `npm run build:web` once after a clean clone. `npm run deploy` builds it itself. Vite (`:5173`) proxies `/api` to the Worker (`:8788`).
 - DNS for `*.aws.neon.tech` comes and goes on this machine: fixed once with `resolvectl dns wlp2s0 1.1.1.1 8.8.8.8`, broken again on 2026-12-12 morning, working by the afternoon when `prisma migrate deploy` applied Phase 6's migration normally. **Probe first** (`node scripts/db-probe.mjs`): if it answers, use the CLI and let it write the ledger; if it fails, the fallback is the Neon MCP (`prepare` → verify → `complete`) **with the `_prisma_migrations` row written by hand**, or the change waits for CI. If `migrate` reports `P1001` or `fetch failed`, check DNS before suspecting the database.
 
 ## Conventions
