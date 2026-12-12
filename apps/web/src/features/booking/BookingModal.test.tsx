@@ -1,0 +1,106 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
+import { describe, expect, it, vi } from "vitest";
+import type { BookingDto, EventDto } from "../../api/types";
+import { formatIST } from "../../lib/format";
+import { BookingModal } from "./BookingModal";
+
+/**
+ * A far-future instant keeps `isStarted` false and a 2020 instant keeps it
+ * true, so no assertion depends on the wall clock on the day CI runs.
+ */
+const FUTURE = "2099-02-14T13:30:00.000Z";
+const PAST = "2020-02-14T13:30:00.000Z";
+
+function makeEvent(overrides: Partial<EventDto> = {}): EventDto {
+  return {
+    id: "evt_neon",
+    code: "GP-NEON",
+    name: "Neon Nights: Synthwave Live",
+    venue: "Jawahar Kala Kendra",
+    category: "concert",
+    startsAt: FUTURE,
+    pricePaise: 149_900,
+    currency: "INR",
+    imageUrl: null,
+    seatsTotal: 240,
+    seatsAvailable: 37,
+    organizerId: "usr_organizer",
+    createdAt: "2026-12-01T00:00:00.000Z",
+    updatedAt: "2026-12-01T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+function makeBooking(tickets: number): BookingDto {
+  return {
+    id: "bkg_1",
+    eventId: "evt_neon",
+    eventCode: "GP-NEON",
+    userId: "usr_customer",
+    tickets,
+    totalPaise: 149_900 * tickets,
+    status: "confirmed",
+    bookedAt: "2026-12-12T08:00:00.000Z",
+    cancelledAt: null,
+  };
+}
+
+type RenderOptions = {
+  event?: EventDto;
+  book?: (tickets: number) => Promise<BookingDto>;
+};
+
+/** Stubs only: the test seam replaces the gateway, so nothing touches fetch. */
+function renderModal(options: RenderOptions = {}) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const onClose = vi.fn();
+  const book = options.book ?? vi.fn(async (tickets: number) => makeBooking(tickets));
+
+  const view = render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <BookingModal event={options.event ?? makeEvent()} onClose={onClose} book={book} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+
+  return { ...view, client, onClose, book };
+}
+
+describe("BookingModal — the dialog shell", () => {
+  it("announces itself as a modal named after the event, with its IST start and venue", () => {
+    renderModal();
+
+    const dialog = screen.getByRole("dialog", { name: "Neon Nights: Synthwave Live" });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(
+      screen.getByText(`${formatIST(FUTURE)} · Jawahar Kala Kendra`),
+    ).toBeInTheDocument();
+  });
+
+  it("closes on the close button, on Escape, and on a backdrop press", async () => {
+    const user = userEvent.setup();
+    const { onClose } = renderModal();
+    const dialog = screen.getByRole("dialog");
+
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(2);
+
+    await user.click(dialog.parentElement as HTMLElement);
+    expect(onClose).toHaveBeenCalledTimes(3);
+  });
+
+  it("moves focus into the dialog when it opens", () => {
+    renderModal();
+
+    expect(screen.getByRole("dialog")).toContainElement(
+      document.activeElement as HTMLElement,
+    );
+  });
+});
