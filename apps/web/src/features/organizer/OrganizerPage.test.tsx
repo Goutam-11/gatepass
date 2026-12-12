@@ -16,6 +16,14 @@ import { OrganizerPage } from "../../routes/OrganizerPage";
  * is pre-written into localStorage with the exact key and shape `AuthContext`
  * reads, which is how a reloaded tab looks.
  */
+const { geoMock } = vi.hoisted(() => ({
+  geoMock: vi.fn<() => { city: string | null }>(),
+}));
+
+vi.mock("../../lib/useGeo", () => ({
+  useGeo: () => geoMock(),
+}));
+
 vi.mock("../../api/gateway", () => ({
   authApi: { becomeOrganizer: vi.fn(), login: vi.fn(), register: vi.fn() },
   eventsApi: {
@@ -150,13 +158,15 @@ async function pickCategory(
 /** Everything but the start, so a spec can choose which field it leaves out. */
 async function fillCreateDetails(
   user: ReturnType<typeof userEvent.setup>,
-  overrides: { price?: boolean; seats?: boolean } = {},
+  overrides: { price?: boolean; seats?: boolean; venue?: boolean } = {},
 ): Promise<void> {
   const { getByLabelText } = screen;
 
   await user.type(getByLabelText("Code"), "neon-2027");
   await user.type(getByLabelText("Name"), "Neon Nights");
-  await user.type(getByLabelText("Venue"), "Jawahar Kala Kendra");
+  if (overrides.venue !== false) {
+    await user.type(getByLabelText("Venue"), "Jawahar Kala Kendra");
+  }
   await pickCategory(user, within(document.body), "Concert");
   if (overrides.price !== false) {
     fireEvent.change(getByLabelText("Price per ticket (₹)"), {
@@ -254,6 +264,90 @@ describe("OrganizerPage — the form's pre-flight check", () => {
   });
 });
 
+describe("OrganizerPage — the venue's detected city", () => {
+  const HINT = "From your location — edit freely.";
+
+  it("prefills the venue from the detected city and says where it came from", () => {
+    writeSession("ORGANIZER");
+    geoMock.mockReturnValue({ city: "Jaipur" });
+    renderPage();
+
+    expect(screen.getByLabelText("Venue")).toHaveValue("Jaipur");
+    expect(screen.getByText(HINT)).toBeInTheDocument();
+  });
+
+  it("lets the organizer's venue win, drops the hint and sends what they typed", async () => {
+    writeSession("ORGANIZER");
+    geoMock.mockReturnValue({ city: "Jaipur" });
+    vi.mocked(eventsApi.create).mockResolvedValue(makeEvent());
+    const user = userEvent.setup();
+    renderPage();
+
+    const venue = screen.getByLabelText("Venue");
+    await user.clear(venue);
+    await user.type(venue, "Narain Niwas Palace");
+
+    expect(venue).toHaveValue("Narain Niwas Palace");
+    expect(screen.queryByText(HINT)).not.toBeInTheDocument();
+
+    await fillCreateDetails(user, { venue: false });
+    await pickStart(user, within(document.body), todayMonth(), {
+      day: "14",
+      hour: "19",
+      minute: "00",
+    });
+    await user.click(screen.getByRole("button", { name: "Create event" }));
+
+    expect(eventsApi.create).toHaveBeenCalledWith(
+      expect.objectContaining({ venue: "Narain Niwas Palace" }),
+    );
+  });
+
+  it("leaves the venue empty when no city is detected", () => {
+    writeSession("ORGANIZER");
+    geoMock.mockReturnValue({ city: null });
+    renderPage();
+
+    expect(screen.getByLabelText("Venue")).toHaveValue("");
+    expect(screen.queryByText(HINT)).not.toBeInTheDocument();
+  });
+
+  it("does not clobber a venue typed before the city arrives", async () => {
+    writeSession("ORGANIZER");
+    geoMock.mockReturnValue({ city: null });
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.type(screen.getByLabelText("Venue"), "Jawahar Kala Kendra");
+
+    // The hook's answer lands as a re-render, long after the typing began.
+    geoMock.mockReturnValue({ city: "Jaipur" });
+    await user.type(screen.getByLabelText("Code"), "late");
+
+    expect(screen.getByLabelText("Venue")).toHaveValue("Jawahar Kala Kendra");
+    expect(screen.queryByText(HINT)).not.toBeInTheDocument();
+  });
+
+  it("keeps a venue the organizer cleared empty, and never prefills twice", async () => {
+    writeSession("ORGANIZER");
+    geoMock.mockReturnValue({ city: "Jaipur" });
+    const user = userEvent.setup();
+    renderPage();
+
+    const venue = screen.getByLabelText("Venue");
+    expect(venue).toHaveValue("Jaipur");
+
+    await user.clear(venue);
+    expect(venue).toHaveValue("");
+
+    // A later render must not put the city back or resurrect the hint.
+    await user.type(screen.getByLabelText("Code"), "cleared");
+
+    expect(venue).toHaveValue("");
+    expect(screen.queryByText(HINT)).not.toBeInTheDocument();
+  });
+});
+
 /** Every render gets its own client so no test inherits another's cache. */
 function renderPage(): QueryClient {
   const client = new QueryClient({
@@ -275,6 +369,8 @@ function renderPage(): QueryClient {
 
 beforeEach(() => {
   vi.mocked(eventsApi.mine).mockResolvedValue(emptyPage());
+  // No city unless a spec says otherwise: the shell's answer is optional.
+  geoMock.mockReturnValue({ city: null });
 });
 
 describe("OrganizerPage — the role gate", () => {
