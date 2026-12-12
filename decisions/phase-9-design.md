@@ -236,19 +236,49 @@ CTA took the same shape at small scale so the language is consistent. The dek al
 duplicate phrase: the eyebrow and the old dek both said “ticket desk”, and the spec change to
 shorten it was committed red-first.
 
+## Owner review round four — the last native controls
+
+The create/edit forms still opened operating-system UI: Category dropped a blue
+system `<select>` over the cream card and `Starts at (IST)` was a native
+`datetime-local` (its picker also cannot be styled). Both are now themed:
+
+- **`SelectField`** — a `.field`-shaped trigger (same height, border, radius and
+  focus ring as a text input) opening the shared listbox surface, with the
+  `aria-invalid`/`aria-describedby` that `Field` clones forwarded onto the
+  button.
+- **`DateTimeField`** — one popover holding the shared `MonthCalendar` plus hour
+  and minute lists; it reads and writes the same local-IST `YYYY-MM-DDTHH:mm`
+  string, so `istDateTime.ts` and the API contract are untouched, and an
+  off-grid prefilled minute (19:37) survives a day change rather than rounding.
+- **`Pagination`**'s `Page size` / `Bookings per page` followed, completing the
+  sweep — there is no `<select>` or `type="date"` left in the product.
+
+Two defects fell out of that work, both caught by looking rather than by tests:
+
+1. **A popover opened past the fold.** In the create card the date/time picker
+   ran off the bottom of the window with no internal scroll. Fixed generally:
+   `placePopover(triggerRect, popoverHeight, viewportHeight)` (a pure function
+   with its own spec) decides above/below, `usePopoverPlacement` measures in a
+   layout effect and re-measures on scroll/resize, and every popover caps its
+   height to the room on its side and scrolls. Verified at 1440×1000,
+   1440×700 and 390×844, including hour 23.
+2. **Focusing the panel scrolled the page.** `panel.focus()` made the browser
+   scroll the newly-flipped popover into view, jumping the page ~300px. All four
+   popovers now focus with `preventScroll`.
+
 ## Verification
 
 | Gate | Result |
 | --- | --- |
-| `npm test -w @gatepass/web` | **201 passed** (18 files) |
+| `npm test -w @gatepass/web` | **224 passed** (21 files) |
 | `cd apps/api && npx vitest run` | **333 passed** (26 files) — includes the `GET /events/:id` specs, the malformed-id guard and the booking `category` specs |
 | `tsc --noEmit` (web + api) | clean |
 | `npm run build -w @gatepass/web` | 393.46 kB JS (115.66 kB gzip), 68.23 kB CSS (14.02 kB gzip), `hero.png` 455 kB |
-| Deploy | Worker `d9144cde-3608-4afe-81bc-957a6cb10104` |
+| Deploy | Worker `7a2c0e93-3485-4a5e-a275-230440b7a1fd` |
 | Browser pass against the deployment (build `2a65c446`; the only later change is the malformed-id 404 guard, which alters no pixels) | `/`, `/?category=concert`, `/?q=zzzz-nothing`, `/events/<id>`, its booking success state, `/bookings` in calendar and list modes, `/organizer`, the edit dialog, `/login`, and at 390px the dashboard, the full-page menu and the event page — **zero page or console errors** |
 | Catalogue | six events before and after. Two of the pass's own bookings were cancelled and restored (a live probe: `300 → 299 → 300`). Neon Nights reads `236/240` because the owner made two confirmed bookings from the live site while reviewing — real user activity, left alone. |
 
-Screenshots: `docs/SCREENSHOTS/01…16` — dashboard, filtered, empty, event page, booking success,
+Screenshots: `docs/SCREENSHOTS/01…18` — dashboard, filtered, empty, event page, booking success,
 My bookings calendar, My bookings list, organizer console, edit dialog, login, mobile dashboard,
 mobile menu, mobile event page.
 
