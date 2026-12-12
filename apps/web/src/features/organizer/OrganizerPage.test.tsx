@@ -988,10 +988,13 @@ describe("OrganizerPage — an update the API refuses", () => {
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
       "startsAt must be in the future.",
     );
-    const field = within(dialog)
-      .getByRole("button", { name: "Starts at (IST)" })
-      .closest("div") as HTMLElement;
-    expect(within(field).getByText("must be in the future")).toBeInTheDocument();
+    // The control is a button now, so "the error under its field" is proven by
+    // Field's own wiring: the trigger is marked invalid and described by the
+    // message, which is rendered in the same dialog.
+    const field = within(dialog).getByRole("button", { name: "Starts at (IST)" });
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAttribute("aria-describedby", "edit-starts-at-error");
+    expect(within(dialog).getByText("must be in the future")).toBeInTheDocument();
   });
 
   it("says you don't manage this event on a 403", async () => {
