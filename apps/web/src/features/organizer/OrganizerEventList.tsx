@@ -10,9 +10,13 @@ const PAGE_SIZE = 48;
 /** Three rows is enough to read as "content is coming" without a layout jump. */
 const SKELETON_ROWS = [0, 1, 2];
 
+/** §7.4's table, in one place so the header and the cells cannot disagree. */
+const COLUMNS = ["Code", "Name", "Date", "Seats", "Price", "Actions"] as const;
+
 /**
- * `GET /api/events/mine` — the caller's events, past included, read-only by
- * design: edit, add seats and delete are Phase 8 (PLAN §7.4).
+ * `GET /api/events/mine` (PLAN §7.4): the caller's events, past included, as
+ * the console table. Each row carries the three Phase 8 actions; the dialogs
+ * they open live beside this list and only one can be open at a time.
  */
 export function OrganizerEventList() {
   const query = useQuery({
@@ -46,30 +50,69 @@ export function OrganizerEventList() {
   }
 
   return (
-    <ul className="mt-4 space-y-2">
-      {query.data.data.map((event) => (
-        <EventRow key={event.id} event={event} />
-      ))}
-    </ul>
+    <div className="mt-4 overflow-x-auto rounded-card border border-line bg-surface">
+      <table className="w-full text-left text-sm">
+        <thead className="border-b border-line text-xs tracking-wide text-muted">
+          <tr>
+            {COLUMNS.map((column) => (
+              <th key={column} scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {query.data.data.map((event) => (
+            <EventRow key={event.id} event={event} />
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
 function EventRow({ event }: { event: EventDto }) {
   return (
-    <li className="rounded-card border border-line bg-surface p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div className="flex items-baseline gap-2">
-          <span className="rounded bg-accent-soft px-2 py-0.5 text-xs font-semibold tracking-wide text-accent">
-            {event.code}
-          </span>
-          <span className="font-medium">{event.name}</span>
+    <tr>
+      <td className="whitespace-nowrap px-4 py-3">
+        <span className="rounded bg-accent-soft px-2 py-0.5 text-xs font-semibold tracking-wide text-accent">
+          {event.code}
+        </span>
+      </td>
+      <td className="px-4 py-3 font-medium">{event.name}</td>
+      <td className="whitespace-nowrap px-4 py-3 text-muted">{formatIST(event.startsAt)}</td>
+      <td className="whitespace-nowrap px-4 py-3 text-muted">
+        seats {event.seatsAvailable}/{event.seatsTotal}
+      </td>
+      <td className="whitespace-nowrap px-4 py-3 text-muted">
+        {formatINR(event.pricePaise)}
+      </td>
+      <td className="whitespace-nowrap px-4 py-3">
+        <div className="flex gap-2">
+          <button
+            type="button"
+            aria-label={`Edit ${event.code}`}
+            className="btn border border-line px-3 py-1.5 hover:bg-canvas"
+          >
+            Edit
+          </button>
+          <button
+            type="button"
+            aria-label={`Add seats ${event.code}`}
+            className="btn border border-line px-3 py-1.5 hover:bg-canvas"
+          >
+            Add seats
+          </button>
+          <button
+            type="button"
+            aria-label={`Delete ${event.code}`}
+            className="btn border border-line px-3 py-1.5 text-danger hover:bg-canvas"
+          >
+            Delete
+          </button>
         </div>
-        <span className="text-sm text-muted">{formatINR(event.pricePaise)}</span>
-      </div>
-      <p className="mt-1 text-sm text-muted">
-        {formatIST(event.startsAt)} · seats {event.seatsAvailable}/{event.seatsTotal}
-      </p>
-    </li>
+      </td>
+    </tr>
   );
 }
 
