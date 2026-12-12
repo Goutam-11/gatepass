@@ -41,7 +41,7 @@ export function LoginPage() {
 
   return (
     <div>
-      <h1 className="display-lg">Welcome back</h1>
+      <h1 className="page-title">Welcome back</h1>
       <p className="mt-2 text-sm text-muted">Sign in to book seats and see your tickets.</p>
 
       <form className="mt-7 space-y-4" onSubmit={(event) => void onSubmit(event)}>
@@ -84,7 +84,7 @@ export function LoginPage() {
         {error !== null && (
           <p
             role="alert"
-            className="flex items-start gap-2 rounded-[var(--radius-control)] bg-danger-soft px-3 py-2 text-[0.8125rem] text-danger"
+            className="flex items-start gap-2 rounded-control bg-danger-soft px-3 py-2 text-[0.8125rem] text-danger"
           >
             <AlertIcon className="mt-px size-4 shrink-0" />
             {error}
@@ -94,7 +94,7 @@ export function LoginPage() {
         <button
           type="submit"
           disabled={pending}
-          className="btn btn-primary min-h-[2.875rem] w-full"
+          className="btn btn-primary btn-full"
         >
           {pending ? "Signing in…" : "Sign in"}
         </button>

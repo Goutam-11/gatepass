@@ -42,7 +42,7 @@ export function RegisterPage() {
 
   return (
     <div>
-      <h1 className="display-lg">Create your account</h1>
+      <h1 className="page-title">Create your account</h1>
       <p className="mt-2 text-sm text-muted">
         Book seats in seconds. Organizers can publish events after signing up.
       </p>
@@ -79,17 +79,20 @@ export function RegisterPage() {
             required
             minLength={8}
             autoComplete="new-password"
+            aria-describedby="password-hint"
             className="field"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
           />
-          <p className="mt-1.5 text-[0.75rem] text-muted">At least 8 characters.</p>
+          <p id="password-hint" className="mt-1.5 text-[0.75rem] text-muted">
+            At least 8 characters.
+          </p>
         </div>
 
         {error !== null && (
           <p
             role="alert"
-            className="flex items-start gap-2 rounded-[var(--radius-control)] bg-danger-soft px-3 py-2 text-[0.8125rem] text-danger"
+            className="flex items-start gap-2 rounded-control bg-danger-soft px-3 py-2 text-[0.8125rem] text-danger"
           >
             <AlertIcon className="mt-px size-4 shrink-0" />
             {error}
@@ -99,7 +102,7 @@ export function RegisterPage() {
         <button
           type="submit"
           disabled={pending}
-          className="btn btn-primary min-h-[2.875rem] w-full"
+          className="btn btn-primary btn-full"
         >
           {pending ? "Creating account…" : "Create account"}
         </button>

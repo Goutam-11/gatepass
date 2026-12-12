@@ -12,7 +12,7 @@ import { MobileMenu } from "./MobileMenu";
  * button both dismiss it, and the Menu button gets focus back. The harness
  * mirrors the contract AppLayout gives the menu (aria-expanded / aria-controls).
  */
-function Harness({ onClose = vi.fn() }: { onClose?: () => void }) {
+function Harness({ onClose }: { onClose: () => void }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -39,7 +39,7 @@ function Harness({ onClose = vi.fn() }: { onClose?: () => void }) {
   );
 }
 
-function renderMenu(onClose?: () => void) {
+function renderMenu(onClose: () => void = vi.fn()) {
   const user = userEvent.setup();
 
   render(
@@ -55,7 +55,7 @@ describe("MobileMenu — the phone navigation", () => {
   it("renders nothing until it is opened", () => {
     render(
       <MemoryRouter>
-        <Harness />
+        <Harness onClose={vi.fn()} />
       </MemoryRouter>,
     );
 
