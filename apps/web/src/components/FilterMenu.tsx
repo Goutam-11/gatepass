@@ -155,7 +155,7 @@ export function FilterMenu({ label, value, options, onChange }: FilterMenuProps)
           tabIndex={-1}
           aria-activedescendant={optionId(activeIndex)}
           onKeyDown={handleKeyDown}
-          className="absolute top-[calc(100%+0.375rem)] right-0 z-40 min-w-[11rem] rounded-[var(--radius-control)] border border-line bg-surface p-1 shadow-lift"
+          className="absolute top-[calc(100%+0.375rem)] left-0 z-40 min-w-[11rem] max-w-[calc(100vw-2rem)] rounded-[var(--radius-control)] border border-line bg-surface p-1 shadow-lift sm:left-auto sm:right-0"
         >
           {options.map((option, index) => (
             <li

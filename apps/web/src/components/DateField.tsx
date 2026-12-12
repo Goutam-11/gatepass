@@ -148,7 +148,7 @@ export function DateField({ label, ariaLabel = label, value, onChange }: DateFie
           aria-label={`${ariaLabel} calendar`}
           tabIndex={-1}
           onKeyDown={handleKeyDown}
-          className="absolute top-[calc(100%+0.375rem)] right-0 z-40 w-[17.5rem] rounded-[var(--radius-card)] border border-line bg-surface p-3 shadow-lift"
+          className="absolute top-[calc(100%+0.375rem)] left-0 z-40 w-[17.5rem] max-w-[calc(100vw-2rem)] rounded-[var(--radius-card)] border border-line bg-surface p-3 shadow-lift sm:left-auto sm:right-0"
         >
           <div className="month-nav flex w-full justify-between" role="group" aria-label="Month">
             <button
