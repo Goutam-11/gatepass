@@ -439,8 +439,9 @@ output, and the interesting part of the record is what the AI got wrong.
 Breadth. A reviewer-gradable product needs a working API, 633 tests, a designed SPA with every
 loading/empty/error state, an operations story, a screenshot set and a decision log. The cost of
 each individual piece is small; the cost of all of them together is not. About thirty-one hours of
-commit history (2026-12-11 17:15 IST to 2026-12-13 00:24), 381 commits, and no dropped slice — the agent's willingness to do the boring parts
-(one more 409 state, one more IDOR test, the `95th` error branch) is what made the volume possible.
+commit history (2026-12-11 17:15 IST to 2026-12-13 00:24), 381 commits, and no dropped slice — the
+agent's willingness to do the boring parts (one more 409 state, one more IDOR test, one more
+loading skeleton) is what made the volume possible.
 
 It was also fast at the genre of work that is *research rather than judgement*: establishing that
 `workerd` caps PBKDF2 at 100 000 iterations, that Cloudflare's rate-limit binding counts per
