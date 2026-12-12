@@ -11,3 +11,8 @@ const IST_OFFSET = "+05:30";
 export function istLocalToUtc(local: string): string {
   return new Date(`${local}:00${IST_OFFSET}`).toISOString();
 }
+
+/** The inverse; not implemented yet. */
+export function utcToIstLocal(_iso: string): string {
+  throw new Error("utcToIstLocal is not implemented");
+}
