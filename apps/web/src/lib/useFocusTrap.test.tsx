@@ -21,6 +21,22 @@ function Probe({ open = true }: { open?: boolean }) {
   );
 }
 
+/** Same dialog, but it names the control it opens on. */
+function ProbeWithPreferred() {
+  const ref = useRef<HTMLDivElement>(null);
+  const preferred = useRef<HTMLButtonElement>(null);
+  useFocusTrap(ref, true, preferred);
+
+  return (
+    <div>
+      <div ref={ref} role="dialog" aria-modal="true" aria-label="Delete">
+        <button type="button">first</button>
+        <button ref={preferred} type="button">last</button>
+      </div>
+    </div>
+  );
+}
+
 describe("useFocusTrap — Phase 8 QA P3, the dialog is a keyboard island", () => {
   it("moves focus to the first control inside when the dialog opens", () => {
     render(<Probe />);
@@ -41,6 +57,12 @@ describe("useFocusTrap — Phase 8 QA P3, the dialog is a keyboard island", () =
     render(<Probe />);
 
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Tab", shiftKey: true });
+
+    expect(screen.getByRole("button", { name: "last" })).toHaveFocus();
+  });
+
+  it("opens on the preferred control when one is given", () => {
+    render(<ProbeWithPreferred />);
 
     expect(screen.getByRole("button", { name: "last" })).toHaveFocus();
   });

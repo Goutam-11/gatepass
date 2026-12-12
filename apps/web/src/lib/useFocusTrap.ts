@@ -7,7 +7,8 @@ import { useEffect, type RefObject } from "react";
  * other (a write in flight disables Escape but keeps the trap).
  *
  * Pass `active: false` while the dialog is still mounting, or to release the
- * trap for a nested layer.
+ * trap for a nested layer. `initialFocus` overrides the first-focusable
+ * default — the delete confirmation opens on "Keep event", not on "Delete".
  */
 const FOCUSABLE = [
   "a[href]",
@@ -18,7 +19,11 @@ const FOCUSABLE = [
   "[tabindex]:not([tabindex='-1'])",
 ].join(",");
 
-export function useFocusTrap(ref: RefObject<HTMLElement | null>, active = true): void {
+export function useFocusTrap(
+  ref: RefObject<HTMLElement | null>,
+  active = true,
+  initialFocus?: RefObject<HTMLElement | null> | undefined,
+): void {
   useEffect(() => {
     if (!active) {
       return;
@@ -32,9 +37,11 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, active = true):
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const focusables = () => Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE));
 
-    const first = focusables()[0];
-    if (first !== undefined) {
-      first.focus();
+    // A dialog may name the control it opens on (the safe choice in a
+    // destructive confirmation); otherwise the first focusable wins.
+    const preferred = initialFocus?.current ?? focusables()[0];
+    if (preferred !== undefined) {
+      preferred.focus();
     } else {
       container.focus();
     }
@@ -74,5 +81,5 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, active = true):
         opener.focus();
       }
     };
-  }, [active, ref]);
+  }, [active, initialFocus, ref]);
 }
