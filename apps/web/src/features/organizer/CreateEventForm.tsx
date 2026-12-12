@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api/client";
 import { eventsApi } from "../../api/gateway";
@@ -9,6 +9,7 @@ import {
   type EventCreateInput,
   type EventDto,
 } from "../../api/types";
+import { Field } from "./Field";
 import { istLocalToUtc } from "./istDateTime";
 import { invalidateEventLists } from "./queries";
 
@@ -122,7 +123,7 @@ export function CreateEventForm() {
   return (
     <form className="mt-4 space-y-4" onSubmit={(event) => void onSubmit(event)}>
       <div className="grid gap-4 sm:grid-cols-2">
-        <EventField
+        <Field
           id="event-code"
           label="Code"
           hint="4–32 chars: A–Z, 0–9, -"
@@ -136,9 +137,9 @@ export function CreateEventForm() {
             value={draft.code}
             onChange={(event) => update("code", event.target.value)}
           />
-        </EventField>
+        </Field>
 
-        <EventField id="event-name" label="Name" error={fieldErrors.name}>
+        <Field id="event-name" label="Name" error={fieldErrors.name}>
           <input
             id="event-name"
             className="field"
@@ -146,9 +147,9 @@ export function CreateEventForm() {
             value={draft.name}
             onChange={(event) => update("name", event.target.value)}
           />
-        </EventField>
+        </Field>
 
-        <EventField id="event-venue" label="Venue" error={fieldErrors.venue}>
+        <Field id="event-venue" label="Venue" error={fieldErrors.venue}>
           <input
             id="event-venue"
             className="field"
@@ -156,9 +157,9 @@ export function CreateEventForm() {
             value={draft.venue}
             onChange={(event) => update("venue", event.target.value)}
           />
-        </EventField>
+        </Field>
 
-        <EventField
+        <Field
           id="event-category"
           label="Category"
           error={fieldErrors.category}
@@ -175,9 +176,9 @@ export function CreateEventForm() {
               </option>
             ))}
           </select>
-        </EventField>
+        </Field>
 
-        <EventField
+        <Field
           id="event-starts-at"
           label="Starts at (IST)"
           error={fieldErrors.startsAt}
@@ -190,9 +191,9 @@ export function CreateEventForm() {
             value={draft.startsAt}
             onChange={(event) => update("startsAt", event.target.value)}
           />
-        </EventField>
+        </Field>
 
-        <EventField
+        <Field
           id="event-price"
           label="Price per ticket (₹)"
           error={fieldErrors.pricePaise}
@@ -207,9 +208,9 @@ export function CreateEventForm() {
             value={draft.price}
             onChange={(event) => update("price", event.target.value)}
           />
-        </EventField>
+        </Field>
 
-        <EventField
+        <Field
           id="event-seats"
           label="Seats total"
           error={fieldErrors.seatsTotal}
@@ -224,9 +225,9 @@ export function CreateEventForm() {
             value={draft.seatsTotal}
             onChange={(event) => update("seatsTotal", event.target.value)}
           />
-        </EventField>
+        </Field>
 
-        <EventField
+        <Field
           id="event-image"
           label="Image URL (optional)"
           error={fieldErrors.imageUrl}
@@ -239,7 +240,7 @@ export function CreateEventForm() {
             value={draft.imageUrl}
             onChange={(event) => update("imageUrl", event.target.value)}
           />
-        </EventField>
+        </Field>
       </div>
 
       {error !== null && (
@@ -262,31 +263,5 @@ export function CreateEventForm() {
         {pending ? "Creating event…" : "Create event"}
       </button>
     </form>
-  );
-}
-
-/** One label/hint/error/control stack, so eight fields cannot drift apart. */
-function EventField({
-  id,
-  label,
-  hint,
-  error,
-  children,
-}: {
-  id: string;
-  label: string;
-  hint?: string | undefined;
-  error?: string | undefined;
-  children: ReactNode;
-}) {
-  return (
-    <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-medium">
-        {label}
-      </label>
-      {children}
-      {hint !== undefined && <p className="mt-1 text-xs text-muted">{hint}</p>}
-      {error !== undefined && <p className="mt-1 text-xs text-danger">{error}</p>}
-    </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api/client";
 import { eventsApi } from "../../api/gateway";
@@ -10,6 +10,7 @@ import {
   type EventUpdateInput,
 } from "../../api/types";
 import { DialogShell } from "./DialogShell";
+import { Field } from "./Field";
 import { istLocalToUtc, utcToIstLocal } from "./istDateTime";
 import { invalidateEventLists } from "./queries";
 
@@ -141,7 +142,7 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
     <DialogShell title="Edit event" initialFocusRef={firstFieldRef} onClose={onClose}>
       <form className="mt-6 space-y-4" onSubmit={(submitEvent) => void onSubmit(submitEvent)}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <EditField id="edit-code" label="Code" error={fieldErrors.code}>
+          <Field id="edit-code" label="Code" error={fieldErrors.code}>
             <input
               ref={firstFieldRef}
               id="edit-code"
@@ -151,9 +152,9 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
               value={draft.code}
               onChange={(changeEvent) => update("code", changeEvent.target.value)}
             />
-          </EditField>
+          </Field>
 
-          <EditField id="edit-name" label="Name" error={fieldErrors.name}>
+          <Field id="edit-name" label="Name" error={fieldErrors.name}>
             <input
               id="edit-name"
               className="field"
@@ -161,9 +162,9 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
               value={draft.name}
               onChange={(changeEvent) => update("name", changeEvent.target.value)}
             />
-          </EditField>
+          </Field>
 
-          <EditField id="edit-venue" label="Venue" error={fieldErrors.venue}>
+          <Field id="edit-venue" label="Venue" error={fieldErrors.venue}>
             <input
               id="edit-venue"
               className="field"
@@ -171,9 +172,9 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
               value={draft.venue}
               onChange={(changeEvent) => update("venue", changeEvent.target.value)}
             />
-          </EditField>
+          </Field>
 
-          <EditField id="edit-category" label="Category" error={fieldErrors.category}>
+          <Field id="edit-category" label="Category" error={fieldErrors.category}>
             <select
               id="edit-category"
               className="field"
@@ -186,9 +187,9 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
                 </option>
               ))}
             </select>
-          </EditField>
+          </Field>
 
-          <EditField id="edit-starts-at" label="Starts at (IST)" error={fieldErrors.startsAt}>
+          <Field id="edit-starts-at" label="Starts at (IST)" error={fieldErrors.startsAt}>
             <input
               id="edit-starts-at"
               type="datetime-local"
@@ -197,9 +198,9 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
               value={draft.startsAt}
               onChange={(changeEvent) => update("startsAt", changeEvent.target.value)}
             />
-          </EditField>
+          </Field>
 
-          <EditField id="edit-price" label="Price per ticket (₹)" error={fieldErrors.pricePaise}>
+          <Field id="edit-price" label="Price per ticket (₹)" error={fieldErrors.pricePaise}>
             <input
               id="edit-price"
               type="number"
@@ -210,9 +211,9 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
               value={draft.price}
               onChange={(changeEvent) => update("price", changeEvent.target.value)}
             />
-          </EditField>
+          </Field>
 
-          <EditField id="edit-image" label="Image URL (optional)" error={fieldErrors.imageUrl}>
+          <Field id="edit-image" label="Image URL (optional)" error={fieldErrors.imageUrl}>
             <input
               id="edit-image"
               type="url"
@@ -221,7 +222,7 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
               value={draft.imageUrl}
               onChange={(changeEvent) => update("imageUrl", changeEvent.target.value)}
             />
-          </EditField>
+          </Field>
         </div>
 
         {error !== null && (
@@ -239,27 +240,5 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
         </button>
       </form>
     </DialogShell>
-  );
-}
-
-function EditField({
-  id,
-  label,
-  error,
-  children,
-}: {
-  id: string;
-  label: string;
-  error?: string | undefined;
-  children: ReactNode;
-}) {
-  return (
-    <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-medium">
-        {label}
-      </label>
-      {children}
-      {error !== undefined && <p className="mt-1 text-xs text-danger">{error}</p>}
-    </div>
   );
 }
