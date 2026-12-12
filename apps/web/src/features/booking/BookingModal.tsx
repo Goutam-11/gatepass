@@ -1,4 +1,7 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
+import { Link } from "react-router";
+import { eventsApi } from "../../api/gateway";
 import type { BookingDto, EventDto } from "../../api/types";
 import { formatIST } from "../../lib/format";
 import { BookingSummary } from "./BookingSummary";
@@ -17,10 +20,13 @@ export type BookingModalProps = {
  * that re-renders inline, and a success state that links to /bookings. Seat
  * arithmetic stays on the server; this component only asks.
  */
-export function BookingModal({ event, onClose }: BookingModalProps) {
+export function BookingModal({ event, onClose, book }: BookingModalProps) {
   const headingId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
+  const queryClient = useQueryClient();
   const [tickets, setTickets] = useState(1);
+  const [booking, setBooking] = useState<BookingDto | null>(null);
+  const [pending, setPending] = useState(false);
 
   // The server's per-request cap is 10; the seats left may be tighter. Both
   // ceilings are surfaced on the plus button rather than in a later 409.
@@ -31,6 +37,25 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
   }, []);
 
   useDismissOnEscape(onClose);
+
+  async function handleConfirm(): Promise<void> {
+    setPending(true);
+    try {
+      const created = await (book ?? ((count: number) => eventsApi.book(event.id, count)))(
+        tickets,
+      );
+
+      // The seat counter lives in both lists; refetch so the dashboard's
+      // scarcity line and My bookings agree with the server that just wrote.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["events"] }),
+        queryClient.invalidateQueries({ queryKey: ["bookings"] }),
+      ]);
+      setBooking(created);
+    } finally {
+      setPending(false);
+    }
+  }
 
   return (
     <div
@@ -72,17 +97,47 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
           </button>
         </header>
 
-        <div className="mt-6 flex items-center justify-between">
-          <span className="text-sm font-medium text-slate-900">Tickets</span>
+        {booking === null ? (
+          <>
+            <div className="mt-6 flex items-center justify-between">
+              <span className="text-sm font-medium text-slate-900">Tickets</span>
 
-          <TicketStepper value={tickets} max={maxTickets} onChange={setTickets} />
-        </div>
+              <TicketStepper value={tickets} max={maxTickets} onChange={setTickets} />
+            </div>
 
-        <BookingSummary
-          pricePaise={event.pricePaise}
-          tickets={tickets}
-          seatsAvailable={event.seatsAvailable}
-        />
+            <BookingSummary
+              pricePaise={event.pricePaise}
+              tickets={tickets}
+              seatsAvailable={event.seatsAvailable}
+            />
+
+            <button
+              type="button"
+              onClick={() => {
+                void handleConfirm();
+              }}
+              disabled={pending}
+              className="mt-6 w-full rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Confirm booking
+            </button>
+          </>
+        ) : (
+          <div className="mt-6 text-center">
+            <span aria-hidden="true" className="text-3xl text-emerald-600">
+              ✓
+            </span>
+            <p className="mt-3 text-base font-medium text-slate-900">
+              Booked. {booking.tickets} tickets for {event.name}.
+            </p>
+            <Link
+              to="/bookings"
+              className="mt-4 inline-block rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
+            >
+              View bookings
+            </Link>
+          </div>
+        )}
       </div>
     </div>
   );

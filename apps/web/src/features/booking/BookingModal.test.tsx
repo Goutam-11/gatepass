@@ -1,5 +1,4 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
@@ -216,9 +215,7 @@ describe("BookingModal — confirming a booking", () => {
     await user.click(confirm);
     expect(confirm).toBeDisabled();
 
-    await act(async () => {
-      resolveBooking(makeBooking(1));
-    });
+    resolveBooking(makeBooking(1));
     expect(
       await screen.findByText("Booked. 1 tickets for Neon Nights: Synthwave Live."),
     ).toBeInTheDocument();
