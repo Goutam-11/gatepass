@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api/client";
 import { eventsApi } from "../../api/gateway";
 import type { EventDto } from "../../api/types";
+import { GENERIC_FAILURE, sharedFailure, type ActionFailure } from "./actionFailures";
 import { DialogShell } from "./DialogShell";
 import { Field } from "./Field";
 import { invalidateEventLists } from "./queries";
@@ -26,28 +27,9 @@ export function seatCount(value: string): number | null {
   return seats;
 }
 
-type AddSeatsFailure = { message: string; fields: Record<string, string> };
-
-/**
- * A 400 VALIDATION is written for this form and is shown verbatim; 403 and 404
- * get our sentences, and everything else stays generic.
- */
-export function describeAddSeatsFailure(failure: unknown): AddSeatsFailure {
-  if (failure instanceof ApiError) {
-    if (failure.status === 400 && failure.code === "VALIDATION") {
-      return { message: failure.message, fields: failure.fields ?? {} };
-    }
-
-    if (failure.status === 403) {
-      return { message: "You don't manage this event.", fields: {} };
-    }
-
-    if (failure.status === 404) {
-      return { message: "This event no longer exists.", fields: {} };
-    }
-  }
-
-  return { message: "Something went wrong. Try again.", fields: {} };
+/** Add-seats has no refusal of its own: the shared 400/403/404 answers cover it. */
+export function describeAddSeatsFailure(failure: unknown): ActionFailure {
+  return sharedFailure(failure) ?? GENERIC_FAILURE;
 }
 
 export type AddSeatsDialogProps = {

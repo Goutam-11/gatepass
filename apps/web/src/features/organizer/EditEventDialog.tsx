@@ -9,6 +9,7 @@ import {
   type EventDto,
   type EventUpdateInput,
 } from "../../api/types";
+import { GENERIC_FAILURE, sharedFailure, type ActionFailure } from "./actionFailures";
 import { DialogShell } from "./DialogShell";
 import { Field } from "./Field";
 import { istLocalToUtc, utcToIstLocal } from "./istDateTime";
@@ -56,34 +57,16 @@ export function toUpdateInput(draft: EditDraft): EventUpdateInput {
   };
 }
 
-type EditFailure = { message: string; fields: Record<string, string> };
-
 /**
- * The API speaks four refusals an organizer can act on. Only a 400 VALIDATION
- * carries copy written for this very form, so only that one's message and
- * fields are shown verbatim; every other failure is ours, because a 500's text
- * can name internals.
+ * The edit's own refusal is the taken code; the 400/403/404 answers are the
+ * ones every console write shares.
  */
-export function describeEditFailure(failure: unknown): EditFailure {
-  if (failure instanceof ApiError) {
-    if (failure.code === "EVENT_CODE_TAKEN") {
-      return { message: "That event code is already in use.", fields: {} };
-    }
-
-    if (failure.status === 400 && failure.code === "VALIDATION") {
-      return { message: failure.message, fields: failure.fields ?? {} };
-    }
-
-    if (failure.status === 403) {
-      return { message: "You don't manage this event.", fields: {} };
-    }
-
-    if (failure.status === 404) {
-      return { message: "This event no longer exists.", fields: {} };
-    }
+export function describeEditFailure(failure: unknown): ActionFailure {
+  if (failure instanceof ApiError && failure.code === "EVENT_CODE_TAKEN") {
+    return { message: "That event code is already in use.", fields: {} };
   }
 
-  return { message: "Something went wrong. Try again.", fields: {} };
+  return sharedFailure(failure) ?? GENERIC_FAILURE;
 }
 
 export type EditEventDialogProps = {
