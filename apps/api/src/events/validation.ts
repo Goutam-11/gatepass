@@ -80,14 +80,14 @@ export function assertEventUpdate(raw: unknown, now: Date): EventPatch {
   if ("code" in body) patch.code = normalizeEventCode(body.code);
   if ("name" in body) patch.name = requiredText(body.name, "name");
   if ("venue" in body) patch.venue = requiredText(body.venue, "venue");
-  // A city the caller sends wins; a venue change without one keeps the city the
-  // row already has until the patch path learns to re-derive it.
+
+  // D33: a city the caller sends wins; otherwise moving the venue moves the city
+  // with it, and a patch that touches neither leaves the column untouched. The
+  // order matters — `patch.venue` is only set once the venue itself is valid.
   const city = optionalCity(body.city);
   if (city !== undefined) {
     patch.city = city;
   } else if (patch.venue !== undefined) {
-    // D33: moving the venue moves the city with it. A patch that changes the
-    // venue and sends no city must not leave the row filed under the old one.
     patch.city = deriveCity(patch.venue);
   }
   if ("category" in body) patch.category = requiredCategory(body.category);
