@@ -22,8 +22,8 @@ export function DashboardHero() {
           </h1>
 
           <p className="hero-dek">
-            Gatepass is Jaipur's ticket desk: browse what's on, hold your seats the moment you
-            confirm, and cancel without a phone call. Organisers publish in minutes.
+            Browse what's on across the city, hold your seats the moment you confirm, and
+            cancel without a phone call. Organisers publish in minutes.
           </p>
 
           <div className="hero-actions">

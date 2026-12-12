@@ -368,9 +368,14 @@ Only routes that exist are links.
 
 ### 7.2 Dashboard `/`
 
-Hero — eyebrow `Feb–Apr 2027 · six events`, display headline “Six nights out. / One pass in
-your *pocket*.” (script word), one sentence of dek, `Browse events` (anchor to the grid) and
-`My bookings`, three season stats, and the season artwork (`/hero.png`) floating on a wash.
+Hero — platform copy, never catalogue counts: eyebrow `The city's ticket desk`, display headline
+“Find your next / night out in the *pink city*.” (script last two words), one sentence of dek
+(“Browse what's on across the city, hold your seats the moment you confirm, and cancel without a
+phone call. Organisers publish in minutes.”), two **ticket-shaped** CTAs (52px, notch cut into
+each side by `clip-path` — `Browse events` as the ink primary, `My bookings` as the surface
+ghost), and three promises in place of numbers (`Seats held instantly` / `on confirm`,
+`Free cancellation` / `before the event`, `INR, all fees in` / `UPI & cards`). Nothing in the hero
+reads the events query — the section heading that follows carries the live catalogue.
 Then `Upcoming events`: toolbar (search, venue, category chips with their tint dots, date,
 price band) and a 3-up ticket grid.
 

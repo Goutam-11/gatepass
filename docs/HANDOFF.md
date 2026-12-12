@@ -7,8 +7,8 @@ Everything below is what a fresh agent needs. `AGENTS.md` at the repo root is th
 | Item | Value |
 | --- | --- |
 | Repo | `~/personal-projects/incubyte-assignment/gatepass` → `github.com/Goutam-11/gatepass` (public, `main` clean and pushed) |
-| Deployed app | `https://gatepass.goutamkumar-sharmq.workers.dev` — Worker version `92f5e99b-7334-4ed3-8801-665f5c09009d`, one host serves SPA + `/api/*` |
-| Tests | **531 passing** — 333 API (26 files) + 198 web (18 files); both `tsc --noEmit` clean |
+| Deployed app | `https://gatepass.goutamkumar-sharmq.workers.dev` — Worker version `d9144cde-3608-4afe-81bc-957a6cb10104`, one host serves SPA + `/api/*` |
+| Tests | **534 passing** — 333 API (26 files) + 201 web (18 files); both `tsc --noEmit` clean |
 | Build | web JS 393.46 kB (gzip 115.66), CSS 68.23 kB (gzip 14.02); fonts 184 kB self-hosted, hero art 455 kB; Worker 5.3 MB / 1616 kB gzip |
 | Done | Phases 0–9: foundation, spike, domain, schema, auth, rate limiting, events, bookings, SPA core, organizer console, **design pass** |
 | Next | **Phase 10 — the finish artifacts**: README (setup + AI usage), test report, `prompts/` audit, CI integration tests. Ask before starting |

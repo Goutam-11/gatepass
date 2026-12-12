@@ -221,15 +221,30 @@ One more owner request landed on the event page: a signed-in visitor now sees
 (page 1, 48 rows) under its own query key so the panel's invalidation refreshes it; a longer
 history could under-report, which is recorded rather than hidden.
 
+## Owner review round three — the hero was a flyer, not a product
+
+The owner's last note was the sharpest: the hero read `Feb–Apr 2027 · six events`, “Six nights
+out”, the venue line-up and three derived counts — i.e. it advertised *this week's catalogue*
+and would be wrong next week. “That's not right, it should be more about the platform.”
+
+The hero is now platform copy with no query behind it: eyebrow `The city's ticket desk`,
+“Find your next / night out in the *pink city*.”, a dek about what Gatepass does, and three
+promises instead of numbers (`Seats held instantly`, `Free cancellation`, `INR, all fees in`).
+The CTAs grew to 52px and are cut as tickets — a `clip-path` notch into each side, ink fill for
+`Browse events`, surface fill with a drop shadow for `My bookings` — and the card's `Book tickets`
+CTA took the same shape at small scale so the language is consistent. The dek also lost a
+duplicate phrase: the eyebrow and the old dek both said “ticket desk”, and the spec change to
+shorten it was committed red-first.
+
 ## Verification
 
 | Gate | Result |
 | --- | --- |
-| `npm test -w @gatepass/web` | **198 passed** (18 files) |
+| `npm test -w @gatepass/web` | **201 passed** (18 files) |
 | `cd apps/api && npx vitest run` | **333 passed** (26 files) — includes the `GET /events/:id` specs, the malformed-id guard and the booking `category` specs |
 | `tsc --noEmit` (web + api) | clean |
 | `npm run build -w @gatepass/web` | 393.46 kB JS (115.66 kB gzip), 68.23 kB CSS (14.02 kB gzip), `hero.png` 455 kB |
-| Deploy | Worker `92f5e99b-7334-4ed3-8801-665f5c09009d` |
+| Deploy | Worker `d9144cde-3608-4afe-81bc-957a6cb10104` |
 | Browser pass against the deployment (build `2a65c446`; the only later change is the malformed-id 404 guard, which alters no pixels) | `/`, `/?category=concert`, `/?q=zzzz-nothing`, `/events/<id>`, its booking success state, `/bookings` in calendar and list modes, `/organizer`, the edit dialog, `/login`, and at 390px the dashboard, the full-page menu and the event page — **zero page or console errors** |
 | Catalogue | six events before and after. Two of the pass's own bookings were cancelled and restored (a live probe: `300 → 299 → 300`). Neon Nights reads `236/240` because the owner made two confirmed bookings from the live site while reviewing — real user activity, left alone. |
 
