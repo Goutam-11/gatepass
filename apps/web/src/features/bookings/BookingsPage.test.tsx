@@ -265,3 +265,72 @@ describe("BookingsPage — §7.5, the states that are easy to forget", () => {
     expect(mine).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("BookingsPage — D28/§7.6, page and pageSize live in the URL", () => {
+  it("reads ?page=2&pageSize=24, asks the API for it and says what it is showing", async () => {
+    mine.mockResolvedValue(pageOf([makeBooking()], { page: 2, pageSize: 24, total: 60 }));
+
+    renderPage("/bookings?page=2&pageSize=24");
+
+    expect(await screen.findByText("Showing 25–48 of 60 bookings")).toBeInTheDocument();
+    expect(mine).toHaveBeenCalledWith(2, 24);
+    expect(screen.getByRole("button", { name: "Prev" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+  });
+
+  it("clamps a nonsense page to 1 and a pageSize above 48 to 48", async () => {
+    mine.mockResolvedValue(pageOf([makeBooking()]));
+
+    renderPage("/bookings?page=0&pageSize=99");
+
+    expect(await screen.findByText("Neon Nights: Synthwave Live")).toBeInTheDocument();
+    expect(mine).toHaveBeenCalledWith(1, 48);
+  });
+
+  it("treats unparseable numbers as the defaults", async () => {
+    mine.mockResolvedValue(pageOf([makeBooking()]));
+
+    renderPage("/bookings?page=abc&pageSize=xyz");
+
+    expect(await screen.findByText("Neon Nights: Synthwave Live")).toBeInTheDocument();
+    expect(mine).toHaveBeenCalledWith(1, 12);
+  });
+
+  it("pages with Prev/Next and returns to page 1 when the page size changes", async () => {
+    const user = userEvent.setup();
+    mine.mockImplementation(async (page: number, pageSize: number) =>
+      pageOf([makeBooking()], { page, pageSize, total: 60 }),
+    );
+
+    renderPage("/bookings?page=2&pageSize=24");
+
+    expect(await screen.findByText("Showing 25–48 of 60 bookings")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(mine).toHaveBeenLastCalledWith(3, 24));
+    expect(screen.getByText("location /bookings?page=3&pageSize=24")).toBeInTheDocument();
+    expect(await screen.findByText("Showing 49–60 of 60 bookings")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Prev" }));
+    await waitFor(() => expect(mine).toHaveBeenLastCalledWith(2, 24));
+
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Bookings per page" }),
+      "48",
+    );
+    await waitFor(() => expect(mine).toHaveBeenLastCalledWith(1, 48));
+    expect(screen.getByText("location /bookings?page=1&pageSize=48")).toBeInTheDocument();
+  });
+
+  it("hides the pagination bar when there are no bookings", async () => {
+    mine.mockResolvedValue(pageOf([]));
+
+    renderPage();
+
+    expect(await screen.findByText("No bookings yet.")).toBeInTheDocument();
+    expect(screen.queryByText(/Showing/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("combobox", { name: "Bookings per page" }),
+    ).not.toBeInTheDocument();
+  });
+});
