@@ -5,6 +5,7 @@ import type {
   EventCreateInput,
   EventDto,
   EventFilters,
+  EventUpdateInput,
   Page,
 } from "./types";
 
@@ -46,12 +47,37 @@ export const eventsApi = {
   },
 
   book(eventId: string, tickets: number): Promise<BookingDto> {
-    return apiRequest<BookingDto>(`/api/events/${encodeURIComponent(eventId)}/book`, {
+    return apiRequest<BookingDto>(`${eventUrl(eventId)}/book`, {
       method: "POST",
       body: JSON.stringify({ tickets }),
     });
   },
+
+  /** PUT is PATCH-shaped: only the keys present are sent and written. */
+  update(eventId: string, patch: EventUpdateInput): Promise<EventDto> {
+    return apiRequest<EventDto>(eventUrl(eventId), {
+      method: "PUT",
+      body: JSON.stringify(patch),
+    });
+  },
+
+  /** The one door for inventory growth; `seatsTotal` cannot ride on PUT. */
+  addSeats(eventId: string, seats: number): Promise<EventDto> {
+    return apiRequest<EventDto>(`${eventUrl(eventId)}/add-seats`, {
+      method: "POST",
+      body: JSON.stringify({ seats }),
+    });
+  },
+
+  remove(eventId: string): Promise<void> {
+    return apiRequest<void>(eventUrl(eventId), { method: "DELETE" });
+  },
 };
+
+/** One encoder for every event-scoped URL, so an id can never be half-escaped. */
+function eventUrl(eventId: string): string {
+  return `/api/events/${encodeURIComponent(eventId)}`;
+}
 
 /** Only defined, non-empty values reach the wire; an absent key means "not filtering". */
 export function queryString(filters: EventFilters): string {

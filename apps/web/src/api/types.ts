@@ -80,6 +80,21 @@ export type EventFilters = {
   pageSize?: number;
 };
 
+/**
+ * PUT is PATCH-shaped (PLAN §5.4): only the keys present are validated and
+ * written. `seatsTotal` is absent at the type level, because inventory grows
+ * through add-seats only.
+ */
+export type EventUpdateInput = Partial<{
+  code: string;
+  name: string;
+  venue: string;
+  category: Category;
+  startsAt: string;
+  pricePaise: number;
+  imageUrl: string | null;
+}>;
+
 export type EventCreateInput = {
   code: string;
   name: string;
