@@ -1,7 +1,6 @@
 import { Router, type RequestHandler } from "express";
-import { authenticate, currentActor } from "../auth/guard.js";
+import { authenticate, currentActor, currentUser } from "../auth/guard.js";
 import type { Clock } from "../lib/clock.js";
-import { currentUser } from "../auth/guard.js";
 import { rateLimit, type RateLimiter } from "../lib/rateLimit.js";
 import { createBookingService } from "./service.js";
 import type { BookingLimiters, BookingRepository } from "./types.js";

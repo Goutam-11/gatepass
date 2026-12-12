@@ -18,6 +18,7 @@ import { systemClock, type Clock } from "./lib/clock.js";
 import { isDomainError } from "./lib/errors.js";
 import { isBodyParserError } from "./lib/httpErrors.js";
 import { createPostgresRateLimiter } from "./lib/postgresRateLimiter.js";
+import type { WindowCounter } from "./lib/postgresRateLimiter.js";
 import { createWindowCounter } from "./lib/rateLimitCounter.js";
 import { healthRouter } from "./routes/health.js";
 
@@ -56,9 +57,7 @@ export type AppConfig = {
  * every request on this deployment, including 60 in parallel against a limit
  * of 5. See decisions/phase-4b-rate-limiting.md.
  */
-function buildLimiters(prisma: PrismaHandle): AuthLimiters {
-  const counter = createWindowCounter(prisma);
-
+function buildLimiters(counter: WindowCounter): AuthLimiters {
   return {
     register: createPostgresRateLimiter({
       counter,
@@ -75,10 +74,10 @@ function buildLimiters(prisma: PrismaHandle): AuthLimiters {
   };
 }
 
-function buildBookingLimiters(prisma: PrismaHandle): BookingLimiters {
+function buildBookingLimiters(counter: WindowCounter): BookingLimiters {
   return {
     book: createPostgresRateLimiter({
-      counter: createWindowCounter(prisma),
+      counter,
       limit: BOOK_LIMIT,
       windowSeconds: LIMIT_WINDOW_SECONDS,
       scope: "book",
@@ -95,9 +94,13 @@ export function createApp(config: AppConfig): Express {
   const bookings = config.bookings ?? (prisma === null ? null : createBookingRepository(prisma));
   const clock = config.clock ?? systemClock;
   const jwtSecret = config.jwtSecret ?? "";
-  const limiters = config.limiters ?? (prisma === null ? undefined : buildLimiters(prisma));
+  // One counter adapter serves every scope: it is stateless, so the three
+  // limiters share it rather than each building its own.
+  const counter = prisma === null ? null : createWindowCounter(prisma);
+  const limiters =
+    config.limiters ?? (counter === null ? undefined : buildLimiters(counter));
   const bookingLimiters =
-    config.bookingLimiters ?? (prisma === null ? undefined : buildBookingLimiters(prisma));
+    config.bookingLimiters ?? (counter === null ? undefined : buildBookingLimiters(counter));
 
   const app = express();
   app.disable("x-powered-by");
