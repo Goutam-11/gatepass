@@ -556,3 +556,138 @@ describe("OrganizerPage — an update the API refuses", () => {
     await waitFor(() => expect(eventsApi.mine).toHaveBeenCalledTimes(2));
   });
 });
+
+async function openAddSeats(
+  user: ReturnType<typeof userEvent.setup>,
+  code = "NEON-2027",
+): Promise<HTMLElement> {
+  await screen.findByText("Neon Nights");
+  await user.click(screen.getByRole("button", { name: `Add seats ${code}` }));
+  return screen.findByRole("dialog");
+}
+
+describe("OrganizerPage — adding seats", () => {
+  it("opens with a labelled 1-10000 input defaulting to 10", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(
+      pageOf(makeEvent({ seatsAvailable: 37, seatsTotal: 240 })),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await openAddSeats(user);
+
+    expect(dialog).toHaveAccessibleName("Add seats");
+    const seats = within(dialog).getByLabelText("Seats to add");
+    expect(seats).toHaveValue(10);
+    expect(seats).toHaveAttribute("min", "1");
+    expect(seats).toHaveAttribute("max", "10000");
+  });
+
+  it("adds the requested seats, confirms the code and refreshes the row", async () => {
+    writeSession("ORGANIZER");
+    const event = makeEvent({ seatsAvailable: 37, seatsTotal: 240 });
+    const grown = makeEvent({ seatsAvailable: 62, seatsTotal: 265 });
+    vi.mocked(eventsApi.mine)
+      .mockResolvedValueOnce(pageOf(event))
+      .mockResolvedValue(pageOf(grown));
+    vi.mocked(eventsApi.addSeats).mockResolvedValue(grown);
+    const user = userEvent.setup();
+    const client = renderPage();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+
+    const dialog = await openAddSeats(user);
+    fireEvent.change(within(dialog).getByLabelText("Seats to add"), {
+      target: { value: "25" },
+    });
+    await user.click(within(dialog).getByRole("button", { name: "Add seats" }));
+
+    expect(eventsApi.addSeats).toHaveBeenCalledWith("evt_neon", 25);
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Seats added. NEON-2027",
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["my-events"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["events"] });
+    await waitFor(() =>
+      expect(screen.getByText("Neon Nights").closest("tr")).toHaveTextContent(
+        "seats 62/265",
+      ),
+    );
+  });
+
+  it("refuses a count outside 1-10000 before it reaches the API", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(makeEvent()));
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await openAddSeats(user);
+    fireEvent.change(within(dialog).getByLabelText("Seats to add"), {
+      target: { value: "10001" },
+    });
+    await user.click(within(dialog).getByRole("button", { name: "Add seats" }));
+
+    expect(eventsApi.addSeats).not.toHaveBeenCalled();
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "Enter a whole number between 1 and 10 000.",
+    );
+  });
+
+  it("shows a VALIDATION message and the seats field error", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(makeEvent()));
+    vi.mocked(eventsApi.addSeats).mockRejectedValue(
+      new ApiError(400, "VALIDATION", "seats must be at most 10000.", {
+        seats: "must be at most 10000",
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await openAddSeats(user);
+    await user.click(within(dialog).getByRole("button", { name: "Add seats" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "seats must be at most 10000.",
+    );
+    const field = within(dialog).getByLabelText("Seats to add").closest("div") as HTMLElement;
+    expect(within(field).getByText("must be at most 10000")).toBeInTheDocument();
+  });
+
+  it("says you don't manage this event on a 403", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(makeEvent()));
+    vi.mocked(eventsApi.addSeats).mockRejectedValue(
+      new ApiError(403, "FORBIDDEN", "Forbidden"),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await openAddSeats(user);
+    await user.click(within(dialog).getByRole("button", { name: "Add seats" }));
+
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert.textContent).toBe("You don't manage this event.");
+  });
+
+  it("reports a vanished event and refetches the list", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine)
+      .mockResolvedValueOnce(pageOf(makeEvent()))
+      .mockResolvedValue(emptyPage());
+    vi.mocked(eventsApi.addSeats).mockRejectedValue(
+      new ApiError(404, "EVENT_NOT_FOUND", "Event not found"),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await openAddSeats(user);
+    await user.click(within(dialog).getByRole("button", { name: "Add seats" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "This event no longer exists.",
+    );
+    await waitFor(() => expect(eventsApi.mine).toHaveBeenCalledTimes(2));
+  });
+});
