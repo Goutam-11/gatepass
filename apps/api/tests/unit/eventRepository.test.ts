@@ -206,18 +206,43 @@ describe("createEventRepository().remove", () => {
     return { prisma, calls };
   }
 
-  it("deletes only when no booking references the event", async () => {
+  it("deletes by id and reports success", async () => {
     const { prisma, calls } = prismaDeleting(1);
 
     const removed = await createEventRepository(prisma).remove("event-1");
 
     expect(removed).toBe(true);
-    expect(calls[0]?.where).toEqual({ id: "event-1", bookings: { none: {} } });
+    // The relationship filter is gone on purpose: the foreign key decides now,
+    // and it sees every committed booking rather than this statement's snapshot.
+    expect(calls[0]?.where).toEqual({ id: "event-1" });
   });
 
-  it("reports that nothing was deleted when a booking exists", async () => {
+  it("reports false when the row was already gone", async () => {
     const { prisma } = prismaDeleting(0);
 
     await expect(createEventRepository(prisma).remove("event-1")).resolves.toBe(false);
+  });
+
+  it.each([["23503"], ["P2003"]])(
+    "reports false when the foreign key refuses the delete (%s)",
+    async (code) => {
+      const prisma = {
+        event: {
+          deleteMany: () => Promise.reject(Object.assign(new Error("FK violation"), { code })),
+        },
+      } as unknown as PrismaHandle;
+
+      await expect(createEventRepository(prisma).remove("event-1")).resolves.toBe(false);
+    },
+  );
+
+  it("rethrows an unrelated database failure", async () => {
+    const prisma = {
+      event: {
+        deleteMany: () => Promise.reject(Object.assign(new Error("connection reset"), { code: "P1001" })),
+      },
+    } as unknown as PrismaHandle;
+
+    await expect(createEventRepository(prisma).remove("event-1")).rejects.toThrow("connection reset");
   });
 });
