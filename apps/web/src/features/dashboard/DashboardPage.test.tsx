@@ -293,6 +293,44 @@ describe("Dashboard — loading, empty and error states", () => {
   });
 });
 
+describe("Dashboard — the themed date and price filters", () => {
+  it("writes a chosen day to the URL as from=YYYY-MM-DD", async () => {
+    const user = userEvent.setup();
+    renderDashboard();
+
+    await screen.findByRole("heading", { name: "Neon Nights: Synthwave Live" });
+    await user.click(screen.getByRole("button", { name: "From date" }));
+    await user.click(screen.getByRole("button", { name: "15" }));
+
+    await waitFor(() => expect(currentLocation()).toMatch(/^\/\?from=\d{4}-\d{2}-15$/));
+    const from = new URLSearchParams(currentLocation().split("?")[1]).get("from");
+    expect(from).not.toBeNull();
+    await waitFor(() =>
+      expect(listMock).toHaveBeenLastCalledWith(expect.objectContaining({ from })),
+    );
+    expect(screen.getByRole("button", { name: "From date" })).toHaveTextContent("From · 15");
+  });
+
+  it("writes the price band to the URL and keeps it on the chip", async () => {
+    const user = userEvent.setup();
+    renderDashboard();
+
+    await screen.findByRole("heading", { name: "Neon Nights: Synthwave Live" });
+
+    const trigger = screen.getByRole("button", { name: "Price" });
+    expect(trigger).toHaveTextContent("Any price");
+
+    await user.click(trigger);
+    await user.click(screen.getByRole("option", { name: "Under ₹1,000" }));
+
+    await waitFor(() => expect(currentLocation()).toBe("/?maxPrice=100000"));
+    await waitFor(() =>
+      expect(listMock).toHaveBeenLastCalledWith(expect.objectContaining({ maxPrice: 100000 })),
+    );
+    expect(screen.getByRole("button", { name: "Price" })).toHaveTextContent("Under ₹1,000");
+  });
+});
+
 describe("Dashboard — pagination (D28)", () => {
   it("shows the current window and pages forward through the URL", async () => {
     const user = userEvent.setup();
