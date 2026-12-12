@@ -236,9 +236,13 @@ describe("OrganizerPage — the caller's events", () => {
     renderPage();
 
     const row = (await screen.findByText("Neon Nights")).closest("tr") as HTMLElement;
+    // Frame 04's date cell is two lines — the day, then the clock — so the
+    // single-line "… · …" stamp cannot survive whole. Both halves still must.
+    const [day, clock] = formatIST(event.startsAt).split(" · ");
     expect(eventsApi.mine).toHaveBeenCalledWith({ pageSize: 48 });
     expect(row).toHaveTextContent("NEON-2027");
-    expect(row).toHaveTextContent(formatIST(event.startsAt));
+    expect(row).toHaveTextContent(day ?? "");
+    expect(row).toHaveTextContent(clock ?? "");
     expect(row).toHaveTextContent("seats 37/240");
     expect(row).toHaveTextContent(formatINR(149_900));
 
@@ -326,6 +330,123 @@ describe("OrganizerPage — the caller's events", () => {
     );
     expect(await screen.findByText("Neon Nights")).toBeInTheDocument();
     await waitFor(() => expect(eventsApi.mine).toHaveBeenCalledTimes(2));
+  });
+});
+
+/** The two rows every filter spec narrows between: one selling, one sold out. */
+function neonAndDerby(): Page<EventDto> {
+  return pageOf(
+    makeEvent({ seatsAvailable: 37, pricePaise: 149_900 }),
+    makeEvent({
+      id: "evt_derby",
+      code: "DERBY-2027",
+      name: "Rajasthan Derby",
+      venue: "Sawai Mansingh Stadium",
+      category: "sports",
+      startsAt: "2027-03-14T10:30:00.000Z",
+      seatsTotal: 500,
+      seatsAvailable: 0,
+      pricePaise: 89_900,
+    }),
+  );
+}
+
+describe("OrganizerPage — the console summary", () => {
+  it("derives the four tiles from the caller's events and invents nothing", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(
+      pageOf(
+        makeEvent({ seatsTotal: 240, seatsAvailable: 240, pricePaise: 149_900 }),
+        makeEvent({
+          id: "evt_jazz",
+          code: "JAZZ-2027",
+          name: "Winter Jazz",
+          venue: "Narain Niwas Palace",
+          category: "concert",
+          seatsTotal: 100,
+          seatsAvailable: 0,
+          pricePaise: 99_900,
+        }),
+      ),
+    );
+    renderPage();
+
+    await screen.findByText("Neon Nights");
+
+    // Count, seats offered, seats left and the mean price — all of it is the
+    // `/mine` page's own arithmetic, so no tile can claim a booking or a rupee
+    // the console was never told about.
+    expect(screen.getByText("Events").parentElement).toHaveTextContent("2");
+    expect(screen.getByText("Seats offered").parentElement).toHaveTextContent("340");
+    expect(screen.getByText("Seats left").parentElement).toHaveTextContent("240");
+    expect(screen.getByText("Average price").parentElement).toHaveTextContent(
+      formatINR(124_900),
+    );
+
+    // Read-out, not announcement: the numbers are not pushed through a live
+    // region, so a refetch cannot read four totals aloud on every write.
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+});
+
+describe("OrganizerPage — filtering the console", () => {
+  it("narrows the page by name, then by code, as the organizer types", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(neonAndDerby());
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByText("Neon Nights");
+    const find = screen.getByLabelText("Find an event");
+
+    await user.type(find, "derby");
+    expect(screen.getByText("Rajasthan Derby")).toBeInTheDocument();
+    expect(screen.queryByText("Neon Nights")).not.toBeInTheDocument();
+
+    await user.clear(find);
+    await user.type(find, "neon-2027");
+    expect(screen.getByText("Neon Nights")).toBeInTheDocument();
+    expect(screen.queryByText("Rajasthan Derby")).not.toBeInTheDocument();
+  });
+
+  it("filters by category and by on-sale / sold-out status", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(neonAndDerby());
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByText("Neon Nights");
+
+    await user.selectOptions(screen.getByLabelText("Filter by category"), "sports");
+    expect(screen.getByText("Rajasthan Derby")).toBeInTheDocument();
+    expect(screen.queryByText("Neon Nights")).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Filter by category"), "all");
+    await user.selectOptions(screen.getByLabelText("Filter by status"), "sold-out");
+    expect(screen.getByText("Rajasthan Derby")).toBeInTheDocument();
+    expect(screen.queryByText("Neon Nights")).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Filter by status"), "on-sale");
+    expect(screen.getByText("Neon Nights")).toBeInTheDocument();
+    expect(screen.queryByText("Rajasthan Derby")).not.toBeInTheDocument();
+  });
+
+  it("shows a real empty state, not an empty table, and clearing brings the rows back", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(neonAndDerby());
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByText("Neon Nights");
+    await user.type(screen.getByLabelText("Find an event"), "nothing-like-this");
+
+    expect(screen.getByText("No events match those filters.")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+
+    expect(await screen.findByText("Neon Nights")).toBeInTheDocument();
+    expect(screen.getByRole("table")).toBeInTheDocument();
   });
 });
 
