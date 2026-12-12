@@ -15,6 +15,7 @@
     "build:web": "npm run build -w @gatepass/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
+    "seed": "node scripts/seed.mjs",
     "deploy": "wrangler deploy",
     "postinstall": "prisma generate"
   },
