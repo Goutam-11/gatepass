@@ -42,6 +42,7 @@ Built for the **Incubyte Software Craftsperson Apprentice assessment** (`Event T
 | D30 | Event photography | Organizer supplies `imageUrl` (https, ≤ 2048 chars); cards render it `object-cover` with a deterministic category-coloured placeholder when absent or broken. No upload pipeline in v1 |
 | D31 | Event deletion | An event with **any** booking (confirmed or cancelled) cannot be deleted: `409 EVENT_HAS_BOOKINGS`. Enforced by the schema: `bookings_event_id_fkey` is `ON DELETE RESTRICT`, so the database refuses the delete and the adapter translates the refusal (`23001`, `23503`, `P2003`, `P2014`). A concurrent booking can never be cascaded away, because the constraint sees committed rows that a statement snapshot cannot |
 | D32 | Single event read | Public `GET /api/events/:id` → one event or the resource's shared `404 NOT_FOUND` ("No such event."), past and sold-out events included; exists so the event page does not have to page the catalogue. No new error code: PUT and DELETE already pin `NOT_FOUND` for a missing event. Registered after `/search` and `/mine` so the `:id` parameter cannot shadow them. Amended (Phase 9 follow-up): an id that is not a uuid shape is the same 404 refused before the query, because a non-uuid reaches Postgres as a `uuid` cast error and becomes a 500; `PUT`, `DELETE` and `add-seats` still answer a malformed id with that 500 — a known, pre-existing gap outside this phase's remit |
+| D33 | Multi-city | **The city is data, not decoration.** `events.city` is `VARCHAR(80) NOT NULL`, indexed with `starts_at`. It is derived from the venue's last comma-separated segment on create, and re-derived by any patch that moves the venue, unless the caller sends one (trimmed, ≤ 80); it is never a required field. `GET /api/events` and `/api/events/search` accept `?city=` as a case-insensitive **exact** match that composes with every other filter, empty meaning "no filter" — filtering server-side is the whole point of the column, because a client-side city list would advertise cities the API cannot serve. Migration `20261212171612_add_event_city` backfills existing rows from their venue; the seed states `Jaipur` explicitly, because the heuristic reads `Jaipur Convention Centre, Sitapura` as `Sitapura`. `GET /api/geo` (public) reports the Worker's view of the visitor's city/region/country from Cloudflare's `CF-IP*` headers, three nulls when they are absent |
 
 ---
 
@@ -152,7 +153,8 @@ gatepass/
 │   │   ├── lib/{clock,money,errors,ids,result}.ts
 │   │   ├── db/{client.ts,sql.ts}
 │   │   ├── auth/{routes,service,password,tokens,guards}.ts
-│   │   ├── events/{routes,service,repository,validation,filter,types}.ts
+│   │   ├── events/{routes,service,repository,validation,filter,city,types}.ts
+│   │   ├── geo/routes.ts          D33: header-only visitor location
 │   │   └── bookings/{routes,service,repository,booking.sql.ts}
 │   └── tests/{unit,integration}/
 ├── apps/web/
@@ -204,6 +206,7 @@ model Event {
   code           String   @unique                       // D12
   name           String
   venue          String
+  city           String                                  // D33, VARCHAR(80), NOT NULL
   category       Category
   startsAt       DateTime                                // timestamptz
   pricePaise     Int
@@ -219,6 +222,7 @@ model Event {
 
   @@index([startsAt])
   @@index([category, startsAt])
+  @@index([city, startsAt])                              // D33
   @@index([organizerId])
 }
 
@@ -260,6 +264,7 @@ ALTER TABLE "Booking" ADD CONSTRAINT tickets_sane CHECK (tickets >= 1);
   "code": "GP-NEON-NIGHTS",
   "name": "Neon Nights: Synthwave Live",
   "venue": "Jawahar Kala Kendra, Jaipur",
+  "city": "Jaipur",
   "category": "concert",
   "startsAt": "2027-02-14T13:30:00.000Z",
   "pricePaise": 149900,
@@ -304,8 +309,8 @@ normalize code → check pattern → validate `startsAt` in the future, `0 ≤ p
 **5.5 List upcoming** `GET /api/events`
 Public. `WHERE starts_at > now() ORDER BY starts_at ASC`, returned as `{ data, meta: { page, pageSize, total } }`; `pageSize` defaults to 12 and caps at 48, and a page past the end clamps to the last page. Sold-out events are included (the UI disables booking), so the dashboard is honest about availability. The list is the search with an empty filter (D18).
 
-**5.6 Search** `GET /api/events/search?q=&venue=&category=&from=&to=&minPrice=&maxPrice=`
-One parsed `EventFilter`; `q` → `name ILIKE %q% OR venue ILIKE %q%` with `%`, `_` and `\` escaped so the text is literal; `venue` → contains; `category` → equality; `from`/`to` → `starts_at` range, inclusive on both ends; `minPrice`/`maxPrice` → paise range, inclusive. Always composed with `starts_at > now()` and the same pagination envelope as the list (D18).
+**5.6 Search** `GET /api/events/search?q=&venue=&city=&category=&from=&to=&minPrice=&maxPrice=`
+One parsed `EventFilter`; `q` → `name ILIKE %q% OR venue ILIKE %q%` with `%`, `_` and `\` escaped so the text is literal; `venue` → contains; `city` → case-insensitive **exact** match (D33), because "Jai" is a typo, not a city; `category` → equality; `from`/`to` → `starts_at` range, inclusive on both ends; `minPrice`/`maxPrice` → paise range, inclusive. Always composed with `starts_at > now()` and the same pagination envelope as the list (D18).
 
 **5.7 Book** `POST /api/events/:id/book { tickets }` (auth, any role)
 validate `1 ≤ tickets ≤ 10` (`400 TICKET_INVALID_COUNT` for a nonsense count, `400 TICKET_LIMIT` above the cap) → one statement (`UPDATE … RETURNING` feeding `INSERT … SELECT`, §3.4), which snapshots `total_paise = price_paise × tickets` → `201`. No row — missing event, started event, or not enough seats — → `409 EVENT_NOT_BOOKABLE`. Twenty attempts per user per minute, then `429 RATE_LIMITED` with `Retry-After: 60`.
@@ -316,10 +321,18 @@ one statement: mark cancelled where `id = $1 AND user_id = $2 AND status = 'conf
 **5.9 Add seats** `POST /api/events/:id/add-seats { seats }` (auth, owner or admin)
 `UPDATE … SET seats_total = seats_total + $n, seats_available = seats_available + $n WHERE id = $id` — one statement, so the CHECK constraint holds; at most 10 000 seats per request.
 
-**5.10 My bookings** `GET /api/bookings/me` (auth) — the caller's bookings, newest first (`bookedAt desc, id asc`), each carrying its event (`code`, `name`, `venue`, `startsAt`, `imageUrl`) from one include; the same `{ data, meta }` envelope and page reader as the event lists (D28). Organizer view: `GET /api/events/mine`.
+**5.10 My bookings** `GET /api/bookings/me` (auth) — the caller's bookings, newest first (`bookedAt desc, id asc`), each carrying its event (`code`, `name`, `venue`, `city`, `startsAt`, `imageUrl`) from one include; the same `{ data, meta }` envelope and page reader as the event lists (D28). Organizer view: `GET /api/events/mine`.
 
 **5.11 Read one event** `GET /api/events/:id` (public)
 one primary-key read (`events.findById`) → `200` with the event row, or `404 NOT_FOUND` ("No such event.") when absent — and the same `404` without a query for an id that is not a uuid shape (D32). No ownership, no clock and no upcoming filter: a past or sold-out event is still readable, and the endpoint exists so the event page does not have to page the catalogue (D32). Registered after `/search` and `/mine`, so the `:id` parameter cannot shadow those literal paths.
+
+**5.12 City (D33)** `POST /api/events`, `PUT /api/events/:id`, `npm run seed`
+The city is derived, never demanded. `assertEventCreate` takes a caller-supplied `city` (trimmed, ≤ 80 characters, otherwise `400` with field `city`) or derives it from the venue: the last comma-separated segment, trimmed (`Jawahar Kala Kendra, Jaipur` → `Jaipur`); a last segment that is empty falls back to the venue itself; the result is clamped to the column's 80 characters, because a venue may be up to 200 and a value nobody typed must not become a 500. `assertEventUpdate` applies a supplied city, otherwise re-derives it **whenever the patch moves the venue**, and leaves the column untouched when the patch touches neither — so moving an event never leaves it filed under the city it left. `city` is not in the required-field list on either path.
+
+Migration `20261212171612_add_event_city` (applied 2026-12-12): add `city VARCHAR(80)` nullable → `UPDATE "events" SET "city" = left(COALESCE(NULLIF(btrim(split_part("venue", ',', -1)), ''), btrim("venue")), 80)` → `SET NOT NULL` → `CREATE INDEX "events_city_starts_at_idx" ON "events"("city", "starts_at")`. On the dev catalogue the backfill turned five venues that end in `, Jaipur` into `Jaipur` and `Jaipur Convention Centre, Sitapura` into `Sitapura`, with zero null or blank cities. That last row is why the seed states `Jaipur` for all six events explicitly: the heuristic cannot know a suburb from a city, and the catalogue's city is a fact the seed owns.
+
+**5.13 Visitor geo** `GET /api/geo` (public)
+No token, no database, no clock: `{ city, region, country }`, read from the Worker's request headers `CF-IPCity`, `CF-Region` and `CF-IPCountry`. Cloudflare sends the country by default and the other two only when the zone has "Add visitor location headers" enabled, so each absent or empty header answers `null` — a request with no visitor headers is `200` with three nulls, never an error. Read from `req.headers`, not `req.cf`, because the Worker serves Express through the `node:http` bridge and the bridge passes the plain header map. `Cache-Control: private, max-age=60` (one visitor's location is not another's); no IP header is read, logged or echoed, and the spec pins that the body can only ever hold those three fields.
 
 ---
 
