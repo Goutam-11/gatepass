@@ -1,0 +1,53 @@
+info:
+  name: Get event by id
+  type: http
+  seq: 32
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/events/{{eventIdA}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("status is 200", function() {
+          expect(res.status).to.equal(200);
+        });
+
+        test("is public: no token was sent", function() {
+          // The request carries no Authorization header, like the list and search.
+          expect(res.body.id).to.equal(bru.getVar("eventIdA"));
+          expect(res.body.code).to.equal(bru.getVar("codeA"));
+        });
+
+        test("returns the event itself, not a page", function() {
+          expect(res.body).to.not.have.property("data");
+          expect(res.body.organizerId).to.equal(bru.getVar("userId"));
+          expect(res.body.startsAt).to.equal(bru.getVar("startsAtCreatedA"));
+        });
+
+        test("carries the full event shape", function() {
+          expect(res.body).to.include.keys([
+            "id",
+            "code",
+            "name",
+            "venue",
+            "category",
+            "startsAt",
+            "pricePaise",
+            "currency",
+            "imageUrl",
+            "seatsTotal",
+            "seatsAvailable",
+            "organizerId",
+            "createdAt",
+            "updatedAt"
+          ]);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

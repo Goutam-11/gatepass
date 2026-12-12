@@ -1,7 +1,7 @@
 info:
   name: List my events (deleted event is gone)
   type: http
-  seq: 33
+  seq: 34
 
 http:
   method: GET

@@ -21,6 +21,20 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("eventsApi — the single-event read", () => {
+  it("reads one event with GET on the event's URL", async () => {
+    const calls = stubFetch();
+
+    await eventsApi.get("evt 1");
+
+    const [path, init] = calls[0] ?? ["", undefined];
+    expect(path).toBe("/api/events/evt%201");
+    // A read is a bare GET: no method override (fetch's default), no body.
+    expect(init?.method ?? "GET").toBe("GET");
+    expect(init?.body).toBeUndefined();
+  });
+});
+
 describe("eventsApi — the organizer console's three write calls", () => {
   it("updates with PUT on the event's URL and only the provided fields", async () => {
     const calls = stubFetch();

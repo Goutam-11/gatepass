@@ -33,6 +33,11 @@ export const eventsApi = {
     return apiRequest<Page<EventDto>>(`/api/events/mine${queryString(filters)}`);
   },
 
+  /** D32: one event by id, so the event page does not page the catalogue. */
+  get(eventId: string): Promise<EventDto> {
+    return apiRequest<EventDto>(eventUrl(eventId));
+  },
+
   create(input: EventCreateInput): Promise<EventDto> {
     return sendJson<EventDto>("/api/events", "POST", input);
   },
