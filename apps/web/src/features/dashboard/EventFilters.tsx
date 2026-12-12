@@ -9,16 +9,25 @@ import { PRICE_BANDS, priceBandOf } from "./filters";
 export type EventFiltersProps = {
   q: string;
   venue: string;
+  /** "" is "All cities". */
+  city: string;
+  cities: readonly string[];
   category: Category | null;
   from: string;
   minPrice: number | undefined;
   maxPrice: number | undefined;
   onQChange(value: string): void;
   onVenueChange(value: string): void;
+  onCityChange(value: string): void;
   onCategoryChange(value: Category | null): void;
   onFromChange(value: string): void;
   onPriceBandChange(band: PriceBand): void;
 };
+
+/** "All cities" first, then the cities that actually have events. */
+function cityOptions(cities: readonly string[]): readonly { value: string; label: string }[] {
+  return [{ value: "", label: "All cities" }, ...cities.map((name) => ({ value: name, label: name }))];
+}
 
 /** The tint each category owns, so the chips double as a legend. */
 const CATEGORY_DOT: Record<Category, string> = {
@@ -38,12 +47,15 @@ const CATEGORY_DOT: Record<Category, string> = {
 export function EventFilters({
   q,
   venue,
+  city,
+  cities,
   category,
   from,
   minPrice,
   maxPrice,
   onQChange,
   onVenueChange,
+  onCityChange,
   onCategoryChange,
   onFromChange,
   onPriceBandChange,
@@ -101,6 +113,13 @@ export function EventFilters({
         <span aria-hidden="true" className="mx-1 hidden h-5 w-px bg-line sm:block" />
 
         <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+          <FilterMenu
+            label="City"
+            value={city}
+            options={cityOptions(cities)}
+            onChange={onCityChange}
+          />
+
           <DateField label="From" ariaLabel="From date" value={from} onChange={onFromChange} />
 
           <FilterMenu

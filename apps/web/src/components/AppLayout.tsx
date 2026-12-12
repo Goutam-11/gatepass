@@ -4,6 +4,7 @@ import { setUnauthorizedHandler } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { MobileMenu, SocialIcon } from "./MobileMenu";
 import { SessionMenu } from "./SessionMenu";
+import { StatusChip } from "./StatusChip";
 
 /**
  * The authenticated shell. A sticky top bar carries the city, a centred pill
@@ -37,10 +38,7 @@ export function AppLayout() {
       <header className="topbar">
         {/* ----------------------------------------------------- wide bar */}
         <div className="topbar-inner hidden lg:grid">
-          <p className="status-chip">
-            <span className="pulse-dot" aria-hidden="true" />
-            Jaipur · IST
-          </p>
+          <StatusChip />
 
           <nav aria-label="Main" className="nav-pill">
             <Link to="/" className="brand" aria-label="Gatepass home">

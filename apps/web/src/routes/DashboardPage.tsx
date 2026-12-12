@@ -1,9 +1,11 @@
+import { useMemo } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router";
 import { eventsApi } from "../api/gateway";
 import type { EventDto } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { Pagination } from "../components/Pagination";
+import { cityWithEvents, withDetectedFirst } from "../features/dashboard/cities";
 import { DashboardHero } from "../features/dashboard/DashboardHero";
 import { DashboardSkeleton } from "../features/dashboard/DashboardSkeleton";
 import { DashboardEmptyState, DashboardErrorState } from "../features/dashboard/DashboardStates";
@@ -11,8 +13,18 @@ import { EventCard } from "../features/dashboard/EventCard";
 import { EventFilters } from "../features/dashboard/EventFilters";
 import { toApiFilters } from "../features/dashboard/filters";
 import { useDashboardFilters } from "../features/dashboard/useDashboardFilters";
+import { useEventCities } from "../features/dashboard/useEventCities";
+import { useGeo } from "../lib/useGeo";
 
 export function DashboardPage() {
+  const { city: detectedCity } = useGeo();
+  const cities = useEventCities();
+  // The detected city leads the headline only when the catalogue has events
+  // there; the same match feeds the filter's one-time preselection.
+  const heroCities = useMemo(
+    () => withDetectedFirst(cities, detectedCity),
+    [cities, detectedCity],
+  );
   const {
     filters,
     qInput,
@@ -21,10 +33,11 @@ export function DashboardPage() {
     setVenueInput,
     applyFilter,
     applyPriceBand,
+    setCity,
     clearFilters,
     setPage,
     setPageSize,
-  } = useDashboardFilters();
+  } = useDashboardFilters({ preselectCity: cityWithEvents(cities, detectedCity) });
   const { session } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -61,7 +74,7 @@ export function DashboardPage() {
 
   return (
     <>
-      <DashboardHero />
+      <DashboardHero cities={heroCities} />
 
       <section id="events" aria-labelledby="events-heading" className="scroll-mt-28">
         <h2 id="events-heading" className="section-title">
@@ -71,12 +84,15 @@ export function DashboardPage() {
         <EventFilters
           q={qInput}
           venue={venueInput}
+          city={filters.city}
+          cities={cities}
           category={filters.category}
           from={filters.from}
           minPrice={filters.minPrice}
           maxPrice={filters.maxPrice}
           onQChange={setQInput}
           onVenueChange={setVenueInput}
+          onCityChange={setCity}
           onCategoryChange={(category) => applyFilter({ category })}
           onFromChange={(from) => applyFilter({ from })}
           onPriceBandChange={applyPriceBand}

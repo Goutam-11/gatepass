@@ -7,6 +7,7 @@ export function makeEvent(overrides: Partial<EventDto> = {}): EventDto {
     code: "GP-NEON-NIGHTS",
     name: "Neon Nights: Synthwave Live",
     venue: "Jawahar Kala Kendra, Jaipur",
+    city: "Jaipur",
     category: "concert",
     startsAt: "2027-02-14T13:30:00.000Z",
     pricePaise: 149900,

@@ -9,6 +9,7 @@ const EVENT: EventDto = {
   code: "GP-NEON",
   name: "Neon Nights: Synthwave Live",
   venue: "Jawahar Kala Kendra, Jaipur",
+  city: "Jaipur",
   category: "concert",
   startsAt: "2099-02-14T13:30:00.000Z",
   pricePaise: 149_900,

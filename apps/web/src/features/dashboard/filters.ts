@@ -21,6 +21,8 @@ export type PriceBand = (typeof PRICE_BANDS)[number]["value"];
 export type FilterState = {
   q: string;
   venue: string;
+  /** "" means "All cities"; the API filter is case-insensitive. */
+  city: string;
   category: Category | null;
   from: string;
   to: string;
@@ -39,6 +41,7 @@ export function parseFilters(params: URLSearchParams): FilterState {
   return {
     q: readText(params, "q"),
     venue: readText(params, "venue"),
+    city: readText(params, "city"),
     category: readCategory(params.get("category")),
     from: readDate(params.get("from")),
     to: readDate(params.get("to")),
@@ -62,6 +65,9 @@ export function toSearchParams(filters: FilterState): URLSearchParams {
   }
   if (filters.venue !== "") {
     params.set("venue", filters.venue);
+  }
+  if (filters.city !== "") {
+    params.set("city", filters.city);
   }
   if (filters.category !== null) {
     params.set("category", filters.category);
@@ -100,6 +106,9 @@ export function toApiFilters(filters: FilterState): EventFilters {
   }
   if (filters.venue !== "") {
     apiFilters.venue = filters.venue;
+  }
+  if (filters.city !== "") {
+    apiFilters.city = filters.city;
   }
   if (filters.category !== null) {
     apiFilters.category = filters.category;
@@ -159,6 +168,7 @@ export function clearedFilters(filters: FilterState): FilterState {
   return {
     q: "",
     venue: "",
+    city: "",
     category: null,
     from: "",
     to: "",

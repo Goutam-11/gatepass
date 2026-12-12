@@ -24,6 +24,8 @@ export type EventDto = {
   code: string;
   name: string;
   venue: string;
+  /** The city the venue sits in; the API backfills it from the venue's last comma segment. */
+  city: string;
   category: Category;
   /** ISO-8601 UTC on the wire (D15). */
   startsAt: string;
@@ -72,6 +74,8 @@ export type BookingWithEvent = BookingDto & { event: BookingEvent };
 export type EventFilters = {
   q?: string;
   venue?: string;
+  /** Case-insensitive city match; omitted means every city. */
+  city?: string;
   category?: Category;
   /** ISO-8601 date or date-time; the API parses both. */
   from?: string;

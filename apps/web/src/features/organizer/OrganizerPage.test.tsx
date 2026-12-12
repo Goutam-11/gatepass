@@ -53,6 +53,7 @@ function makeEvent(overrides: Partial<EventDto> = {}): EventDto {
     code: "NEON-2027",
     name: "Neon Nights",
     venue: "Jawahar Kala Kendra",
+    city: "Jaipur",
     category: "concert",
     startsAt: "2027-05-01T13:30:00.000Z",
     pricePaise: 149_950,
