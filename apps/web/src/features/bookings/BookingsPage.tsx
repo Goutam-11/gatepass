@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { bookingsApi } from "../../api/bookings";
 import { BookingsError, BookingSkeletons, NoBookings } from "./BookingListStates";
-import { BookingRow } from "./BookingRow";
+import { BookingList } from "./BookingList";
 import { PaginationBar } from "./PaginationBar";
 import { readPage, readPageSize } from "./pagination";
 import { bookingKeys } from "./queryKeys";
@@ -49,17 +49,12 @@ export function BookingsPage() {
         <NoBookings />
       ) : (
         <>
-          <ul className="mt-6 divide-y divide-line rounded-card border border-line bg-surface">
-            {query.data.data.map((booking) => (
-              <BookingRow
-                key={booking.id}
-                booking={booking}
-                onCancel={() => cancel(booking.id)}
-                cancelling={cancellingId === booking.id}
-                error={errorFor(booking.id)}
-              />
-            ))}
-          </ul>
+          <BookingList
+            bookings={query.data.data}
+            onCancel={cancel}
+            cancellingId={cancellingId}
+            errorFor={errorFor}
+          />
 
           <PaginationBar
             page={currentPage}
