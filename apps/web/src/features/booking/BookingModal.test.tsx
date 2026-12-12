@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import type { BookingDto, EventDto } from "../../api/types";
-import { formatIST } from "../../lib/format";
+import { formatINR, formatIST } from "../../lib/format";
 import { BookingModal } from "./BookingModal";
 
 /**
