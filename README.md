@@ -311,7 +311,7 @@ visible, so the honest description is "the brief's admin-only rule replaced by o
 admin-only behaviour is still one call away: sign in as `admin@gatepass.dev` and every event in
 the catalogue is editable.
 
-**2. Three endpoints and one column were added.**
+**2. Five endpoints, one query parameter and one column were added.**
 
 | Addition | Why |
 | --- | --- |
@@ -320,12 +320,15 @@ the catalogue is editable.
 | `GET /api/geo` | Returns the Worker's view of the visitor's `{ city, region, country }` from Cloudflare's headers, three nulls when absent. Public, header-only, no token, no IP stored. Used only to preselect a city filter and prefill a venue. |
 | `events.city` | The column the two above exist for. Backfilled by migration `20261212171612_add_event_city`, derived on create, re-derived when a patch moves the venue. |
 | `GET /api/events/mine` | The brief has no "my events" read; the console needs one. Returns the caller's events, or the whole catalogue for an `ADMIN`. |
+| `POST /api/auth/become-organizer` | The brief has three roles implied but no way into the middle one. Registering as `USER` and promoting in place is what makes the organizer console reachable without an admin creating your event for you (D10). |
+| `GET /api/health` | The deployment has to be able to say what it is and whether the database answers. Returns `{ ok, db, ms, queries, steps, colo }`. |
 
-Two more things worth knowing before you test them: `GET /api/bookings/me` is the booking list
-under a `{ data, meta }` envelope (same pagination dialect as the event lists), and the rate
-limits are **global**, counted in Postgres — `5/min/IP` register, `10/min/IP` login, `20/min/user`
-booking — with `Retry-After: 60`. Running the Bruno collection four times inside a minute will
-earn you a legitimate `429`.
+Three things worth knowing before you test them. `GET /api/bookings/me` is brief-exact but
+answers a `{ data, meta }` envelope rather than a bare array, the same pagination dialect as the
+event lists. `PUT` is PATCH-shaped: send only the fields that changed, and a field you omit is
+left alone. And the rate limits are **global**, counted in Postgres — `5/min/IP` register,
+`10/min/IP` login, `20/min/user` booking — with `Retry-After: 60`; running the Bruno collection
+four times inside a minute earns you a legitimate `429`.
 
 Every one of these is recorded with its rationale in the decision table
 ([`docs/PLAN.md`](docs/PLAN.md) §1, D32 and D33) rather than in a footnote.
