@@ -1,6 +1,6 @@
 import type { Event as EventModel } from "../generated/prisma/client.js";
 import type { PrismaHandle } from "../db/client.js";
-import { isForeignKeyViolation, isMissingRecord, isUniqueViolation } from "../lib/prismaErrors.js";
+import { isMissingRecord, isRefusedDelete, isUniqueViolation } from "../lib/prismaErrors.js";
 import { buildEventWhere } from "./filter.js";
 import {
   DuplicateEventCodeError,
@@ -53,7 +53,7 @@ export function createEventRepository(prisma: PrismaHandle): EventRepository {
         const { count } = await prisma.event.deleteMany({ where: { id } });
         return count > 0;
       } catch (error) {
-        if (isForeignKeyViolation(error)) {
+        if (isRefusedDelete(error)) {
           return false;
         }
 
