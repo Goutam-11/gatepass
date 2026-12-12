@@ -237,6 +237,42 @@ describe("Dashboard — loading, empty and error states", () => {
     expect(screen.getAllByTestId("event-card-skeleton")).toHaveLength(6);
   });
 
+  it("keeps the current cards on screen while the next page loads", async () => {
+    const user = userEvent.setup();
+    listMock.mockResolvedValueOnce(makePage([makeEvent()]));
+
+    let release: (page: Page<EventDto>) => void = () => undefined;
+    const nextPage = new Promise<Page<EventDto>>((resolve) => {
+      release = resolve;
+    });
+    listMock.mockReturnValueOnce(nextPage);
+
+    renderDashboard();
+    expect(
+      await screen.findByRole("heading", { name: "Neon Nights: Synthwave Live" }),
+    ).toBeInTheDocument();
+
+    await user.type(screen.getByPlaceholderText("Search events, venues…"), "neo");
+    await waitFor(() => expect(currentLocation()).toBe("/?q=neo"), { timeout: 2000 });
+
+    // The previous answer stays mounted and the grid marks itself busy; no
+    // skeleton takes the page over while the filter is in flight.
+    const grid = screen.getByTestId("event-grid");
+    expect(grid).toHaveAttribute("aria-busy", "true");
+    expect(grid.className).toContain("opacity-60");
+    expect(
+      within(grid).getByRole("heading", { name: "Neon Nights: Synthwave Live" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("event-card-skeleton")).not.toBeInTheDocument();
+
+    await act(async () => {
+      release(makePage([makeEvent()]));
+    });
+
+    await waitFor(() => expect(grid).toHaveAttribute("aria-busy", "false"));
+    expect(grid.className).not.toContain("opacity-60");
+  });
+
   it("shows the fixed list error without the driver message, and Retry refetches", async () => {
     const user = userEvent.setup();
     listMock.mockRejectedValueOnce(
