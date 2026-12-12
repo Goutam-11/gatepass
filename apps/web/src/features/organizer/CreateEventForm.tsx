@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api/client";
 import { eventsApi } from "../../api/gateway";
 import { type Category, type EventCreateInput, type EventDto } from "../../api/types";
 import { DateTimeField } from "../../components/DateTimeField";
 import { SelectField } from "../../components/SelectField";
+import { useGeo } from "../../lib/useGeo";
 import { Field } from "./Field";
 import { istLocalToUtc } from "./istDateTime";
 import { CATEGORY_CHOICES } from "./options";
@@ -83,14 +84,40 @@ export function describeCreateFailure(failure: unknown): CreateFailure {
  */
 export function CreateEventForm() {
   const queryClient = useQueryClient();
+  const { city } = useGeo();
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [createdCode, setCreatedCode] = useState<string | null>(null);
 
+  // The one venue the city filled in, and whether the organizer has touched
+  // the field since: the hint belongs to the prefill, not to the field.
+  const [venuePrefill, setVenuePrefill] = useState<string | null>(null);
+  const venueTouched = useRef(false);
+
+  // The city belongs to the request, not to this form: it fills a pristine
+  // venue once. A late answer must not overwrite typing, and a venue the
+  // organizer cleared stays cleared.
+  useEffect(() => {
+    if (city === null || venueTouched.current || venuePrefill !== null) {
+      return;
+    }
+    if (draft.venue !== "") {
+      return;
+    }
+
+    setVenuePrefill(city);
+    setDraft((current) => (current.venue === "" ? { ...current, venue: city } : current));
+  }, [city, draft.venue, venuePrefill]);
+
   function update<K extends keyof Draft>(key: K, value: Draft[K]): void {
     setDraft((current) => ({ ...current, [key]: value }));
+  }
+
+  function updateVenue(value: string): void {
+    venueTouched.current = true;
+    update("venue", value);
   }
 
   async function onCreated(created: EventDto): Promise<void> {
@@ -178,13 +205,24 @@ export function CreateEventForm() {
             />
           </Field>
 
-          <Field id="event-venue" label="Venue" error={fieldErrors.venue}>
+          <Field
+            id="event-venue"
+            label="Venue"
+            hint={
+              venuePrefill !== null &&
+              !venueTouched.current &&
+              draft.venue === venuePrefill
+                ? "From your location — edit freely."
+                : undefined
+            }
+            error={fieldErrors.venue}
+          >
             <input
               id="event-venue"
               className="field"
               required
               value={draft.venue}
-              onChange={(event) => update("venue", event.target.value)}
+              onChange={(event) => updateVenue(event.target.value)}
             />
           </Field>
 
