@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../api/client";
 import type { BookingDto, EventDto } from "../../api/types";
 import { formatINR, formatIST } from "../../lib/format";
 import { BookingModal } from "./BookingModal";
@@ -219,5 +220,54 @@ describe("BookingModal — confirming a booking", () => {
     expect(
       await screen.findByText("Booked. 1 tickets for Neon Nights: Synthwave Live."),
     ).toBeInTheDocument();
+  });
+});
+
+describe("BookingModal — booking failures", () => {
+  it("re-renders a stale 409 inline and keeps the form usable", async () => {
+    const user = userEvent.setup();
+    const book = vi.fn(async (_tickets: number): Promise<BookingDto> => {
+      throw new ApiError(409, "EVENT_NOT_BOOKABLE", "This event is not bookable.");
+    });
+    renderModal({ event: makeEvent({ seatsAvailable: 2 }), book });
+
+    await user.click(screen.getByRole("button", { name: "Confirm booking" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Only 2 seats left — adjust your tickets.",
+    );
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm booking" })).toBeEnabled();
+
+    await user.click(screen.getByRole("button", { name: "Increase tickets" }));
+    expect(screen.getByRole("status")).toHaveTextContent(/^2$/);
+  });
+
+  it("names the rate limit instead of echoing the server", async () => {
+    const user = userEvent.setup();
+    const book = vi.fn(async (_tickets: number): Promise<BookingDto> => {
+      throw new ApiError(429, "RATE_LIMITED", "Too many requests");
+    });
+    renderModal({ book });
+
+    await user.click(screen.getByRole("button", { name: "Confirm booking" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Too many booking attempts. Try again in a minute.",
+    );
+  });
+
+  it("hides an unknown failure behind the generic message", async () => {
+    const user = userEvent.setup();
+    const book = vi.fn(async (_tickets: number): Promise<BookingDto> => {
+      throw new ApiError(500, "INTERNAL", "connect ECONNREFUSED postgres://secret");
+    });
+    renderModal({ book });
+
+    await user.click(screen.getByRole("button", { name: "Confirm booking" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Something went wrong. Try again.");
+    expect(alert.textContent).not.toContain("ECONNREFUSED");
   });
 });
