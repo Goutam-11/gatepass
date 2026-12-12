@@ -266,15 +266,46 @@ Two defects fell out of that work, both caught by looking rather than by tests:
    scroll the newly-flipped popover into view, jumping the page ~300px. All four
    popovers now focus with `preventScroll`.
 
+## Owner review round five — multi-city, for real
+
+The owner’s last instruction was the largest: *“let different city names appear letter by letter,
+and let the location be fetched and the venue added automatically by that, but changeable”*. A
+rotating city name is a promise of inventory, so the product became genuinely multi-city rather
+than a cosmetic loop:
+
+- **`events.city` is a column.** Migration `20261212171612_add_event_city` adds it nullable,
+  backfills from each venue’s last comma segment (`btrim(split_part(venue, ',', -1))`, clamped to
+  80 chars), then sets it `NOT NULL` and indexes `(city, starts_at)`. All six events backfilled;
+  the seed states `Jaipur` explicitly so the demo cannot drift.
+- **The API derives it.** `city` is optional on create/update (derived from the venue when
+  absent, re-derived when a patch moves the venue, clamped to 80), is on every DTO and the
+  booking’s event block, and `GET /api/events?city=` is an exact case-insensitive filter that
+  composes with the rest.
+- **`GET /api/geo`** returns the visitor’s `{city, region, country}` from Cloudflare’s
+  `CF-IPCity`/`CF-Region`/`CF-IPCountry` headers, nulls when absent, `private, max-age=60`, no
+  token, no IP. On workers.dev only the country arrives until the zone’s **Managed Transform
+  “Add visitor location headers”** is switched on — so the chip honestly reads `All times IST`
+  today and will start naming the city the moment that toggle is on, with no code change.
+- **The hero types the cities that have events**, letter by letter (70ms in, 1.8s hold, 40ms out),
+  starting from the detected city when it has any; one city renders static, none falls back to
+  “Find your next night out.”; reduced motion is static; the `<h1>` keeps a stable screen-reader
+  name while the animated span is `aria-hidden` and the line is width-reserved so nothing jumps.
+- **A `City` filter** joins the toolbar, URL-synced as `?city=`, options from the catalogue. The
+  detected city is preselected *without* being written to the URL, and never when it has no
+  events.
+- **The venue prefill**: a pristine new-event form fills `Venue` from the detected city, says so
+  (`From your location — edit freely.`), and yields the moment the organizer types — including a
+  city that resolves late, and a field they cleared.
+
 ## Verification
 
 | Gate | Result |
 | --- | --- |
-| `npm test -w @gatepass/web` | **224 passed** (21 files) |
-| `cd apps/api && npx vitest run` | **333 passed** (26 files) — includes the `GET /events/:id` specs, the malformed-id guard and the booking `category` specs |
+| `npm test -w @gatepass/web` | **253 passed** (25 files) |
+| `cd apps/api && npx vitest run` | **358 passed** (28 files) — includes `GET /events/:id`, the malformed-id guard, the bookings' `category`, the event `city` column/filter/derivation and `GET /api/geo` |
 | `tsc --noEmit` (web + api) | clean |
 | `npm run build -w @gatepass/web` | 393.46 kB JS (115.66 kB gzip), 68.23 kB CSS (14.02 kB gzip), `hero.png` 455 kB |
-| Deploy | Worker `7a2c0e93-3485-4a5e-a275-230440b7a1fd` |
+| Deploy | Worker `a39c84ac-a891-456e-9a65-09f368a696a7` |
 | Browser pass against the deployment (build `2a65c446`; the only later change is the malformed-id 404 guard, which alters no pixels) | `/`, `/?category=concert`, `/?q=zzzz-nothing`, `/events/<id>`, its booking success state, `/bookings` in calendar and list modes, `/organizer`, the edit dialog, `/login`, and at 390px the dashboard, the full-page menu and the event page — **zero page or console errors** |
 | Catalogue | six events before and after. Two of the pass's own bookings were cancelled and restored (a live probe: `300 → 299 → 300`). Neon Nights reads `236/240` because the owner made two confirmed bookings from the live site while reviewing — real user activity, left alone. |
 

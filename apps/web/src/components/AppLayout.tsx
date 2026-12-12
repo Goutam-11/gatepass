@@ -143,8 +143,8 @@ function SiteFooter() {
             </Link>
 
             <p className="foot-blurb">
-              Event ticketing for Jaipur. Seats are held the moment you confirm, released the
-              moment you cancel. Every price is INR, all fees in.
+              Event ticketing, without the runaround. Seats are held the moment you confirm,
+              released the moment you cancel. Every price is INR, all fees in.
             </p>
 
             <address className="foot-address">
@@ -202,8 +202,8 @@ function SiteFooter() {
           </nav>
 
           <div className="foot-news">
-            <h2 className="foot-col-title">Jaipur, weekly</h2>
-            <p>Six events, one email, Thursday morning. No resale spam.</p>
+            <h2 className="foot-col-title">What's on, weekly</h2>
+            <p>The week's events, one email. No resale spam.</p>
             <form className="news-form" onSubmit={(event) => event.preventDefault()}>
               <label className="sr-only" htmlFor="footer-newsletter-email">
                 Email address
