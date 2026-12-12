@@ -508,6 +508,63 @@ describe("OrganizerPage — dismissing the edit dialog", () => {
   });
 });
 
+describe("OrganizerPage — a write in flight owns the dialog", () => {
+  it("ignores Escape, Close and the backdrop while an edit is pending", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(makeEvent()));
+    const update = deferred<EventDto>();
+    vi.mocked(eventsApi.update).mockReturnValue(update.promise);
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await openEdit(user);
+    await user.type(within(dialog).getByLabelText("Name"), "!");
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Close" })).toBeDisabled();
+    fireEvent.mouseDown(dialog.parentElement as HTMLElement);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    update.resolve(makeEvent());
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("does not let Keep event dismiss a delete that is already in flight", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(makeEvent()));
+    const removal = deferred<void>();
+    vi.mocked(eventsApi.remove).mockReturnValue(removal.promise);
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await openDelete(user);
+    await user.click(within(dialog).getByRole("button", { name: "Delete event" }));
+
+    expect(within(dialog).getByRole("button", { name: "Keep event" })).toBeDisabled();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    removal.resolve();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("locks the page behind a dialog and restores it on close", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(makeEvent()));
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await openEdit(user);
+    expect(document.body.style.overflow).toBe("hidden");
+
+    await user.click(within(dialog).getByRole("button", { name: "Close" }));
+
+    await waitFor(() => expect(document.body.style.overflow).toBe(""));
+  });
+});
+
 describe("OrganizerPage — an update the API refuses", () => {
   async function editThenSave(
     user: ReturnType<typeof userEvent.setup>,
