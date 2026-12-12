@@ -14,18 +14,19 @@ Public repo: `https://github.com/Goutam-11/gatepass` · Deployed API: `https://g
 | --- | --- |
 | 0 Foundation, 1 platform spike, 2 domain, 3 schema, 4 auth, 4b rate limiting | **done** |
 | 5 Events CRUD + ownership + search + pagination | **done** |
-| 6 Bookings (atomic seat CTE, event-delete rule) | **done** (323 API tests) |
+| 6 Bookings (atomic seat CTE, event-delete rule) | **done** |
 | 7 SPA core (router, auth shell, dashboard, booking modal) | **done** |
-| 8 SPA rest (organizer console, shared pagination) | **done** (120 web tests + 323 API = 443 total) |
-| 9 Design pass, a11y, README, screenshots, prompts | next |
+| 8 SPA rest (organizer console, shared pagination) | **done** |
+| 9 Design pass, a11y, multi-city, admin scope | **done** |
+| 10 Submission package: README, `docs/`, `prompts/`, test report | **done** |
 
-Phase 9 starts from [`docs/HANDOFF.md`](docs/HANDOFF.md); the owner supplies the visual reference and the requirements at the start of that session, and the design pass owns `DESIGN.md` (D22).
+**Final state: 633 tests green — 375 API across 29 files, 258 web across 25 files — both `tsc --noEmit` clean.** The last run, its durations, build sizes and the `docs/HANDOFF.md` figures it verifies are in [`docs/TEST-REPORT.md`](docs/TEST-REPORT.md). The build is complete; this file, [`docs/PLAN.md`](docs/PLAN.md) and `decisions/*` are the engineering record of how it got there.
 
 ## Stack
 
-- **API**: Express 5 on Cloudflare Workers via the `node:http` bridge (`createServer` + `httpServerHandler` from `cloudflare:node`). Entry `apps/api/src/worker.ts`; `app.ts` is platform-free (`createApp(config)`) with Node and Vercel adapters alongside.
+- **API**: Express 5 on Cloudflare Workers via the `node:http` bridge (`createServer` + `httpServerHandler` from `cloudflare:node`). Entry `apps/api/src/worker.ts`; `app.ts` is platform-free (`createApp(config)`) with a plain-Node adapter (`server.ts`) alongside. `vercel.ts` is named in `docs/PLAN.md` D3 but was never written — there is no such file, and nothing imports one.
 - **Database**: Neon Postgres (Singapore) via Prisma **7.10.1 pinned** + `@prisma/adapter-neon` (`PrismaNeonHttp`). Generator is `prisma-client` with `runtime = "workerd"`.
-- **Tests**: Vitest 5, unit against fakes; integration reserved for CI (see "Integration tests").
+- **Tests**: Vitest 5, unit against fakes. Integration specs against a real database are planned for CI on Neon's `test` branch and are **not committed**; [`docs/TEST-REPORT.md`](docs/TEST-REPORT.md) §8 says exactly what that leaves unproven and which live probes cover it.
 - **Web**: Vite 8 + React 19 + TypeScript strict + Tailwind 4.3 (CSS-first `@theme` via `@tailwindcss/vite`), React Router 8, TanStack Query 5; `apps/web/src`.
 - **API collection**: Bruno v4, OpenCollection YAML, in `gatepass-api/`.
 
@@ -75,7 +76,7 @@ cd gatepass-api && npm_config_cache="$PWD/../.npm-cache" npx --yes @usebruno/cli
 - **Conventional Commits**, and every AI-assisted commit ends with two blank lines then a trailer naming the tool actually used:
   `Co-authored-by: DeepSeek <noreply@deepseek.com>`
 - **One behaviour per cycle.** If a test reveals the spec is wrong, fix the spec in its own `test:` commit and say so in the message.
-- **Decisions are written, not remembered.** `docs/PLAN.md` holds the decision table (D1–D31) and is the contract; `decisions/*.md` holds the per-phase narrative including what went wrong. Changing a decision means amending the table in the same commit.
+- **Decisions are written, not remembered.** `docs/PLAN.md` holds the decision table (D1–D33) and is the contract; `decisions/*.md` holds the per-phase narrative including what went wrong. Changing a decision means amending the table in the same commit.
 - **Git hygiene.** `git add <explicit paths>`, never `git add -A`. If `.git/index.lock` exists, wait and retry.
 - **Errors.** Domain failures are `DomainError(code, message, status, fields?)` mapped to `{ error: { code, message, fields? } }`. Unexpected errors return a generic 500 — **never** echo `error.message`, drivers embed connection strings.
 
