@@ -1,13 +1,11 @@
 import type { Category } from "../generated/prisma/enums.js";
 import { DomainError } from "../lib/errors.js";
 import { normalizeEventCode } from "../lib/eventCode.js";
+import { parsePageRequest } from "../lib/pagination.js";
 import type { EventDraft, EventFilter, EventPatch, PageRequest } from "./types.js";
 
 export type ParsedEventQuery = { filter: EventFilter; page: PageRequest };
 
-/** D28: the list envelope defaults to a dozen cards and refuses to render more than four rows of them. */
-export const DEFAULT_PAGE_SIZE = 12;
-export const MAX_PAGE_SIZE = 48;
 
 const MAX_TEXT_LENGTH = 200;
 const MAX_IMAGE_URL_LENGTH = 2048;
@@ -99,7 +97,7 @@ export function assertSeatIncrease(raw: unknown): number {
 export function parseEventQuery(raw: unknown): ParsedEventQuery {
   const query = isRecord(raw) ? raw : {};
 
-  return { filter: parseFilter(query), page: parsePage(query) };
+  return { filter: parseFilter(query), page: parsePageRequest(query) };
 }
 
 function parseFilter(query: Record<string, unknown>): EventFilter {
@@ -139,26 +137,6 @@ function parseFilter(query: Record<string, unknown>): EventFilter {
   }
 
   return filter;
-}
-
-function parsePage(query: Record<string, unknown>): PageRequest {
-  return { page: requestedPage(query.page), pageSize: requestedPageSize(query.pageSize) };
-}
-
-/** Page 0, page -2 and page "second" all mean the first page, not an error. */
-function requestedPage(value: unknown): number {
-  const parsed = wholeNumber(text(value));
-  return parsed !== undefined && parsed >= 1 ? parsed : 1;
-}
-
-function requestedPageSize(value: unknown): number {
-  const parsed = wholeNumber(text(value));
-
-  if (parsed === undefined || parsed < 1) {
-    return DEFAULT_PAGE_SIZE;
-  }
-
-  return Math.min(parsed, MAX_PAGE_SIZE);
 }
 
 function asRecord(raw: unknown): Record<string, unknown> {
@@ -236,24 +214,19 @@ function optionalPaise(value: unknown, field: string): number | undefined {
     return undefined;
   }
 
-  const paise = wholeNumber(raw);
-  if (paise === undefined) {
+  if (!/^\d+$/.test(raw)) {
+    throw invalid(field, "must be a whole number of paise, zero or more");
+  }
+
+  const paise = Number(raw);
+  if (!Number.isSafeInteger(paise)) {
     throw invalid(field, "must be a whole number of paise, zero or more");
   }
 
   return atMostInt4(paise, field);
 }
 
-/** Query-string values arrive as text; only a run of digits is a whole, safe number. */
-function wholeNumber(text: string | undefined): number | undefined {
-  if (text === undefined || !/^\d+$/.test(text)) {
-    return undefined;
-  }
-
-  const parsed = Number(text);
-  return Number.isSafeInteger(parsed) ? parsed : undefined;
-}
-
+/** An empty or whitespace-only parameter means "not filtering", not "filter on empty". */
 function text(value: unknown): string | undefined {
   if (typeof value !== "string") {
     return undefined;
