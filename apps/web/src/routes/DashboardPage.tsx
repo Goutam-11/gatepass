@@ -5,6 +5,8 @@ import { eventsApi } from "../api/gateway";
 import type { EventDto } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { BookingModal } from "../features/booking/BookingModal";
+import { DashboardSkeleton } from "../features/dashboard/DashboardSkeleton";
+import { DashboardEmptyState, DashboardErrorState } from "../features/dashboard/DashboardStates";
 import { EventCard } from "../features/dashboard/EventCard";
 import { EventFilters } from "../features/dashboard/EventFilters";
 import { toApiFilters } from "../features/dashboard/filters";
@@ -63,41 +65,11 @@ export function DashboardPage() {
       />
 
       {eventsQuery.isPending ? (
-        <ul aria-hidden="true" className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }, (_, index) => (
-            <li
-              key={index}
-              data-testid="event-card-skeleton"
-              className="overflow-hidden rounded-card border border-line bg-surface"
-            >
-              <div className="aspect-video w-full bg-line/30" />
-              <div className="space-y-2 p-4">
-                <div className="h-3 w-24 rounded bg-line/30" />
-                <div className="h-4 w-3/4 rounded bg-line/30" />
-                <div className="h-3 w-full rounded bg-line/30" />
-                <div className="h-9 w-full rounded bg-line/30" />
-              </div>
-            </li>
-          ))}
-        </ul>
+        <DashboardSkeleton />
       ) : eventsQuery.isError ? (
-        <div className="mt-8 rounded-card border border-line bg-surface p-10 text-center">
-          <p className="text-sm text-danger">We couldn't load events.</p>
-          <button
-            type="button"
-            onClick={() => void eventsQuery.refetch()}
-            className="btn mt-4 px-3 py-1.5"
-          >
-            Retry
-          </button>
-        </div>
+        <DashboardErrorState onRetry={() => void eventsQuery.refetch()} />
       ) : eventsQuery.data.data.length === 0 ? (
-        <div className="mt-8 rounded-card border border-line bg-surface p-10 text-center">
-          <p className="text-sm text-muted">No events match those filters.</p>
-          <button type="button" onClick={clearFilters} className="btn mt-4 px-3 py-1.5">
-            Clear filters
-          </button>
-        </div>
+        <DashboardEmptyState onClear={clearFilters} />
       ) : (
         <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {eventsQuery.data.data.map((event) => (
