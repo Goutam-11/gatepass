@@ -2,12 +2,8 @@ import type { BookingEvent, BookingWithEvent } from "../../api/types";
 import { PinIcon, TicketIcon } from "../../components/icons";
 import { formatINR, formatIST } from "../../lib/format";
 import { BookingAction } from "./BookingAction";
+import { ticketCopy } from "./bookingState";
 import { StatusPill } from "./StatusPill";
-
-/** `1 ticket`, `2 tickets` — the plural rule lives here, not in the JSX. */
-function ticketCopy(tickets: number): string {
-  return tickets === 1 ? "1 ticket" : `${tickets} tickets`;
-}
 
 /**
  * The stub's colour block. The booking wire type carries no category, so the

@@ -1,6 +1,5 @@
 import type { BookingEvent, BookingWithEvent } from "../../api/types";
-import { formatShortDate, isStarted } from "../../lib/format";
-import { startsInLabel } from "./startsInLabel";
+import { cancelState } from "./bookingState";
 
 export type BookingActionProps = {
   booking: BookingWithEvent;
@@ -16,7 +15,8 @@ export type BookingActionProps = {
  * §7.3's action column. The decision is data-driven, never optimistic: only a
  * confirmed booking on a future event offers Cancel, and the countdown is a
  * label, not a permission. Cancel is a ghost control, never a red slab — the
- * row is a stub, not an alarm.
+ * row is a stub, not an alarm. `cancelState` is the same decision the calendar
+ * panel renders, so the two surfaces cannot disagree.
  */
 export function BookingAction({
   booking,
@@ -25,25 +25,19 @@ export function BookingAction({
   cancelling = false,
   error = null,
 }: BookingActionProps) {
-  if (booking.status === "cancelled") {
-    return (
-      <p className="text-[0.8125rem] text-muted tabular">
-        {booking.cancelledAt === null
-          ? "Cancelled"
-          : `Cancelled on ${formatShortDate(booking.cancelledAt)}`}
-      </p>
-    );
+  const state = cancelState(booking, event);
+
+  if (state.kind === "cancelled") {
+    return <p className="text-[0.8125rem] text-muted tabular">{state.copy}</p>;
   }
 
-  if (event === null) {
+  if (state.kind === "removed") {
     return null;
   }
 
-  if (isStarted(event.startsAt)) {
+  if (state.kind === "started") {
     return <p className="text-[0.8125rem] text-muted">Event has started</p>;
   }
-
-  const startsIn = startsInLabel(event.startsAt);
 
   return (
     <div className="flex flex-col items-start gap-1.5 sm:items-end">
@@ -56,8 +50,8 @@ export function BookingAction({
         Cancel
       </button>
 
-      {startsIn === null ? null : (
-        <p className="text-[0.75rem] text-muted tabular">{startsIn}</p>
+      {state.startsIn === null ? null : (
+        <p className="text-[0.75rem] text-muted tabular">{state.startsIn}</p>
       )}
 
       {error === null ? null : (
