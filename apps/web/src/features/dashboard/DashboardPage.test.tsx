@@ -3,9 +3,10 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { EventDto, EventFilters, Page, PageMeta } from "../../api/types";
+import type { EventDto, EventFilters, Page } from "../../api/types";
 import { AuthProvider } from "../../auth/AuthContext";
 import { DashboardPage } from "../../routes/DashboardPage";
+import { makeEvent, makePage } from "./testData";
 
 /**
  * The dashboard never talks to a real Worker in tests: `eventsApi` is the seam
@@ -29,33 +30,6 @@ vi.mock("../../api/gateway", () => ({
     becomeOrganizer: vi.fn(),
   },
 }));
-
-function makeEvent(overrides: Partial<EventDto> = {}): EventDto {
-  return {
-    id: "evt_neon",
-    code: "GP-NEON-NIGHTS",
-    name: "Neon Nights: Synthwave Live",
-    venue: "Jawahar Kala Kendra, Jaipur",
-    category: "concert",
-    startsAt: "2027-02-14T13:30:00.000Z",
-    pricePaise: 149900,
-    currency: "INR",
-    imageUrl: null,
-    seatsTotal: 240,
-    seatsAvailable: 37,
-    organizerId: "org_1",
-    createdAt: "2026-12-01T00:00:00.000Z",
-    updatedAt: "2026-12-01T00:00:00.000Z",
-    ...overrides,
-  };
-}
-
-function makePage(data: EventDto[], meta: Partial<PageMeta> = {}): Page<EventDto> {
-  return {
-    data,
-    meta: { page: 1, pageSize: 12, total: data.length, ...meta },
-  };
-}
 
 function LocationProbe() {
   const location = useLocation();
