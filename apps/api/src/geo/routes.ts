@@ -20,7 +20,7 @@ export type VisitorGeo = {
   country: string | null;
 };
 
-/** Cloudflare's names, lower-cased for Node's header map. */
+/** Cloudflare's own names; `req.header()` matches them case-insensitively. */
 const CITY_HEADER = "cf-ipcity";
 const REGION_HEADER = "cf-region";
 const COUNTRY_HEADER = "cf-ipcountry";
@@ -40,23 +40,25 @@ export function geoRouter(): Router {
     // Only these three fields leave the Worker. No IP header is read, logged or
     // echoed, so there is nothing here to leak an address.
     res.json({
-      city: headerText(req.headers[CITY_HEADER]),
-      region: headerText(req.headers[REGION_HEADER]),
-      country: headerText(req.headers[COUNTRY_HEADER]),
+      city: headerText(req.header(CITY_HEADER)),
+      region: headerText(req.header(REGION_HEADER)),
+      country: headerText(req.header(COUNTRY_HEADER)),
     } satisfies VisitorGeo);
   });
 
   return router;
 }
 
-/** An absent, empty or repeated header is `null`: "not known", not "". */
-function headerText(value: string | string[] | undefined): string | null {
-  const first = Array.isArray(value) ? value[0] : value;
-
-  if (typeof first !== "string") {
+/**
+ * An absent or blank header is `null`: "not known", not "". `req.header` is the
+ * accessor the rate limiter already reads `cf-connecting-ip` with, so the two
+ * places that trust a Cloudflare header trust it the same way.
+ */
+function headerText(value: string | undefined): string | null {
+  if (value === undefined) {
     return null;
   }
 
-  const trimmed = first.trim();
+  const trimmed = value.trim();
   return trimmed.length === 0 ? null : trimmed;
 }
