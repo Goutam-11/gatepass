@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { bookingsApi } from "../../api/bookings";
+import { Pagination } from "../../components/Pagination";
 import { BookingsError, BookingSkeletons, NoBookings } from "./BookingListStates";
 import { BookingList } from "./BookingList";
-import { PaginationBar } from "./PaginationBar";
 import { readPage, readPageSize } from "./pagination";
 import { bookingKeys } from "./queryKeys";
 import { useCancelBooking } from "./useCancelBooking";
@@ -56,14 +56,18 @@ export function BookingsPage() {
             errorFor={errorFor}
           />
 
-          <PaginationBar
-            page={currentPage}
-            pageSize={currentPageSize}
-            total={query.data.meta.total}
-            onPrevious={() => setWindow(currentPage - 1, currentPageSize)}
-            onNext={() => setWindow(currentPage + 1, currentPageSize)}
-            onPageSizeChange={(nextPageSize) => setWindow(1, nextPageSize)}
-          />
+          <div className="mt-4">
+            <Pagination
+              page={currentPage}
+              pageSize={currentPageSize}
+              total={query.data.meta.total}
+              noun="booking"
+              pageSizeLabel="Bookings per page"
+              ariaLabel="Bookings pagination"
+              onPageChange={(next) => setWindow(next, currentPageSize)}
+              onPageSizeChange={(nextPageSize) => setWindow(1, nextPageSize)}
+            />
+          </div>
         </>
       )}
     </section>

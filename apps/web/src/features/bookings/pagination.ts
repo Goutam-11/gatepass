@@ -20,22 +20,3 @@ export function readPageSize(raw: string | null): number {
 
   return parsed > MAX_PAGE_SIZE ? MAX_PAGE_SIZE : parsed;
 }
-
-/** `Showing 25–48 of 60 bookings` needs both ends, and nothing when empty. */
-export function pageWindow(
-  page: number,
-  pageSize: number,
-  total: number,
-): { from: number; to: number } | null {
-  if (total <= 0) {
-    return null;
-  }
-
-  const from = (page - 1) * pageSize + 1;
-  if (from > total) {
-    // A page past the end is clamped by the API, not 404ed; guard anyway.
-    return { from: total, to: total };
-  }
-
-  return { from, to: Math.min(page * pageSize, total) };
-}
