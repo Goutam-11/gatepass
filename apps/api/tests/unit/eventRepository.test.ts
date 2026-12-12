@@ -84,6 +84,8 @@ const NEW_EVENT = {
   code: "GP-NEON-NIGHTS",
   name: "Neon Nights: Synthwave Live",
   venue: "Jawahar Kala Kendra, Jaipur",
+  // The draft carries the city the create path derived from that venue.
+  city: "Jaipur",
   category: "concert" as const,
   startsAt: new Date("2027-02-14T13:30:00.000Z"),
   pricePaise: 149900,

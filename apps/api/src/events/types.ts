@@ -8,6 +8,8 @@ export type EventRecord = {
   code: string;
   name: string;
   venue: string;
+  /** D33: the column the public list filters on; always present on the wire. */
+  city: string;
   category: Category;
   startsAt: Date;
   pricePaise: number;
@@ -25,6 +27,8 @@ export type EventDraft = {
   code: string;
   name: string;
   venue: string;
+  /** Supplied by the organizer or derived from the venue, never demanded. */
+  city: string;
   category: Category;
   startsAt: Date;
   pricePaise: number;
@@ -46,6 +50,8 @@ export type EventPatch = Partial<Omit<EventDraft, "seatsTotal">>;
 export type EventFilter = {
   q?: string;
   venue?: string;
+  /** D33: case-insensitive exact match on the event's city. */
+  city?: string;
   category?: Category;
   from?: Date;
   to?: Date;

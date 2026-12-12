@@ -1,3 +1,4 @@
+import { deriveCity } from "../../src/events/city.js";
 import {
   DuplicateEventCodeError,
   type EventQuery,
@@ -101,12 +102,16 @@ export class FakeEventRepository implements EventRepository {
   seed(overrides: Partial<EventRecord> & { code: string }): EventRecord {
     const { code, ...rest } = overrides;
     const id = rest.id ?? this.mintId();
+    const venue = rest.venue ?? "Jawahar Kala Kendra, Jaipur";
 
     const row: EventRecord = {
       id,
       code,
       name: `Event ${code}`,
-      venue: "Jawahar Kala Kendra, Jaipur",
+      venue,
+      // The same rule the service applies: a seeded row cannot hold a city the
+      // real create path would never have produced.
+      city: deriveCity(venue),
       category: "concert",
       startsAt: new Date("2027-02-14T13:30:00.000Z"),
       pricePaise: 100000,

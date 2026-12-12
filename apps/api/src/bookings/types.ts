@@ -25,6 +25,8 @@ export type BookingEvent = {
   code: string;
   name: string;
   venue: string;
+  /** D33: a booking row shows the event's city beside its venue. */
+  city: string;
   /** The chip's colour and the calendar legend read this, never a guess. */
   category: Category;
   startsAt: Date;

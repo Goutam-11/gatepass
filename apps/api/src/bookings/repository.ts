@@ -29,6 +29,7 @@ export function createBookingRepository(prisma: PrismaHandle): BookingRepository
               code: true,
               name: true,
               venue: true,
+              city: true,
               category: true,
               startsAt: true,
               imageUrl: true,
@@ -44,7 +45,10 @@ export function createBookingRepository(prisma: PrismaHandle): BookingRepository
 
 /** The row the include actually returns, described by the generated model. */
 type BookingWithEventRow = BookingModel & {
-  event: Pick<EventModel, "code" | "name" | "venue" | "category" | "startsAt" | "imageUrl">;
+  event: Pick<
+    EventModel,
+    "code" | "name" | "venue" | "city" | "category" | "startsAt" | "imageUrl"
+  >;
 };
 
 function toBookingWithEvent(row: BookingWithEventRow): BookingWithEvent {

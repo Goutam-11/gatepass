@@ -56,6 +56,9 @@ model Event {
   code           String    @unique
   name           String
   venue          String
+  // The city is data, not decoration (D33): derived from the venue's last
+  // comma segment on create/update, and the column the public list filters on.
+  city           String    @db.VarChar(80)
   category       Category
   startsAt       DateTime  @map("starts_at") @db.Timestamptz(3)
   pricePaise     Int       @map("price_paise")
@@ -71,6 +74,7 @@ model Event {
 
   @@index([startsAt])
   @@index([category, startsAt])
+  @@index([city, startsAt])
   @@index([organizerId])
   @@map("events")
 }

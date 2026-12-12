@@ -3,6 +3,7 @@ import { DomainError } from "../lib/errors.js";
 import { normalizeEventCode } from "../lib/eventCode.js";
 import { MAX_TICKETS_PER_BOOKING } from "../lib/tickets.js";
 import { parsePageRequest } from "../lib/pagination.js";
+import { deriveCity, MAX_CITY_LENGTH } from "./city.js";
 import type { EventDraft, EventFilter, EventPatch, PageRequest } from "./types.js";
 
 export type ParsedEventQuery = { filter: EventFilter; page: PageRequest };
@@ -49,11 +50,15 @@ const CATEGORIES = [
  */
 export function assertEventCreate(raw: unknown, now: Date): EventDraft {
   const body = asRecord(raw);
+  const venue = requiredText(body.venue, "venue");
 
   return {
     code: normalizeEventCode(body.code),
     name: requiredText(body.name, "name"),
-    venue: requiredText(body.venue, "venue"),
+    venue,
+    // D33: never demanded. A city the caller sends wins; otherwise the venue's
+    // last segment supplies it, because `events.city` is NOT NULL.
+    city: optionalCity(body.city) ?? deriveCity(venue),
     category: requiredCategory(body.category),
     startsAt: futureInstant(body.startsAt, now),
     pricePaise: requiredPaise(body.pricePaise, "pricePaise"),
@@ -75,6 +80,12 @@ export function assertEventUpdate(raw: unknown, now: Date): EventPatch {
   if ("code" in body) patch.code = normalizeEventCode(body.code);
   if ("name" in body) patch.name = requiredText(body.name, "name");
   if ("venue" in body) patch.venue = requiredText(body.venue, "venue");
+  // A city the caller sends wins; a venue change without one keeps the city the
+  // row already has until the patch path learns to re-derive it.
+  if ("city" in body) {
+    const city = optionalCity(body.city);
+    if (city !== undefined) patch.city = city;
+  }
   if ("category" in body) patch.category = requiredCategory(body.category);
   if ("startsAt" in body) patch.startsAt = futureInstant(body.startsAt, now);
   if ("pricePaise" in body) patch.pricePaise = requiredPaise(body.pricePaise, "pricePaise");
@@ -249,6 +260,32 @@ function text(value: unknown): string | undefined {
 
   const trimmed = value.trim();
   return trimmed.length === 0 ? undefined : trimmed;
+}
+
+/**
+ * The city is derived, never demanded: a missing, empty or whitespace-only value
+ * means "work it out from the venue", exactly like the optional filters. A value
+ * that is present must fit the column.
+ */
+function optionalCity(value: unknown): string | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+
+  if (typeof value !== "string") {
+    throw invalid("city", "must be a string");
+  }
+
+  const trimmed = value.trim();
+  if (trimmed.length === 0) {
+    return undefined;
+  }
+
+  if (trimmed.length > MAX_CITY_LENGTH) {
+    throw invalid("city", `must be at most ${MAX_CITY_LENGTH} characters`);
+  }
+
+  return trimmed;
 }
 
 function optionalImageUrl(value: unknown): string | null {
