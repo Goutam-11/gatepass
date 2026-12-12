@@ -1,14 +1,27 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api/client";
-import type { BookingDto, EventDto } from "../../api/types";
+import type { BookingDto, BookingWithEvent, EventDto, Page } from "../../api/types";
 import { AuthProvider } from "../../auth/AuthContext";
 import { writeSession } from "../../auth/session";
 import { formatINR } from "../../lib/format";
 import { BookingPanel } from "./BookingPanel";
+
+/**
+ * The panel reads the viewer's own bookings with the existing bookings call;
+ * the mock keeps every spec off fetch and lets the existing-bookings states be
+ * driven from the test.
+ */
+const { mineMock } = vi.hoisted(() => ({
+  mineMock: vi.fn<(page: number, pageSize: number) => Promise<Page<BookingWithEvent>>>(),
+}));
+
+vi.mock("../../api/bookings", () => ({
+  bookingsApi: { mine: mineMock, cancel: vi.fn() },
+}));
 
 /**
  * A far-future instant keeps `isStarted` false and a 2020 instant keeps it
@@ -49,6 +62,24 @@ function makeBooking(tickets: number): BookingDto {
     bookedAt: "2026-12-12T08:00:00.000Z",
     cancelledAt: null,
   };
+}
+
+function makeExisting(overrides: Partial<BookingWithEvent> = {}): BookingWithEvent {
+  return {
+    ...makeBooking(overrides.tickets ?? 2),
+    ...overrides,
+    event: overrides.event ?? {
+      code: "GP-NEON",
+      name: "Neon Nights: Synthwave Live",
+      venue: "Jawahar Kala Kendra",
+      startsAt: FUTURE,
+      imageUrl: null,
+    },
+  };
+}
+
+function makeBookingsPage(data: BookingWithEvent[]): Page<BookingWithEvent> {
+  return { data, meta: { page: 1, pageSize: 48, total: data.length } };
 }
 
 function LocationProbe() {
@@ -102,6 +133,87 @@ function renderPanel(options: RenderOptions = {}) {
 function currentLocation(): string {
   return screen.getByTestId("location").textContent ?? "";
 }
+
+beforeEach(() => {
+  mineMock.mockReset();
+  mineMock.mockResolvedValue(makeBookingsPage([]));
+});
+
+describe("BookingPanel — the visitor's existing bookings", () => {
+  it("shows the confirmed count and a link, and still starts the stepper at one", async () => {
+    const user = userEvent.setup();
+    const book = vi.fn(async (tickets: number) => makeBooking(tickets));
+    mineMock.mockResolvedValue(
+      makeBookingsPage([makeExisting({ tickets: 2, totalPaise: 299_800 })]),
+    );
+    renderPanel({ book });
+
+    expect(
+      await screen.findByText("You already have 2 tickets for this event"),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/₹2,998 paid/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View in My bookings" })).toHaveAttribute(
+      "href",
+      "/bookings",
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent(/^1$/);
+    expect(screen.getByRole("button", { name: "Increase tickets" })).toBeEnabled();
+
+    await user.click(screen.getByRole("button", { name: "Confirm booking" }));
+    expect(book).toHaveBeenCalledWith(1);
+  });
+
+  it("adds up more than one confirmed booking for the same event", async () => {
+    mineMock.mockResolvedValue(
+      makeBookingsPage([
+        makeExisting({ id: "bkg_a", tickets: 2, totalPaise: 299_800 }),
+        makeExisting({ id: "bkg_b", tickets: 1, totalPaise: 149_900 }),
+      ]),
+    );
+    renderPanel();
+
+    expect(
+      await screen.findByText("You already have 3 tickets for this event"),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/₹4,497 paid/)).toBeInTheDocument();
+  });
+
+  it("ignores cancelled bookings for this event", async () => {
+    mineMock.mockResolvedValue(
+      makeBookingsPage([
+        makeExisting({ status: "cancelled", cancelledAt: "2026-12-12T09:00:00.000Z" }),
+      ]),
+    );
+    renderPanel();
+
+    await waitFor(() => expect(mineMock).toHaveBeenCalled());
+    expect(screen.queryByText(/You already have/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "View in My bookings" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("does not count a booking for another event", async () => {
+    mineMock.mockResolvedValue(
+      makeBookingsPage([makeExisting({ eventId: "evt_other", id: "bkg_other" })]),
+    );
+    renderPanel();
+
+    await waitFor(() => expect(mineMock).toHaveBeenCalled());
+    expect(screen.queryByText(/You already have/)).not.toBeInTheDocument();
+  });
+
+  it("asks for nothing and shows nothing while signed out", () => {
+    renderPanel({ signedIn: false });
+
+    expect(mineMock).not.toHaveBeenCalled();
+    expect(screen.queryByText(/You already have/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "View in My bookings" }),
+    ).not.toBeInTheDocument();
+  });
+});
 
 describe("BookingPanel — the ticket stepper", () => {
   it("starts at one ticket and never drops below it", async () => {
