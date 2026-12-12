@@ -10,6 +10,7 @@ import {
   type EventServiceDeps,
   type EventRepository,
   type PageRequest,
+  type PageWindow,
 } from "./types.js";
 import { clampPage, pageWindow } from "../lib/pagination.js";
 import {
@@ -71,9 +72,17 @@ export function createEventService({ events, clock }: EventServiceDeps): EventSe
       // The organizer console paginates but does not filter; past events stay visible.
       // An ADMIN can edit and delete any event (D11), so their console shows the
       // whole catalogue; an ORGANIZER (and a USER, who owns nothing) sees their own.
-      const scope = actor.role === "ADMIN" ? {} : { organizerId: actor.id };
+      const request = parseEventQuery(query).page;
 
-      return paginate(events, { filter: {}, ...scope }, parseEventQuery(query).page);
+      if (actor.role === "ADMIN") {
+        // Admin rows are labelled with the owner's address — the widening lives
+        // on this path only, so the public reads keep the plain `EventRecord`.
+        return paginate(events, { filter: {} }, request, (scoped, window) =>
+          events.pageWithOrganizer(scoped, window),
+        );
+      }
+
+      return paginate(events, { filter: {}, organizerId: actor.id }, request);
     },
 
     async get(id) {
@@ -173,6 +182,10 @@ function browse(
  * last page rather than an empty screen, and an empty result set still reports
  * page 1 so the meta object is always renderable.
  *
+ * The reader is a parameter because the admin console's page carries one extra
+ * joined field: the counting, clamping and overlap rules stay shared, and only
+ * the row read differs.
+ *
  * Two statements, so `total` can be a moment stale under a concurrent write.
  * That is inherent to offset pagination and harmless here: the worst case is a
  * page whose count is off by one until the next request.
@@ -181,10 +194,12 @@ async function paginate(
   events: EventRepository,
   query: EventQuery,
   request: PageRequest,
+  read: (query: EventQuery, window: PageWindow) => Promise<EventRecord[]> = (scoped, window) =>
+    events.page(scoped, window),
 ): Promise<EventPageResult> {
   const total = await events.count(query);
   const clamped = clampPage(request, total);
-  const data = await events.page(query, pageWindow(clamped));
+  const data = await read(query, pageWindow(clamped));
 
   return { data, meta: { ...clamped, total } };
 }

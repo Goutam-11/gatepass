@@ -577,7 +577,7 @@ describe("myEvents", () => {
     // The ADMIN can manage anyone's event (D11), so the console has to be able
     // to say whose it is; the uuid in `organizerId` is not a human answer.
     expect(rows.find((row) => row.code === "GP-ONE")?.organizerEmail).toBe("a@gatepass.test");
-    expect(rows.find((row) => row.code === "GP-TWO")?.organizerEmail).toBe("b@gatepass.test");
+    expect(rows.find((row) => row.code === "GP-THREE")?.organizerEmail).toBe("b@gatepass.test");
   });
 
   it("never puts an owner's address in an ORGANIZER's rows", async () => {

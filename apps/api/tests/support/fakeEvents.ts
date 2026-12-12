@@ -1,6 +1,7 @@
 import { deriveCity } from "../../src/events/city.js";
 import {
   DuplicateEventCodeError,
+  type AdminEventRecord,
   type EventQuery,
   type EventRecord,
   type EventRepository,
@@ -25,6 +26,15 @@ export class FakeEventRepository implements EventRepository {
   findByIdCalls = 0;
   /** Models the event having bookings: the delete then removes nothing. */
   blockedByBookings = false;
+  /**
+   * The join `pageWithOrganizer` performs: organizer id → the address stored on
+   * that user. Defaults mirror the accounts the route specs sign tokens for.
+   */
+  readonly organizerEmails = new Map<string, string>([
+    ["organizer-a", "a@gatepass.test"],
+    ["organizer-b", "b@gatepass.test"],
+    ["admin-1", "admin@gatepass.test"],
+  ]);
 
   private nextId = 1;
 
@@ -92,7 +102,22 @@ export class FakeEventRepository implements EventRepository {
     return this.matching(query).length;
   }
 
-  async page(query: EventQuery, { skip, take }: PageWindow): Promise<EventRecord[]> {
+  async page(query: EventQuery, window: PageWindow): Promise<EventRecord[]> {
+    return this.slicePage(query, window);
+  }
+
+  async pageWithOrganizer(query: EventQuery, window: PageWindow): Promise<AdminEventRecord[]> {
+    return this.slicePage(query, window).map((row) => ({
+      ...row,
+      // A real event's organizer always exists (the foreign key), and the seed
+      // users' addresses are in the map; the fallback only keeps a stray fixture
+      // from throwing inside the fake.
+      organizerEmail: this.organizerEmails.get(row.organizerId) ?? `${row.organizerId}@gatepass.test`,
+    }));
+  }
+
+  /** The ordering and window both read paths share: a page is one slice. */
+  private slicePage(query: EventQuery, { skip, take }: PageWindow): EventRecord[] {
     return this.matching(query)
       .sort((left, right) => left.startsAt.getTime() - right.startsAt.getTime())
       .slice(skip, skip + take);

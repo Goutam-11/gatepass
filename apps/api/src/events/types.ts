@@ -22,6 +22,13 @@ export type EventRecord = {
   updatedAt: Date;
 };
 
+/**
+ * The admin console's row: the event every other read returns, plus the owner's
+ * address. The widening is a separate type on purpose — `EventRecord` never
+ * gains the field, so the public reads cannot leak it by accident.
+ */
+export type AdminEventRecord = EventRecord & { organizerEmail: string };
+
 /** Validated create input: the only fields an organizer supplies. */
 export type EventDraft = {
   code: string;
@@ -97,6 +104,11 @@ export type EventRepository = {
   addSeats(id: string, seats: number): Promise<EventRecord | null>;
   count(query: EventQuery): Promise<number>;
   page(query: EventQuery, window: PageWindow): Promise<EventRecord[]>;
+  /**
+   * The same page with the owner's address joined in, for the admin console.
+   * One query, not a lookup per row; the ordering and pagination are the page's.
+   */
+  pageWithOrganizer(query: EventQuery, window: PageWindow): Promise<AdminEventRecord[]>;
 };
 
 export type EventServiceDeps = { events: EventRepository; clock: Clock };

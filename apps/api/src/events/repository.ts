@@ -4,6 +4,7 @@ import { isMissingRecord, isRefusedDelete, isUniqueViolation } from "../lib/pris
 import { buildEventWhere } from "./filter.js";
 import {
   DuplicateEventCodeError,
+  type AdminEventRecord,
   type EventRecord,
   type EventRepository,
   type NewEventRecord,
@@ -91,6 +92,21 @@ export function createEventRepository(prisma: PrismaHandle): EventRepository {
       });
 
       return rows.map(toRecord);
+    },
+
+    async pageWithOrganizer(query, { skip, take }): Promise<AdminEventRecord[]> {
+      const rows = await prisma.event.findMany({
+        where: buildEventWhere(query),
+        orderBy: ORDER_BY,
+        skip,
+        take,
+        // The admin console's label, joined once. The page is still one round
+        // trip and the ordering/pagination above are unchanged; a per-row lookup
+        // would be the N+1 this avoids.
+        include: { organizer: { select: { email: true } } },
+      });
+
+      return rows.map((row) => ({ ...toRecord(row), organizerEmail: row.organizer.email }));
     },
   };
 }
