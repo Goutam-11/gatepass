@@ -8,8 +8,10 @@ import {
 import { monthOf, todayKey, todayMonth, type Month } from "../features/bookings/calendar";
 import { istLocalToUtc } from "../features/organizer/istDateTime";
 import { formatIST } from "../lib/format";
+import { usePopoverPlacement } from "../lib/usePopoverPlacement";
 import { ChevronDownIcon } from "./icons";
 import { MonthCalendar } from "./MonthCalendar";
+import { popoverSideClass } from "./popoverSideClass";
 
 export type DateTimeFieldProps = {
   /** The control's accessible name, e.g. "Starts at (IST)". */
@@ -100,6 +102,7 @@ export function DateTimeField({
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const placement = usePopoverPlacement(triggerRef, dialogRef, open);
 
   const name = ariaLabel ?? label;
   const { day, hour, minute } = partsOf(value);
@@ -123,7 +126,7 @@ export function DateTimeField({
       return;
     }
 
-    dialogRef.current?.focus();
+    dialogRef.current?.focus({ preventScroll: true });
 
     function onPointerDown(event: PointerEvent): void {
       const target = event.target;
@@ -198,7 +201,8 @@ export function DateTimeField({
           aria-label={name === undefined ? "Date and time picker" : `${name} picker`}
           tabIndex={-1}
           onKeyDown={handleKeyDown}
-          className="absolute top-[calc(100%+0.375rem)] left-0 z-40 w-[18rem] max-w-[calc(100vw-2rem)] rounded-[var(--radius-card)] border border-line bg-surface p-3 shadow-lift"
+          style={{ maxHeight: placement.maxHeight }}
+          className={`absolute left-0 z-40 max-h-[calc(100dvh-2rem)] w-[18rem] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-[var(--radius-card)] border border-line bg-surface p-3 shadow-lift ${popoverSideClass(placement.side)}`}
         >
           <MonthCalendar
             value={day ?? ""}
@@ -213,7 +217,7 @@ export function DateTimeField({
               <div
                 role="group"
                 aria-label="Hour"
-                className="max-h-24 overflow-y-auto rounded-[0.4375rem] bg-surface-2 p-1"
+                className="max-h-32 overflow-y-auto rounded-[0.4375rem] bg-surface-2 p-1"
               >
                 {HOURS.map((slot) => (
                   <button
@@ -234,7 +238,7 @@ export function DateTimeField({
               <div
                 role="group"
                 aria-label="Minute"
-                className="max-h-24 overflow-y-auto rounded-[0.4375rem] bg-surface-2 p-1"
+                className="max-h-32 overflow-y-auto rounded-[0.4375rem] bg-surface-2 p-1"
               >
                 {minuteChoices(minute).map((slot) => (
                   <button

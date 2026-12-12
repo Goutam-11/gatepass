@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { usePopoverPlacement } from "../lib/usePopoverPlacement";
 import { CheckIcon, ChevronDownIcon } from "./icons";
+import { popoverSideClass } from "./popoverSideClass";
 
 export type FilterMenuOption = {
   readonly value: string;
@@ -37,6 +39,7 @@ export function FilterMenu({ label, value, options, onChange }: FilterMenuProps)
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listboxRef = useRef<HTMLUListElement>(null);
+  const placement = usePopoverPlacement(triggerRef, listboxRef, open);
 
   const selectedIndex = Math.max(
     0,
@@ -62,7 +65,7 @@ export function FilterMenu({ label, value, options, onChange }: FilterMenuProps)
       return;
     }
 
-    listboxRef.current?.focus();
+    listboxRef.current?.focus({ preventScroll: true });
 
     function onPointerDown(event: PointerEvent): void {
       const target = event.target;
@@ -155,7 +158,8 @@ export function FilterMenu({ label, value, options, onChange }: FilterMenuProps)
           tabIndex={-1}
           aria-activedescendant={optionId(activeIndex)}
           onKeyDown={handleKeyDown}
-          className="absolute top-[calc(100%+0.375rem)] left-0 z-40 min-w-[11rem] max-w-[calc(100vw-2rem)] rounded-[var(--radius-control)] border border-line bg-surface p-1 shadow-lift sm:left-auto sm:right-0"
+          style={{ maxHeight: placement.maxHeight }}
+          className={`absolute left-0 z-40 max-h-[calc(100dvh-2rem)] min-w-[11rem] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-[var(--radius-control)] border border-line bg-surface p-1 shadow-lift sm:left-auto sm:right-0 ${popoverSideClass(placement.side)}`}
         >
           {options.map((option, index) => (
             <li

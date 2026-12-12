@@ -7,8 +7,10 @@ import {
 } from "react";
 import { monthOf, todayMonth, type Month } from "../features/bookings/calendar";
 import { formatShortDate } from "../lib/format";
+import { usePopoverPlacement } from "../lib/usePopoverPlacement";
 import { ChevronDownIcon } from "./icons";
 import { MonthCalendar } from "./MonthCalendar";
+import { popoverSideClass } from "./popoverSideClass";
 
 export type DateFieldProps = {
   /** Visible chip text, e.g. "From". */
@@ -44,6 +46,7 @@ export function DateField({ label, ariaLabel = label, value, onChange }: DateFie
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const placement = usePopoverPlacement(triggerRef, dialogRef, open);
 
   function close(focusTrigger: boolean): void {
     setOpen(false);
@@ -62,7 +65,7 @@ export function DateField({ label, ariaLabel = label, value, onChange }: DateFie
       return;
     }
 
-    dialogRef.current?.focus();
+    dialogRef.current?.focus({ preventScroll: true });
 
     function onPointerDown(event: PointerEvent): void {
       const target = event.target;
@@ -126,7 +129,8 @@ export function DateField({ label, ariaLabel = label, value, onChange }: DateFie
           aria-label={`${ariaLabel} calendar`}
           tabIndex={-1}
           onKeyDown={handleKeyDown}
-          className="absolute top-[calc(100%+0.375rem)] left-0 z-40 w-[17.5rem] max-w-[calc(100vw-2rem)] rounded-[var(--radius-card)] border border-line bg-surface p-3 shadow-lift sm:left-auto sm:right-0"
+          style={{ maxHeight: placement.maxHeight }}
+          className={`absolute left-0 z-40 max-h-[calc(100dvh-2rem)] w-[17.5rem] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-[var(--radius-card)] border border-line bg-surface p-3 shadow-lift sm:left-auto sm:right-0 ${popoverSideClass(placement.side)}`}
         >
           <MonthCalendar
             value={value}

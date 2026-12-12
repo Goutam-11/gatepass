@@ -5,7 +5,9 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
+import { usePopoverPlacement } from "../lib/usePopoverPlacement";
 import { CheckIcon, ChevronDownIcon } from "./icons";
+import { popoverSideClass } from "./popoverSideClass";
 
 export type SelectOption = {
   readonly value: string;
@@ -62,6 +64,7 @@ export function SelectField({
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listboxRef = useRef<HTMLUListElement>(null);
+  const placement = usePopoverPlacement(triggerRef, listboxRef, open);
 
   const name = ariaLabel ?? label;
   const selectedIndex = Math.max(
@@ -88,7 +91,7 @@ export function SelectField({
       return;
     }
 
-    listboxRef.current?.focus();
+    listboxRef.current?.focus({ preventScroll: true });
 
     function onPointerDown(event: PointerEvent): void {
       const target = event.target;
@@ -187,7 +190,8 @@ export function SelectField({
           tabIndex={-1}
           aria-activedescendant={optionId(activeIndex)}
           onKeyDown={handleKeyDown}
-          className="absolute top-[calc(100%+0.375rem)] left-0 z-40 max-h-[16rem] w-full min-w-[7rem] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-[var(--radius-control)] border border-line bg-surface p-1 shadow-lift"
+          style={{ maxHeight: placement.maxHeight }}
+          className={`absolute left-0 z-40 max-h-[calc(100dvh-2rem)] w-full min-w-[7rem] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-[var(--radius-control)] border border-line bg-surface p-1 shadow-lift ${popoverSideClass(placement.side)}`}
         >
           {options.map((option, index) => (
             <li
