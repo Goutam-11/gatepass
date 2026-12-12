@@ -1,0 +1,106 @@
+import { describe, expect, it } from "vitest";
+import { bookSeats } from "../../src/bookings/booking.sql.js";
+import type { PrismaHandle } from "../../src/db/client.js";
+
+const EVENT_ID = "8f14e45f-ceea-467f-a1b2-3a1f0f0c9d21";
+const USER_ID = "0d5c1b7a-9f2e-4b1a-8a55-6f3d9c2e7b10";
+const NOW = new Date("2026-12-12T09:00:00.000Z");
+
+type RawRow = Record<string, unknown>;
+
+function prismaReturning(rows: RawRow[]): {
+  prisma: PrismaHandle;
+  calls: { sql: string; params: unknown[] }[];
+} {
+  const calls: { sql: string; params: unknown[] }[] = [];
+
+  const prisma = {
+    $queryRaw: (strings: TemplateStringsArray, ...params: unknown[]) => {
+      calls.push({ sql: strings.join("$?"), params });
+      return Promise.resolve(rows);
+    },
+    // The HTTP adapter cannot open an interactive transaction: reaching for one
+    // would be a design failure, so it throws here.
+    $transaction: () => {
+      throw new Error("the HTTP adapter cannot open an interactive transaction");
+    },
+  } as unknown as PrismaHandle;
+
+  return { prisma, calls };
+}
+
+const bookedRow: RawRow = {
+  id: "b3c9d0a1-77e2-4f18-9c33-2a5f8e1d4b66",
+  event_id: EVENT_ID,
+  code: "GP-NEON-NIGHTS",
+  user_id: USER_ID,
+  tickets: 2,
+  total_paise: 299800,
+  status: "confirmed",
+  booked_at: "2026-12-12 09:00:00.123+00",
+  cancelled_at: null,
+};
+
+describe("bookSeats", () => {
+  it("decrements and inserts in a single statement, with no transaction", async () => {
+    const { prisma, calls } = prismaReturning([bookedRow]);
+
+    await bookSeats(prisma, { eventId: EVENT_ID, userId: USER_ID, tickets: 2, now: NOW });
+
+    expect(calls).toHaveLength(1);
+  });
+
+  it("guards the decrement with the bookable event and the available seats", async () => {
+    const { prisma, calls } = prismaReturning([bookedRow]);
+
+    await bookSeats(prisma, { eventId: EVENT_ID, userId: USER_ID, tickets: 2, now: NOW });
+
+    const sql = calls[0]?.sql ?? "";
+    expect(sql).toMatch(/UPDATE\s+events/i);
+    expect(sql).toMatch(/seats_available\s*=\s*seats_available\s*-/i);
+    expect(sql).toMatch(/seats_available\s*>=\s*\$\?/i);
+    expect(sql).toMatch(/starts_at\s*>\s*\$\?/i);
+    expect(sql).toMatch(/INSERT\s+INTO\s+bookings/i);
+    expect(sql).toMatch(/price_paise\s*\*\s*\$\?/i);
+    // A parameterised statement binds each value where it is used; the count is
+    // an implementation detail, but the values it binds are the contract.
+    const params = calls[0]?.params ?? [];
+    expect(params).toContain(EVENT_ID);
+    expect(params).toContain(USER_ID);
+    expect(params).toContain(2);
+    expect(params.some((value) => value instanceof Date && value.getTime() === NOW.getTime())).toBe(
+      true,
+    );
+  });
+
+  it("maps the database row into the API booking", async () => {
+    const { prisma } = prismaReturning([bookedRow]);
+
+    const booking = await bookSeats(prisma, {
+      eventId: EVENT_ID,
+      userId: USER_ID,
+      tickets: 2,
+      now: NOW,
+    });
+
+    expect(booking).toEqual({
+      id: "b3c9d0a1-77e2-4f18-9c33-2a5f8e1d4b66",
+      eventId: EVENT_ID,
+      eventCode: "GP-NEON-NIGHTS",
+      userId: USER_ID,
+      tickets: 2,
+      totalPaise: 299800,
+      status: "confirmed",
+      bookedAt: new Date("2026-12-12T09:00:00.123Z"),
+      cancelledAt: null,
+    });
+  });
+
+  it("answers null when the statement matched no bookable row", async () => {
+    const { prisma } = prismaReturning([]);
+
+    await expect(
+      bookSeats(prisma, { eventId: EVENT_ID, userId: USER_ID, tickets: 2, now: NOW }),
+    ).resolves.toBeNull();
+  });
+});
