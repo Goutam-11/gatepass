@@ -224,6 +224,18 @@ describe("POST /api/events", () => {
     expect(result.status).toBe(201);
     expect(result.body).toMatchObject({ organizerId: "admin-1" });
   });
+
+  it("returns the event's city on the created row, with no token for it", async () => {
+    const result = await call("POST", "/api/events", {
+      token: tokenOrganizerA,
+      body: createBody({ code: "GP-CITY-ONE", city: "Udaipur" }),
+    });
+
+    // The city is data the dashboard filters on, so it has to survive the
+    // validation → persistence → response path, not just exist in the schema.
+    expect(result.status).toBe(201);
+    expect(result.body).toMatchObject({ code: "GP-CITY-ONE", city: "Udaipur" });
+  });
 });
 
 describe("GET /api/events", () => {

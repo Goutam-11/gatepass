@@ -172,6 +172,7 @@ describe("countByUser and pageByUser", () => {
       code: "GP-NEON-NIGHTS",
       name: "Neon Nights: Synthwave Live",
       venue: "Jawahar Kala Kendra, Jaipur",
+      city: "Jaipur",
       category: "concert",
       startsAt: new Date("2027-02-14T13:30:00.000Z"),
       imageUrl: null,
@@ -213,8 +214,9 @@ describe("countByUser and pageByUser", () => {
       orderBy: [{ bookedAt: "desc" }, { id: "asc" }],
       skip: 12,
       take: 12,
-      // The ticket renders its category colour from this one field.
-      include: { event: { select: { category: true } } },
+      // The ticket renders its category colour from this one field, and the
+      // city the event belongs to from the column beside it.
+      include: { event: { select: { category: true, city: true } } },
     });
   });
 
@@ -234,6 +236,7 @@ describe("countByUser and pageByUser", () => {
         code: "GP-NEON-NIGHTS",
         name: "Neon Nights: Synthwave Live",
         venue: "Jawahar Kala Kendra, Jaipur",
+        city: "Jaipur",
         category: "concert",
         startsAt: new Date("2027-02-14T13:30:00.000Z"),
         imageUrl: null,

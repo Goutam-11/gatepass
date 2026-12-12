@@ -45,6 +45,41 @@ const uniqueViolation = (code: string) =>
     meta: { target: ["code"] },
   });
 
+/** One row exactly as the generated model returns it, city included. */
+const STORED_ROW = {
+  id: "8f14e45f-ceea-467f-a1b2-3a1f0f0c9d21",
+  code: "GP-NEON-NIGHTS",
+  name: "Neon Nights: Synthwave Live",
+  venue: "Jawahar Kala Kendra, Jaipur",
+  city: "Jaipur",
+  category: "concert",
+  startsAt: new Date("2027-02-14T13:30:00.000Z"),
+  pricePaise: 149900,
+  currency: "INR",
+  imageUrl: null,
+  seatsTotal: 240,
+  seatsAvailable: 37,
+  organizerId: "organizer-a",
+  createdAt: new Date("2026-12-11T12:00:00.000Z"),
+  updatedAt: new Date("2026-12-11T12:00:00.000Z"),
+};
+
+describe("createEventRepository().findById", () => {
+  it("maps the stored city onto the record the API returns", async () => {
+    const prisma = {
+      event: {
+        findUnique: () => Promise.resolve(STORED_ROW),
+      },
+    } as unknown as PrismaHandle;
+
+    const record = await createEventRepository(prisma).findById(STORED_ROW.id);
+
+    // The adapter destructures the row field by field: a column it does not name
+    // is silently dropped, so the DTO would lose the city the migration added.
+    expect(record).toMatchObject({ id: STORED_ROW.id, city: "Jaipur" });
+  });
+});
+
 const NEW_EVENT = {
   code: "GP-NEON-NIGHTS",
   name: "Neon Nights: Synthwave Live",
