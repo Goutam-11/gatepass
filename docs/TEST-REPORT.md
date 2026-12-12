@@ -18,6 +18,7 @@ from a previous report or from `docs/HANDOFF.md`.
 | Vite | 8.4.2 |
 | Wrangler | 4.173.1 |
 | Deployed Worker | `https://gatepass.goutamkumar-sharmq.workers.dev` |
+| Deployed Worker version | `428bb2f8-d2dd-44b8-be46-30ee25a66201`, created `2026-12-12T18:31:18.312Z`, 100% of traffic — verified on 2026-12-13 with `wrangler deployments list` |
 | Working directory for API tests | `apps/api` |
 | Working directory for web tests and build | repo root / `apps/web` |
 

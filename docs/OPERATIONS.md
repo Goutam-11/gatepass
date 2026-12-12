@@ -436,10 +436,10 @@ when something fails.
 
 - `rate_limit_windows` pruning is not scheduled.
 - Neon password rotation is deferred by the owner
-  (`decisions/phase-6-bookings.md`).
+  (`decisions/phase-6-bookings.md`). Worth raising: one early session's log
+  contained a live Neon password, which is redacted in `prompts/` (§ the
+  redaction table in `prompts/README.md`) — rotate it if the harness store was
+  ever shared outside this machine.
 - No CI workflow or integration suite is committed at `04ea870`, so the database
   side is exercised by the deploy and the Bruno collection rather than by a
   pipeline (see `docs/TESTING.md` §7).
-- The Worker version currently serving traffic was not re-queried for this
-  document; `docs/HANDOFF.md` records `428bb2f8-…`, which is not independently
-  confirmed here.
