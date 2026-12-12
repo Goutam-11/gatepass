@@ -125,6 +125,7 @@ beforeEach(() => {
   events.createCalls = 0;
   events.updateCalls = 0;
   events.addSeatsCalls = 0;
+  events.findByIdCalls = 0;
   events.blockedByBookings = false;
 
   eventA = events.seed({
@@ -373,6 +374,19 @@ describe("GET /api/events/:id", () => {
     expect(result.body).toEqual({
       error: { code: "NOT_FOUND", message: "No such event." },
     });
+  });
+
+  it("answers 404 for a malformed id without reaching the store", async () => {
+    const result = await call("GET", "/api/events/does-not-exist");
+
+    expect(result.status).toBe(404);
+    expect(result.body).toEqual({
+      error: { code: "NOT_FOUND", message: "No such event." },
+    });
+    // The deployed Worker answered this path with a 500 INTERNAL_ERROR: the
+    // non-uuid reached Postgres and the driver raised before findById could
+    // return null. The fake answered null, which is why the unit suite missed it.
+    expect(events.findByIdCalls).toBe(0);
   });
 
   it("still returns a sold-out event: the seat count is the reader's business", async () => {

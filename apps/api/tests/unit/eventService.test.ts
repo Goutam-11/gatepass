@@ -512,10 +512,23 @@ describe("getEvent", () => {
   it("answers 404 for an unknown id", async () => {
     const { service } = setup();
 
-    const error = await rejection(service.get("event-404"));
+    const error = await rejection(service.get("11111111-1111-4111-8111-111111111111"));
 
     expect(error).toMatchObject({ code: "NOT_FOUND", status: 404 });
     expect(error.message).toBe("No such event.");
+  });
+
+  it("answers 404 for a malformed id without asking the store", async () => {
+    const { events, service } = setup();
+
+    // The deployed Worker answered this with a 500: a non-uuid went to Postgres
+    // as a `uuid` parameter, the driver raised a cast error before findById
+    // could return null, and the generic 500 handler swallowed it.
+    const error = await rejection(service.get("does-not-exist"));
+
+    expect(error).toMatchObject({ code: "NOT_FOUND", status: 404 });
+    expect(error.message).toBe("No such event.");
+    expect(events.findByIdCalls).toBe(0);
   });
 
   it("reads a past event too, because reading one event is not the upcoming list", async () => {

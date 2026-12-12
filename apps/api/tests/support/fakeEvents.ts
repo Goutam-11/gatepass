@@ -20,6 +20,8 @@ export class FakeEventRepository implements EventRepository {
   createCalls = 0;
   updateCalls = 0;
   addSeatsCalls = 0;
+  /** Counts reads so a test can prove a request was refused before the store. */
+  findByIdCalls = 0;
   /** Models the event having bookings: the delete then removes nothing. */
   blockedByBookings = false;
 
@@ -36,6 +38,7 @@ export class FakeEventRepository implements EventRepository {
   }
 
   async findById(id: string): Promise<EventRecord | null> {
+    this.findByIdCalls += 1;
     return this.rows.find((row) => row.id === id) ?? null;
   }
 
@@ -97,7 +100,7 @@ export class FakeEventRepository implements EventRepository {
   /** Test seam: inserts a row as if it had already been published. */
   seed(overrides: Partial<EventRecord> & { code: string }): EventRecord {
     const { code, ...rest } = overrides;
-    const id = rest.id ?? `event-${this.nextId++}`;
+    const id = rest.id ?? this.mintId();
 
     const row: EventRecord = {
       id,
@@ -125,7 +128,7 @@ export class FakeEventRepository implements EventRepository {
 
   private insert(input: NewEventRecord): EventRecord {
     const row: EventRecord = {
-      id: `event-${this.nextId}`,
+      id: this.mintId(),
       currency: "INR",
       seatsAvailable: input.seatsTotal,
       createdAt: CREATED_AT,
@@ -133,10 +136,20 @@ export class FakeEventRepository implements EventRepository {
       ...input,
     };
 
-    this.nextId += 1;
     this.rows.push(row);
 
     return row;
+  }
+
+  /**
+   * The database's ids are `uuid`; a fake that mints "event-1" would answer a
+   * lookup the real uuid column refuses, hiding exactly that defect. These are
+   * v4-shaped and deterministic so a failure stays reproducible.
+   */
+  private mintId(): string {
+    const id = `00000000-0000-4000-8000-${String(this.nextId).padStart(12, "0")}`;
+    this.nextId += 1;
+    return id;
   }
 
   private matching({ filter, upcomingAfter, organizerId }: EventQuery): EventRecord[] {
