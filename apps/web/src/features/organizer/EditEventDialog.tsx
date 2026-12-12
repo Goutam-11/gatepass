@@ -9,7 +9,12 @@ import {
   type EventDto,
   type EventUpdateInput,
 } from "../../api/types";
-import { GENERIC_FAILURE, sharedFailure, type ActionFailure } from "./actionFailures";
+import {
+  GENERIC_FAILURE,
+  isNotFound,
+  sharedFailure,
+  type ActionFailure,
+} from "./actionFailures";
 import { DialogShell } from "./DialogShell";
 import { Field } from "./Field";
 import { istLocalToUtc, utcToIstLocal } from "./istDateTime";
@@ -110,7 +115,7 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
 
       // A vanished event cannot be edited again; the list behind the dialog
       // must stop offering it.
-      if (failure instanceof ApiError && failure.status === 404) {
+      if (isNotFound(failure)) {
         await invalidateEventLists(queryClient);
       }
 

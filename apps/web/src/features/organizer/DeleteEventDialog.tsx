@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api/client";
 import { eventsApi } from "../../api/gateway";
 import type { EventDto } from "../../api/types";
-import { GENERIC_FAILURE, sharedFailure } from "./actionFailures";
+import { GENERIC_FAILURE, isNotFound, sharedFailure } from "./actionFailures";
 import { DialogShell } from "./DialogShell";
 import { invalidateEventLists } from "./queries";
 
@@ -39,7 +39,7 @@ export function DeleteEventDialog({ event, onClose, onDeleted }: DeleteEventDial
     } catch (failure) {
       // A row the server no longer has is not a failure the organizer can act
       // on: it is the delete they asked for, already done.
-      if (failure instanceof ApiError && failure.status === 404) {
+      if (isNotFound(failure)) {
         await invalidateEventLists(queryClient);
         onDeleted(event.code);
         return;

@@ -1,9 +1,13 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ApiError } from "../../api/client";
 import { eventsApi } from "../../api/gateway";
 import type { EventDto } from "../../api/types";
-import { GENERIC_FAILURE, sharedFailure, type ActionFailure } from "./actionFailures";
+import {
+  GENERIC_FAILURE,
+  isNotFound,
+  sharedFailure,
+  type ActionFailure,
+} from "./actionFailures";
 import { DialogShell } from "./DialogShell";
 import { Field } from "./Field";
 import { invalidateEventLists } from "./queries";
@@ -71,7 +75,7 @@ export function AddSeatsDialog({ event, onClose, onAdded }: AddSeatsDialogProps)
     } catch (failure) {
       const described = describeAddSeatsFailure(failure);
 
-      if (failure instanceof ApiError && failure.status === 404) {
+      if (isNotFound(failure)) {
         await invalidateEventLists(queryClient);
       }
 

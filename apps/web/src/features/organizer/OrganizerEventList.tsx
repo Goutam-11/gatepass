@@ -39,6 +39,14 @@ export function OrganizerEventList() {
     queryFn: () => eventsApi.mine({ pageSize: PAGE_SIZE }),
   });
 
+  /** Close the dialog and say what the write did, in the console's one voice. */
+  function finish(verb: string): (code: string) => void {
+    return (code) => {
+      setDialog(null);
+      setFeedback(`${verb} ${code}`);
+    };
+  }
+
   // The confirmation of a write sits above whichever state the list is in: a
   // delete can empty the list, and the organizer still needs to be told.
   const body = query.isPending ? (
@@ -99,10 +107,7 @@ export function OrganizerEventList() {
         <EditEventDialog
           event={dialog.event}
           onClose={() => setDialog(null)}
-          onUpdated={(code) => {
-            setDialog(null);
-            setFeedback(`Event updated. ${code}`);
-          }}
+          onUpdated={finish("Event updated.")}
         />
       )}
 
@@ -110,10 +115,7 @@ export function OrganizerEventList() {
         <AddSeatsDialog
           event={dialog.event}
           onClose={() => setDialog(null)}
-          onAdded={(code) => {
-            setDialog(null);
-            setFeedback(`Seats added. ${code}`);
-          }}
+          onAdded={finish("Seats added.")}
         />
       )}
 
@@ -121,10 +123,7 @@ export function OrganizerEventList() {
         <DeleteEventDialog
           event={dialog.event}
           onClose={() => setDialog(null)}
-          onDeleted={(code) => {
-            setDialog(null);
-            setFeedback(`Event deleted. ${code}`);
-          }}
+          onDeleted={finish("Event deleted.")}
         />
       )}
     </>

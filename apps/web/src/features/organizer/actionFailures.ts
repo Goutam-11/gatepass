@@ -30,3 +30,8 @@ export function sharedFailure(failure: unknown): ActionFailure | null {
 
   return null;
 }
+
+/** A row the API no longer has; each dialog decides what that means for it. */
+export function isNotFound(failure: unknown): boolean {
+  return failure instanceof ApiError && failure.status === 404;
+}
