@@ -40,6 +40,7 @@ Built for the **Incubyte Software Craftsperson Apprentice assessment** (`Event T
 | D28 | Pagination | Offset pagination: `page` (1-based) + `pageSize` (default 12, max 48), response envelope `{ data, meta: { page, pageSize, total } }`, both URL-synced. `pageSize` is 1–48 (unparseable or below 1 → 12, above 48 → 48); a page past the end clamps to the last page rather than 404 (amended in Phase 5) |
 | D29 | Rate limiting | Fixed window counted in **Postgres** (`rate_limit_windows`, single atomic upsert) behind a `RateLimiter` port: register `5/60 s` per IP, login `10/60 s` per IP. Was the Cloudflare binding, which counts per location and so cannot express a global budget; the adapter is kept, unwired |
 | D30 | Event photography | Organizer supplies `imageUrl` (https, ≤ 2048 chars); cards render it `object-cover` with a deterministic category-coloured placeholder when absent or broken. No upload pipeline in v1 |
+| D31 | Event deletion | An event with **any** booking (confirmed or cancelled) cannot be deleted: `409 EVENT_HAS_BOOKINGS`. The check is a predicate inside the `DELETE` (`bookings: { none: {} }`), so a booking created in between still stops it. A `RESTRICT` FK plus `23503 → 409` is the recorded follow-up for the snapshot race |
 
 ---
 
@@ -109,6 +110,8 @@ incoming request (same origin)
 - `addSeats` — in `apps/api/src/events/repository.ts`, one Prisma `update` with `seatsTotal: { increment: n }` and `seatsAvailable: { increment: n }`.
 
 No other module issues `UPDATE events SET seats_available`. Event create sets both counters together; update cannot change `seatsTotal` at all (400, "use POST /api/events/:id/add-seats"), so inventory has one door. add-seats is typed rather than the raw `events/event.sql.ts` statement this section originally anticipated — a file Phase 5 did not need. One `UPDATE` still satisfies D13 and the CHECK constraint sees a single consistent row, while the typed client keeps row and date mapping; a raw path would hand-map `snake_case` rows and timestamp types, the class of fragility that produced the `23505` surprise in Phase 4. Any diff touching seat arithmetic outside those three statements is a review failure.
+
+The event delete does not write seats: it refuses with `409 EVENT_HAS_BOOKINGS` when any booking references the row (D31), so the `ON DELETE CASCADE` cannot erase a customer's record. The check is part of the `DELETE` predicate; the FK-level `RESTRICT` is the recorded follow-up for the narrow snapshot race.
 
 ### 3.4 Data flow (booking, the interesting one)
 
@@ -295,7 +298,7 @@ lookup by email → constant-time verify → on failure `401 INVALID_CREDENTIALS
 `USER → ORGANIZER`; already `ORGANIZER`/`ADMIN` returns `200` unchanged (idempotent); returns a fresh token because the role claim changed.
 
 **5.4 Create event** `POST /api/events` (auth + `ORGANIZER`|`ADMIN`)
-normalize code → check pattern → validate `startsAt` in the future, `pricePaise ≥ 0`, `seatsTotal ≥ 1` → insert with `seatsAvailable = seatsTotal`, `organizerId = actor.id` → `201`. Unique violation maps to `409 EVENT_CODE_TAKEN`.
+normalize code → check pattern → validate `startsAt` in the future, `0 ≤ pricePaise ≤ 214748364` (ten tickets must still fit `INTEGER`), `seatsTotal ≥ 1` → insert with `seatsAvailable = seatsTotal`, `organizerId = actor.id` → `201`. Unique violation maps to `409 EVENT_CODE_TAKEN`.
 
 **5.5 List upcoming** `GET /api/events`
 Public. `WHERE starts_at > now() ORDER BY starts_at ASC`, returned as `{ data, meta: { page, pageSize, total } }`; `pageSize` defaults to 12 and caps at 48, and a page past the end clamps to the last page. Sold-out events are included (the UI disables booking), so the dashboard is honest about availability. The list is the search with an empty filter (D18).
@@ -303,15 +306,16 @@ Public. `WHERE starts_at > now() ORDER BY starts_at ASC`, returned as `{ data, m
 **5.6 Search** `GET /api/events/search?q=&venue=&category=&from=&to=&minPrice=&maxPrice=`
 One parsed `EventFilter`; `q` → `name ILIKE %q% OR venue ILIKE %q%` with `%`, `_` and `\` escaped so the text is literal; `venue` → contains; `category` → equality; `from`/`to` → `starts_at` range, inclusive on both ends; `minPrice`/`maxPrice` → paise range, inclusive. Always composed with `starts_at > now()` and the same pagination envelope as the list (D18).
 
-**5.7 Book** — see §3.4. Success `201`, non-bookable `409 EVENT_NOT_BOOKABLE`, per-user cap `400 TICKET_LIMIT` (>10 per request).
+**5.7 Book** `POST /api/events/:id/book { tickets }` (auth, any role)
+validate `1 ≤ tickets ≤ 10` (`400 TICKET_INVALID_COUNT` for a nonsense count, `400 TICKET_LIMIT` above the cap) → one statement (`UPDATE … RETURNING` feeding `INSERT … SELECT`, §3.4), which snapshots `total_paise = price_paise × tickets` → `201`. No row — missing event, started event, or not enough seats — → `409 EVENT_NOT_BOOKABLE`. Twenty attempts per user per minute, then `429 RATE_LIMITED` with `Retry-After: 60`.
 
 **5.8 Cancel** `POST /api/bookings/:id/cancel` (auth, owner only)
-one statement: mark cancelled where `id = $1 AND user_id = $2 AND status = 'confirmed' AND (SELECT starts_at FROM events WHERE id = event_id) > $now`; the CTE then adds `tickets` back to `seats_available`. `0 rows` → `409 NOT_CANCELLABLE` (already cancelled, started, or not yours). Double-cancel cannot double-credit seats because the `status = 'confirmed'` predicate is inside the same statement.
+one statement: mark cancelled where `id = $1 AND user_id = $2 AND status = 'confirmed' AND EXISTS (SELECT 1 FROM events WHERE events.id = bookings.event_id AND starts_at > $now)`; the CTE then adds `tickets` back to `seats_available`. `0 rows` → `409 NOT_CANCELLABLE` for all four causes — already cancelled, started, not yours, unknown — because confirming which ids exist would be an oracle. Double-cancel cannot double-credit seats because the `status = 'confirmed'` predicate is inside the same statement. A path parameter that is not a uuid is refused with the same `409`, not sent to the driver.
 
 **5.9 Add seats** `POST /api/events/:id/add-seats { seats }` (auth, owner or admin)
-`UPDATE … SET seats_total = seats_total + $n, seats_available = seats_available + $n WHERE id = $id` — one statement, so the CHECK constraint holds.
+`UPDATE … SET seats_total = seats_total + $n, seats_available = seats_available + $n WHERE id = $id` — one statement, so the CHECK constraint holds; at most 10 000 seats per request.
 
-**5.10 My bookings** `GET /api/bookings/me` (auth) — bookings joined to their event, newest first. Organizer view: `GET /api/events/mine`.
+**5.10 My bookings** `GET /api/bookings/me` (auth) — the caller's bookings, newest first (`bookedAt desc, id asc`), each carrying its event (`code`, `name`, `venue`, `startsAt`, `imageUrl`) from one include; the same `{ data, meta }` envelope and page reader as the event lists (D28). Organizer view: `GET /api/events/mine`.
 
 ---
 
@@ -434,7 +438,7 @@ Cards lead with `imageUrl` at a 16:9 fixed ratio (`object-cover`, `aspect-video`
 | **3. Schema & repository** | Prisma schema, migration, constraints, repository + integration tests on a Neon schema | Schema + initial migration committed; DDL applied to `production` via the Neon MCP (`prepare` → verify → `complete`) because this machine cannot resolve `*.aws.neon.tech`, and `_prisma_migrations` was written to match (checksum `74f57ffa…`, 20 steps) so `migrate deploy` stays consistent. **Next:** repository + integration specs, with the `test` branch migrated by CI |
 | **4. Auth** | Register, login, become-organizer, guards, rate limiting | ✅ register `201`, duplicate `409`, login `200`, wrong password `401`, weak password `400`, missing/bad token `401`, become-organizer `200` with a fresh `ORGANIZER` token, and the 6th registration in a minute `429` with `Retry-After: 60` — all verified against the live Worker |
 | **5. Events** | CRUD, ownership, search filters, `mine`, pagination | ✅ **Done 2026-12-11** — organizer B gets `403` on organizer A's event for update, add-seats and delete, and the event is byte-identical afterwards; all seven filters verified independently and combined; a case-only duplicate code returns `409 EVENT_CODE_TAKEN`; the independent verifier's four findings all fixed, including the public unauthenticated int4 `500` and the unstable page order; 261 tests in 22 files, `tsc` clean; live curl matrix 63/63; Bruno 46 requests / 133 tests, twice, catalogue 4 before and 4 after |
-| **6. Bookings** | `bookSeats`, `cancelBooking`, `add-seats`, `me` | Parallel double-book for the last seat yields exactly one `201`; double-cancel cannot inflate seats |
+| **6. Bookings** | `bookSeats`, `cancelBooking`, `me`, event-delete rule | ✅ **Done 2026-12-12** — 24 concurrent bookings across two users against a 2-seat event yielded exactly two `201`, seats `0/2` and matching rows; eight parallel bookings for a one-seat event yielded exactly one `201`; double-cancel restored the seat once; the 21st attempt in a minute got `429` with `Retry-After: 60`; 318 tests in 26 files, `tsc` clean; Bruno 68 requests / 193 tests; the delete-vs-book snapshot race is recorded as an open limitation with its FK `RESTRICT` fix |
 | **7. SPA core** | Router, auth shell, dashboard, URL-synced filters, booking modal | Sold-out and started events are unbookable in the UI; filter state survives a page reload |
 | **8. SPA rest** | My bookings, organizer console, role-gated routes | Full journey from register → become organizer → create → book → cancel in one browser session |
 | **9. Finish** | Design pass (`opendesign`), a11y sweep, README, screenshots, test report, `prompts/` audit | README setup works from a clean clone; every deliverable in §10 present |
@@ -446,7 +450,7 @@ Cards lead with `imageUrl` at a 16:9 fixed ratio (`object-cover`, `aspect-video`
 | Question | Default the agent will take |
 | --- | --- |
 | Pagination page size | Default 12, max 48; `pageSize` 1–48 (unparseable or below 1 → 12, above 48 → 48), and a `page` past the end clamps to the last page |
-| Rate limiter thresholds | login 10/60 s per IP, register 5/60 s per IP, book 20/60 s per user; a `429` carries `Retry-After` |
+| Rate limiter thresholds | login 10/60 s per IP, register 5/60 s per IP, book 20/60 s per user, charged per attempt (valid or not) and mounted after authentication; a `429` carries `Retry-After` |
 | Placeholder palette | One Tailwind gradient per category; no third-party image services, no stock photography in the repo |
 | Search result pagination | Superseded the old hard `LIMIT 100`: count and page share one predicate, and every list/search response is one `page`/`pageSize` window of that predicate. A trigram index is the next step when `q` stops being fast |
 | Toast/notification library | `sonner` |

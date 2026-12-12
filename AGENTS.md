@@ -13,9 +13,10 @@ Public repo: `https://github.com/Goutam-11/gatepass` · Deployed API: `https://g
 | Phase | State |
 | --- | --- |
 | 0 Foundation, 1 platform spike, 2 domain, 3 schema, 4 auth, 4b rate limiting | **done** |
-| 5 Events CRUD + ownership + search + pagination | **done** (261 tests total) |
-| 6 Bookings (atomic seat CTE) | next |
-| 7–9 SPA, design pass, submission artifacts | planned |
+| 5 Events CRUD + ownership + search + pagination | **done** |
+| 6 Bookings (atomic seat CTE, event-delete rule) | **done** (318 tests total) |
+| 7 SPA core | next |
+| 8–9 SPA rest, design pass, submission artifacts | planned |
 
 ## Stack
 
@@ -54,7 +55,7 @@ cd gatepass-api && npm_config_cache="$PWD/../.npm-cache" npx --yes @usebruno/cli
 - `$HOME` is read-only: npm needs `--cache "$PWD/.npm-cache"`, wrangler needs `XDG_CONFIG_HOME="$PWD/.wrangler-home"`.
 - `apps/api/.env` (gitignored) holds `DATABASE_URL` (pooled), `DIRECT_URL` (unpooled, migrations only) and `JWT_SECRET`. `.dev.vars` mirrors the first and third for `wrangler dev`. **Never read, print or commit these.**
 - Worker secrets are set with `wrangler secret put DATABASE_URL` / `JWT_SECRET`.
-- DNS for `*.aws.neon.tech` was broken via the ISP resolver; fixed with `resolvectl dns wlp2s0 1.1.1.1 8.8.8.8`. If `prisma migrate` reports `P1001` or `fetch failed`, check DNS before suspecting the database.
+- DNS for `*.aws.neon.tech` is unreliable on this machine: it was fixed once with `resolvectl dns wlp2s0 1.1.1.1 8.8.8.8`, then failed again (Phase 6, `scripts/db-probe.mjs` → `fetch failed`). So `prisma migrate` cannot be relied on locally; the fallback is the Neon MCP (`prepare` → verify → `complete`) **with the `_prisma_migrations` ledger row written by hand**, or the change waits for CI. If `migrate` reports `P1001` or `fetch failed`, check DNS before suspecting the database.
 
 ## Conventions
 
@@ -62,7 +63,7 @@ cd gatepass-api && npm_config_cache="$PWD/../.npm-cache" npx --yes @usebruno/cli
 - **Conventional Commits**, and every AI-assisted commit ends with two blank lines then a trailer naming the tool actually used:
   `Co-authored-by: DeepSeek <noreply@deepseek.com>`
 - **One behaviour per cycle.** If a test reveals the spec is wrong, fix the spec in its own `test:` commit and say so in the message.
-- **Decisions are written, not remembered.** `docs/PLAN.md` holds the decision table (D1–D30) and is the contract; `decisions/*.md` holds the per-phase narrative including what went wrong. Changing a decision means amending the table in the same commit.
+- **Decisions are written, not remembered.** `docs/PLAN.md` holds the decision table (D1–D31) and is the contract; `decisions/*.md` holds the per-phase narrative including what went wrong. Changing a decision means amending the table in the same commit.
 - **Git hygiene.** `git add <explicit paths>`, never `git add -A`. If `.git/index.lock` exists, wait and retry.
 - **Errors.** Domain failures are `DomainError(code, message, status, fields?)` mapped to `{ error: { code, message, fields? } }`. Unexpected errors return a generic 500 — **never** echo `error.message`, drivers embed connection strings.
 
@@ -79,7 +80,7 @@ cd gatepass-api && npm_config_cache="$PWD/../.npm-cache" npx --yes @usebruno/cli
 
 ## Rate limiting
 
-Register `5/60 s` per IP, login `10/60 s` per IP, counted in Postgres, fail-open if the counter is unreachable. **Failed registrations are charged before validation**, so the Bruno collection's four register-family requests (register, duplicate, weak password, second organizer) spend 4 of the 5 budget per run; a second run within a minute gets a legitimate `429`, and the IDOR requests then fail as `401` because the second organizer never got a token.
+Register `5/60 s` per IP, login `10/60 s` per IP, counted in Postgres, fail-open if the counter is unreachable. **Failed registrations are charged before validation**, so the Bruno collection's four register-family requests (register, duplicate, weak password, second organizer) spend 4 of the 5 budget per run; a second run within a minute gets a legitimate `429`, and the IDOR requests then fail as `401` because the second organizer never got a token. Booking is `20/60 s` per verified user, charged per attempt (a refused booking still spends one).
 
 ## API collection
 

@@ -15,6 +15,7 @@ The point is not a highlight reel. Two of the most useful entries here are a tes
 | 4 | [Authentication](phase-4-authentication.md) | done |
 | 4b | [Rate limiting](phase-4b-rate-limiting.md) | done |
 | 5 | [Events](phase-5-events.md) | done |
+| 6 | [Bookings](phase-6-bookings.md) | done |
 | — | [Tooling: Bruno collection](tooling-api-collection.md) | done |
 
 ## Conventions used in these records

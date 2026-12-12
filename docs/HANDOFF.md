@@ -6,48 +6,50 @@ Everything below is what a fresh agent needs. `AGENTS.md` at the repo root is th
 
 | Item | Value |
 | --- | --- |
-| Repo | `~/personal-projects/incubyte-assignment/gatepass` → `github.com/Goutam-11/gatepass` (public, 110 commits) |
+| Repo | `~/personal-projects/incubyte-assignment/gatepass` → `github.com/Goutam-11/gatepass` (public, 138 commits) |
 | Deployed API | `https://gatepass.goutamkumar-sharmq.workers.dev` |
-| Tests | **261 passing**, 22 files · `tsc --noEmit` clean |
-| Done | Phases 0–5: foundation, platform spike, domain rules, schema + migration, auth, rate limiting, events CRUD + ownership + search + pagination (independent verifier pass included) |
-| Next | **Phase 6 — bookings (atomic seat CTE), starting with the event-delete vs bookings decision** |
-| Bruno | `gatepass-api/` covers health, auth and events (46 requests, 133 tests, PASS, net-zero per run) |
+| Tests | **318 passing**, 26 files · `tsc --noEmit` clean |
+| Done | Phases 0–6: foundation, platform spike, domain rules, schema + migration, auth, rate limiting, events, bookings (booking, cancellation, `/me`, event-delete rule; verifier pass included) |
+| Next | **Phase 7 — SPA core: router, auth shell, dashboard, URL-synced filters, booking modal** |
+| Bruno | `gatepass-api/` covers health, auth, events and bookings (68 requests, 193 tests, PASS; one booked fixture left per run by design) |
 
 Open items carried forward:
 
+- **FK `RESTRICT` for `bookings_event_id_fkey`** — the top item. `DELETE /api/events/:id` refuses an event with any booking, but the `NOT EXISTS` is evaluated against the statement snapshot; a booking committed after that snapshot but before the delete's row lock would be invisible and the existing `ON DELETE CASCADE` would remove it. Fix: migrate the FK to `RESTRICT` and map SQLSTATE `23503` → `409 EVENT_HAS_BOOKINGS`. The CLI cannot apply migrations from this machine (Neon DNS is broken locally); the Phase 3 hand-ledger route is the fallback.
+- **Seed script (D19)** not written: one admin, one organizer, six demo events. The live catalogue holds **15 fixtures** (4 from Phase 5, 7 from the verifier, 4 from probes/collection). A booked event cannot be deleted, so runs accumulate; Phase 7 screenshots need the seed first.
+- **Integration tests in CI** not wired: `test` branch `br-restless-feather-bijfnvzm` exists and is empty by design. The parallel-booking race is the first spec that belongs there.
 - **Neon password rotation is deferred** by the owner. The Worker still authenticates with a credential that was exposed in an earlier session transcript. Rotation = console → Roles → `neondb_owner` → Reset password → update `apps/api/.env` → `wrangler secret put DATABASE_URL`.
-- **Seed script (D19)** not written: one admin, one organizer, six demo events. The live catalogue holds four events from the collection's two early runs; every run is now net-zero, and the seed replaces them in Phase 9.
-- **Integration tests in CI** not wired: `test` branch `br-restless-feather-bijfnvzm` exists and is empty by design.
 - **Documentation deliverables** (`README.md` at root, screenshots, `prompts/`, test report) belong to Phase 9.
-- **Event delete vs bookings is undecided.** `bookings.event_id` is `onDelete: Cascade`, so `DELETE /api/events/:id` will delete confirmed bookings once Phase 6 creates them. Decide in Phase 6: refuse the delete with `409`, or make the constraint restrictive and translate that to a domain error. The current behaviour is safe only because there are no bookings yet.
 
 ## The prompt for the next session
 
-> Continue building **Gatepass** at `~/personal-projects/incubyte-assignment/gatepass`. It is an event ticket booking system for the Incubyte assessment; phases 0–5 are complete and deployed, 261 tests pass, and the Bruno collection is green against production (46 requests, 133 tests).
+> Continue building **Gatepass** at `~/personal-projects/incubyte-assignment/gatepass`. It is an event ticket booking system for the Incubyte assessment; phases 0–6 are complete and deployed, 318 tests pass, and the Bruno collection is green against production (68 requests, 193 tests).
 >
-> **Read first, in this order:** `AGENTS.md`, `docs/PLAN.md` §1 (decision table), §3.3 (single-writer rule) and §5.7–5.10, then `decisions/phase-5-events.md`, `decisions/phase-4b-rate-limiting.md` and `decisions/phase-3-schema-and-migration.md`.
+> **Read first, in this order:** `AGENTS.md`, `docs/PLAN.md` §1 (decision table), §3.3 (single-writer rule), §7 (UI spec) and §9, then `decisions/phase-6-bookings.md`, `decisions/phase-5-events.md` and `decisions/tooling-api-collection.md`.
 >
-> **Decide first: may an event with confirmed bookings be deleted?** `bookings.event_id` is `onDelete: Cascade` today. Phase 5 has no bookings to protect, so this was recorded rather than fixed. Pick either a `409` refusal in the delete path or a restrictive constraint plus a domain error, write the decision into `docs/PLAN.md` §1/§3.3 and `decisions/phase-6-bookings.md`, and make the code match before writing the booking flows.
+> **Your task: Phase 7 — SPA core.** `apps/web/` is not built yet; D20 fixes the stack (Vite 8, React 19, TypeScript strict, Tailwind 4.3, React Router 8, TanStack Query 5). Build:
 >
-> **Your task: Phase 6 — Bookings.** `add-seats` already landed in Phase 5; §9's Phase 6 row is stale on that point. Implement, test-first, following the patterns in `apps/api/src/events/*` (routes → service → repository, `DomainError`, fake repositories):
+> 1. **Router + auth shell** — register, login, become-organizer; the JWT in `localStorage` (D7), attached to API calls; a `401` redirects to `/login?returnTo=<path>`; guarded routes.
+> 2. **Dashboard `/`** — event cards from `GET /api/events` with `imageUrl` and the deterministic category placeholder (D30); filters `q`, `venue`, `category`, `from`, `to`, `minPrice`, `maxPrice` plus `page`/`pageSize`, debounced and URL-synced (D21); the states in §7.5, including sold out, started, empty and error.
+> 3. **Booking modal** — ticket stepper capped at `min(10, seatsAvailable)`, live total in paise, server `409 EVENT_NOT_BOOKABLE` rendered inline, success state with a link to `/bookings`.
+> 4. **My bookings `/bookings`** only if time allows; the organizer console (§7.4) is Phase 8.
 >
-> 1. `POST /api/events/:id/book { tickets }` — auth; validate `1 ≤ tickets ≤ 10` per request and `tickets ≤ seats_available`; one statement (`UPDATE … RETURNING` feeding `INSERT … SELECT`) in `bookings/booking.sql.ts`; snapshot `total_paise = price_paise × tickets`; `0 rows → 409 EVENT_NOT_BOOKABLE`.
-> 2. `POST /api/bookings/:id/cancel` — auth, owner only; one statement that marks the booking cancelled and restores seats, with `status = 'confirmed'` and `starts_at > now()` inside the same predicate; `0 rows → 409 NOT_CANCELLABLE`.
-> 3. `GET /api/bookings/me` — auth; the caller's bookings joined to their event, newest first.
+> **Tests that must exist** (Vitest + Testing Library, the three specs in §10): the stepper's upper bound, disabled states for sold-out and started events, and filter → URL sync.
 >
-> **Tests that must exist** (write them red first, run them, then implement): two parallel bookings for the last seat yield exactly one `201` and one `409`, with seats never negative; a double-cancel cannot double-credit seats; booking a past event and over-booking are both `409`; a non-owner cannot cancel; `401` without a token. The atomicity test is the point of the phase — if it cannot run locally against the Neon HTTP adapter, say so and put it in the CI integration suite rather than faking it.
+> **Before screenshots:** write the D19 seed (one admin, one organizer, six future events). Fifteen fixtures are not a demo catalogue, and a booked event cannot be deleted, so cleaning up through the API is not an option.
 >
-> **Rules:** three commits per behaviour (`test: ... (red)` run and observed failing, `feat: ...`, `refactor: ...`), Conventional Commits with the `Co-authored-by: DeepSeek <noreply@deepseek.com>` trailer, `git add` with explicit paths only. Do not touch the auth or events modules unless the phase genuinely requires it; the inventory rule in §3.3 is the contract.
+> **Rules:** the API is already deployed; do not change `apps/api` unless a UI requirement proves an endpoint gap, and if so, record it in a decision doc first. Conventional Commits with the `Co-authored-by: DeepSeek <noreply@deepseek.com>` trailer, `git add` with explicit paths only.
 >
-> **When it is green and deployed:** add `bookings/` requests to `gatepass-api/` (Bruno v4 YAML — see `decisions/tooling-api-collection.md` for the CLI invocation, which must run from inside the collection directory), write `decisions/phase-6-bookings.md` in the same shape as the existing phase files, update the Phase 6 row in `docs/PLAN.md` §9, and push.
+> **When it is green and deployed:** `wrangler deploy` serves the SPA from `apps/web/dist` (D2); verify the full journey in a browser (register → become organizer → create → book → cancel → my bookings), write `decisions/phase-7-spa-core.md`, update the Phase 7 row in `docs/PLAN.md` §9, and push.
 >
-> **Definition of done:** `cd apps/api && npx vitest run` green; `npx tsc -p apps/api/tsconfig.json --noEmit` clean; `XDG_CONFIG_HOME="$PWD/.wrangler-home" npx wrangler deploy` succeeds; the new endpoints verified with curl against the live Worker; Bruno collection green; decision doc and PLAN updated; tree clean; pushed to `main`.
+> **Definition of done:** `npm test` green for the web app; `npx tsc -p apps/web/tsconfig.json --noEmit` clean; `npm run build -w apps/web` succeeds; the deployed Worker serves the SPA and the journey above works; decision doc and PLAN updated; tree clean; pushed to `main`.
 
 ## Things that will waste your time if you skip them
 
 - `$HOME` is read-only → `npm install --cache "$PWD/.npm-cache"`, and every wrangler command needs `XDG_CONFIG_HOME="$PWD/.wrangler-home"`.
-- `prisma migrate deploy` reads `DIRECT_URL` from `prisma.config.ts`; DNS works now, so use the CLI rather than the MCP route the earlier phase had to take.
+- `prisma migrate deploy` reads `DIRECT_URL` from `prisma.config.ts`; DNS for `*.aws.neon.tech` is broken locally, so a new migration has to go through the Neon MCP / Phase 3 hand-ledger route, not the CLI.
 - The Neon HTTP adapter cannot do interactive transactions — no `$transaction(async …)`. A write that must be atomic is one statement with a CTE.
 - `apps/api/prisma/schema.prisma` already has `RateLimitWindow`; do not regenerate it away.
-- Registration is rate limited at 5/min, so integration-style curls that create users repeatedly will start returning `429`. That is the limiter working, not a bug.
+- Registration is rate limited at 5/min, booking at 20/user/min, and failed attempts are charged. A UI session that repeatedly retries can trip either; the `429` is the limiter working.
+- A booked event cannot be deleted (`409 EVENT_HAS_BOOKINGS`), and bookings cannot be deleted at all, so API fixtures accumulate. The seed is the remedy; do not try to clean up through the API.
 - Bruno CLI 4.4.0 ignores `http.params` — query strings must live in the URL. A second collection run inside a minute can cascade a registration `429` into misleading `401`s; wait sixty seconds.
