@@ -1,16 +1,18 @@
 // Gatepass Worker configuration.
-// Phase 1 intentionally omits `assets`: the SPA bundle doesn't exist yet, and the
-// API must be deployable on its own first. Phase 7 adds:
-//   "assets": {
-//     "directory": "./apps/web/dist",
-//     "not_found_handling": "single-page-application",
-//     "run_worker_first": ["/api/*"]
-//   }
+// D2: the SPA and the API share one origin. Static Assets serves the React
+// bundle; `/api/*` runs the Worker first; any other unknown path falls back to
+// index.html so React Router can deep-link. `npm run deploy` builds
+// apps/web/dist before wrangler deploy, so the directory always exists.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "gatepass",
   "main": "apps/api/src/worker.ts",
   "compatibility_date": "2026-08-04",
+  "assets": {
+    "directory": "./apps/web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
   // The API is database-bound: every request pays a round trip to Neon in
   // ap-southeast-1. Smart Placement runs the Worker near the database instead
   // of near the visitor, which measured 42 ms/query versus 700-1331 ms when
