@@ -39,7 +39,7 @@ export function AppLayout() {
         <div className="topbar-inner hidden lg:grid">
           <p className="status-chip">
             <span className="pulse-dot" aria-hidden="true" />
-            Jaipur · all times IST
+            Jaipur · IST
           </p>
 
           <nav aria-label="Main" className="nav-pill">
