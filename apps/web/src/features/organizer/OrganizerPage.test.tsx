@@ -221,20 +221,52 @@ function pageOf(...events: EventDto[]): Page<EventDto> {
 }
 
 describe("OrganizerPage — the caller's events", () => {
-  it("lists each event with its code, IST start, seats and price", async () => {
+  it("lists each event in a table row with code, name, IST date, seats, price and three actions", async () => {
     writeSession("ORGANIZER");
     const event = makeEvent({ seatsAvailable: 37, pricePaise: 149_900 });
     vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(event));
     renderPage();
 
-    const row = (await screen.findByText("Neon Nights")).closest("li") as HTMLElement;
+    const row = (await screen.findByText("Neon Nights")).closest("tr") as HTMLElement;
     expect(eventsApi.mine).toHaveBeenCalledWith({ pageSize: 48 });
     expect(row).toHaveTextContent("NEON-2027");
     expect(row).toHaveTextContent(formatIST(event.startsAt));
     expect(row).toHaveTextContent("seats 37/240");
     expect(row).toHaveTextContent(formatINR(149_900));
-    // Read-only slice: no Phase 8 actions on the row.
-    expect(within(row).queryByRole("button")).not.toBeInTheDocument();
+
+    // The visible text is the verb; the accessible name names the row so a
+    // screen-reader user is not offered three identical "Edit" buttons.
+    expect(within(row).getByRole("button", { name: "Edit NEON-2027" })).toHaveTextContent(
+      "Edit",
+    );
+    expect(
+      within(row).getByRole("button", { name: "Add seats NEON-2027" }),
+    ).toHaveTextContent("Add seats");
+    expect(within(row).getByRole("button", { name: "Delete NEON-2027" })).toHaveTextContent(
+      "Delete",
+    );
+  });
+
+  it("names the six columns and points the header action at the create section", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(makeEvent()));
+    renderPage();
+
+    await screen.findByText("Neon Nights");
+
+    expect(
+      screen.getAllByRole("columnheader").map((cell) => cell.textContent),
+    ).toEqual(["Code", "Name", "Date", "Seats", "Price", "Actions"]);
+
+    // §7.4's "New event" is a jump link, not a second create path: the form it
+    // targets is the Phase 7 one, unchanged.
+    expect(screen.getByRole("link", { name: "New event" })).toHaveAttribute(
+      "href",
+      "#new-event",
+    );
+    const createSection = document.getElementById("new-event") as HTMLElement;
+    expect(within(createSection).getByRole("heading", { name: "New event" })).toBeInTheDocument();
+    expect(screen.getByRole("table").parentElement).toHaveClass("overflow-x-auto");
   });
 
   it("says No events yet. when the caller has none", async () => {
