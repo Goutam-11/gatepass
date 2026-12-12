@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bookSeats, cancelBooking } from "../../src/bookings/booking.sql.js";
+import { createBookingRepository } from "../../src/bookings/repository.js";
 import type { PrismaHandle } from "../../src/db/client.js";
 
 const EVENT_ID = "8f14e45f-ceea-467f-a1b2-3a1f0f0c9d21";
@@ -154,5 +155,85 @@ describe("cancelBooking", () => {
     await expect(
       cancelBooking(prisma, "b3c9d0a1-77e2-4f18-9c33-2a5f8e1d4b66", USER_ID, NOW),
     ).resolves.toBeNull();
+  });
+});
+
+describe("countByUser and pageByUser", () => {
+  const joinedRow = {
+    id: "b3c9d0a1-77e2-4f18-9c33-2a5f8e1d4b66",
+    eventId: EVENT_ID,
+    userId: USER_ID,
+    tickets: 2,
+    totalPaise: 299800,
+    status: "confirmed" as const,
+    bookedAt: new Date("2026-12-12T09:00:00.123Z"),
+    cancelledAt: null,
+    event: {
+      code: "GP-NEON-NIGHTS",
+      name: "Neon Nights: Synthwave Live",
+      venue: "Jawahar Kala Kendra, Jaipur",
+      startsAt: new Date("2027-02-14T13:30:00.000Z"),
+      imageUrl: null,
+    },
+  };
+
+  function prismaWithBookings(rows: unknown[]): {
+    prisma: PrismaHandle;
+    args: { count?: unknown; findMany?: unknown }[];
+  } {
+    const args: { count?: unknown; findMany?: unknown }[] = [];
+
+    const prisma = {
+      booking: {
+        count: (input: unknown) => {
+          args.push({ count: input });
+          return Promise.resolve(rows.length);
+        },
+        findMany: (input: unknown) => {
+          args.push({ findMany: input });
+          return Promise.resolve(rows);
+        },
+      },
+    } as unknown as PrismaHandle;
+
+    return { prisma, args };
+  }
+
+  it("counts and pages only the caller's bookings, newest first", async () => {
+    const { prisma, args } = prismaWithBookings([joinedRow]);
+    const repository = createBookingRepository(prisma);
+
+    await repository.countByUser(USER_ID);
+    await repository.pageByUser(USER_ID, { skip: 12, take: 12 });
+
+    expect(args[0]?.count).toEqual({ where: { userId: USER_ID } });
+    expect(args[1]?.findMany).toMatchObject({
+      where: { userId: USER_ID },
+      orderBy: [{ bookedAt: "desc" }, { id: "asc" }],
+      skip: 12,
+      take: 12,
+    });
+  });
+
+  it("maps the joined row into the booking the ticket shows", async () => {
+    const { prisma } = prismaWithBookings([joinedRow]);
+
+    const rows = await createBookingRepository(prisma).pageByUser(USER_ID, { skip: 0, take: 12 });
+
+    expect(rows[0]).toMatchObject({
+      id: joinedRow.id,
+      eventId: EVENT_ID,
+      eventCode: "GP-NEON-NIGHTS",
+      tickets: 2,
+      totalPaise: 299800,
+      status: "confirmed",
+      event: {
+        code: "GP-NEON-NIGHTS",
+        name: "Neon Nights: Synthwave Live",
+        venue: "Jawahar Kala Kendra, Jaipur",
+        startsAt: new Date("2027-02-14T13:30:00.000Z"),
+        imageUrl: null,
+      },
+    });
   });
 });

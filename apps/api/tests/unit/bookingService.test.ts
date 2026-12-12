@@ -122,3 +122,35 @@ describe("cancel", () => {
     await expect(service.cancel(USER, BOOKING_ID)).rejects.toThrow("connection reset");
   });
 });
+
+describe("mine", () => {
+  it("returns the caller's bookings in one page envelope", async () => {
+    const { bookings, service } = setup();
+
+    const result = await service.mine(USER, {});
+
+    expect(result.meta).toEqual({ page: 1, pageSize: 12, total: 1 });
+    expect(result.data).toHaveLength(1);
+    expect(bookings.mineCalls).toEqual([{ userId: "user-1", skip: 0, take: 12 }]);
+  });
+
+  it("answers an empty first page when the caller has none", async () => {
+    const { bookings, service } = setup();
+    bookings.rows = [];
+
+    await expect(service.mine(USER, { page: "9" })).resolves.toEqual({
+      data: [],
+      meta: { page: 1, pageSize: 12, total: 0 },
+    });
+  });
+
+  it("clamps a page past the end to the last one", async () => {
+    const { bookings, service } = setup();
+    bookings.rows = [{ ...bookings.rows[0]! }, { ...bookings.rows[0]!, id: "booking-2" }];
+
+    const result = await service.mine(USER, { page: "99", pageSize: "1" });
+
+    expect(result.meta).toEqual({ page: 2, pageSize: 1, total: 2 });
+    expect(bookings.mineCalls.at(-1)).toEqual({ userId: "user-1", skip: 1, take: 1 });
+  });
+});
