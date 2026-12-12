@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
@@ -167,5 +168,59 @@ describe("BookingModal — the paise total", () => {
     await user.click(screen.getByRole("button", { name: "Increase tickets" }));
 
     expect(screen.getByText(`Total ${formatINR(299_800)}`)).toBeInTheDocument();
+  });
+});
+
+describe("BookingModal — confirming a booking", () => {
+  it("books the chosen number of tickets through the test seam", async () => {
+    const user = userEvent.setup();
+    const book = vi.fn(async (tickets: number) => makeBooking(tickets));
+    renderModal({ book });
+
+    await user.click(screen.getByRole("button", { name: "Increase tickets" }));
+    await user.click(screen.getByRole("button", { name: "Confirm booking" }));
+
+    expect(book).toHaveBeenCalledWith(2);
+    expect(
+      await screen.findByText(
+        "Booked. 2 tickets for Neon Nights: Synthwave Live.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("replaces the form with a bookings link and refetches both lists", async () => {
+    const user = userEvent.setup();
+    const { client } = renderModal();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+
+    await user.click(screen.getByRole("button", { name: "Confirm booking" }));
+
+    const link = await screen.findByRole("link", { name: "View bookings" });
+    expect(link).toHaveAttribute("href", "/bookings");
+    expect(
+      screen.queryByRole("button", { name: "Confirm booking" }),
+    ).not.toBeInTheDocument();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["events"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["bookings"] });
+  });
+
+  it("disables the confirm button while the request is in flight", async () => {
+    const user = userEvent.setup();
+    let resolveBooking: (booking: BookingDto) => void = () => {};
+    const inFlight = new Promise<BookingDto>((resolve) => {
+      resolveBooking = resolve;
+    });
+    renderModal({ book: () => inFlight });
+
+    const confirm = screen.getByRole("button", { name: "Confirm booking" });
+    await user.click(confirm);
+    expect(confirm).toBeDisabled();
+
+    await act(async () => {
+      resolveBooking(makeBooking(1));
+    });
+    expect(
+      await screen.findByText("Booked. 1 tickets for Neon Nights: Synthwave Live."),
+    ).toBeInTheDocument();
   });
 });
