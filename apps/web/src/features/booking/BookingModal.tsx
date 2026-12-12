@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { BookingDto, EventDto } from "../../api/types";
 import { formatIST } from "../../lib/format";
 import { useDismissOnEscape } from "./useDialogDismiss";
@@ -18,6 +18,11 @@ export type BookingModalProps = {
 export function BookingModal({ event, onClose }: BookingModalProps) {
   const headingId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
+  const [tickets, setTickets] = useState(1);
+
+  // The server's per-request cap is 10; the seats left may be tighter. Both
+  // ceilings are surfaced on the plus button rather than in a later 409.
+  const maxTickets = Math.min(10, event.seatsAvailable);
 
   useEffect(() => {
     dialogRef.current?.focus();
@@ -64,6 +69,44 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
             <span aria-hidden="true">✕</span>
           </button>
         </header>
+
+        <div className="mt-6 flex items-center justify-between">
+          <span className="text-sm font-medium text-slate-900">Tickets</span>
+
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              aria-label="Decrease tickets"
+              onClick={() => {
+                setTickets((current) => Math.max(1, current - 1));
+              }}
+              disabled={tickets <= 1}
+              className="h-9 w-9 rounded-full border border-slate-300 text-lg leading-none text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <span aria-hidden="true">−</span>
+            </button>
+
+            <output
+              role="status"
+              aria-live="polite"
+              className="min-w-8 text-center text-base font-semibold tabular-nums text-slate-900"
+            >
+              {tickets}
+            </output>
+
+            <button
+              type="button"
+              aria-label="Increase tickets"
+              onClick={() => {
+                setTickets((current) => Math.min(maxTickets, current + 1));
+              }}
+              disabled={tickets >= maxTickets}
+              className="h-9 w-9 rounded-full border border-slate-300 text-lg leading-none text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <span aria-hidden="true">+</span>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );
