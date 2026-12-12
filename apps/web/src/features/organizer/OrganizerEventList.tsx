@@ -308,7 +308,7 @@ function EventRow({
           <span className="ev-thumb" data-cat={event.category} aria-hidden="true" />
           <span>
             <strong>{event.name}</strong>
-            <small>{`${event.code} · ${event.venue}`}</small>
+            <small>{event.venue}</small>
           </span>
         </div>
       </td>
