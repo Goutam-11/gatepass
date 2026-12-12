@@ -259,6 +259,14 @@ describe("Dashboard — pagination (D28)", () => {
     );
   });
 
+  it("says one event, not one events, when the catalogue holds exactly one", async () => {
+    listMock.mockResolvedValue(makePage([makeEvent()]));
+
+    renderDashboard();
+
+    expect(await screen.findByText("Showing 1–1 of 1 event")).toBeInTheDocument();
+  });
+
   it("hides the pagination bar when there is nothing to page", async () => {
     listMock.mockResolvedValue(makePage([]));
 

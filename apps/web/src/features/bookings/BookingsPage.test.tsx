@@ -288,6 +288,14 @@ describe("BookingsPage — D28/§7.6, page and pageSize live in the URL", () => 
     expect(mine).toHaveBeenCalledWith(1, 48);
   });
 
+  it("says one booking, not one bookings, when the list holds exactly one", async () => {
+    mine.mockResolvedValue(pageOf([makeBooking()]));
+
+    renderPage();
+
+    expect(await screen.findByText("Showing 1–1 of 1 booking")).toBeInTheDocument();
+  });
+
   it("treats unparseable numbers as the defaults", async () => {
     mine.mockResolvedValue(pageOf([makeBooking()]));
 
