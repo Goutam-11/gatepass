@@ -202,6 +202,8 @@ describe("BookingModal — confirming a booking", () => {
     ).not.toBeInTheDocument();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["events"] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["bookings"] });
+    // The organizer console reads the same seat counters from ["my-events"].
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["my-events"] });
   });
 
   it("disables the confirm button while the request is in flight", async () => {

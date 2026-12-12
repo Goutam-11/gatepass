@@ -60,7 +60,7 @@ function LocationProbe() {
 function renderPage(entry = "/bookings") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
-  return render(
+  const view = render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
         <Routes>
@@ -70,6 +70,8 @@ function renderPage(entry = "/bookings") {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+
+  return { client, ...view };
 }
 
 beforeEach(() => {
@@ -178,7 +180,8 @@ describe("BookingsPage — §5.8/§7.3, cancelling a booking", () => {
         ]),
       );
 
-    renderPage();
+    const { client } = renderPage();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
 
     await user.click(await screen.findByRole("button", { name: "Cancel" }));
 
@@ -189,6 +192,8 @@ describe("BookingsPage — §5.8/§7.3, cancelling a booking", () => {
 
     expect(await screen.findByText("Cancelled on 12 Dec")).toBeInTheDocument();
     expect(mine).toHaveBeenCalledTimes(2);
+    // A cancel restores seats; the organizer console's counters must not lag.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["my-events"] });
   });
 
   it("says the booking can no longer be cancelled, in our words, and refetches", async () => {
