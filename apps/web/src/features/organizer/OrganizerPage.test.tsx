@@ -727,6 +727,58 @@ async function chooseFilter(
   await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
 }
 
+describe("OrganizerPage — an admin's console", () => {
+  it("badges an admin's console and attributes the totals to every organizer", async () => {
+    writeSession("ADMIN");
+    vi.mocked(eventsApi.mine).mockResolvedValue(
+      pageOf(
+        makeEvent({ seatsTotal: 240, seatsAvailable: 240, pricePaise: 149_900 }),
+        makeEvent({
+          id: "evt_derby",
+          code: "DERBY-2027",
+          name: "Rajasthan Derby",
+          category: "sports",
+          seatsTotal: 500,
+          seatsAvailable: 500,
+          pricePaise: 89_900,
+        }),
+      ),
+    );
+    renderPage();
+
+    await screen.findByText("Neon Nights");
+
+    expect(screen.getByText("Admin · all events")).toBeInTheDocument();
+    // The totals are the platform's, so the caption names the platform.
+    expect(screen.getByText("across all organizers")).toBeInTheDocument();
+    expect(screen.queryByText("across every event")).not.toBeInTheDocument();
+    expect(screen.getByText("Seats offered").parentElement).toHaveTextContent("740");
+    // The rows and their actions are the ordinary console's.
+    expect(screen.getByRole("button", { name: "Edit NEON-2027" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add seats DERBY-2027" })).toBeInTheDocument();
+  });
+
+  it("keeps an organizer's console unbranded and its copy as it was", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(makeEvent()));
+    renderPage();
+
+    await screen.findByText("Neon Nights");
+
+    expect(screen.queryByText("Admin · all events")).not.toBeInTheDocument();
+    expect(screen.getByText("across every event")).toBeInTheDocument();
+    expect(screen.queryByText("across all organizers")).not.toBeInTheDocument();
+  });
+
+  it("tells an admin when the platform has no events yet", async () => {
+    writeSession("ADMIN");
+    renderPage();
+
+    expect(await screen.findByText("No events on the platform yet.")).toBeInTheDocument();
+    expect(screen.queryByText("No events yet.")).not.toBeInTheDocument();
+  });
+});
+
 describe("OrganizerPage — filtering the console", () => {
   it("narrows the page by name, then by code, as the organizer types", async () => {
     writeSession("ORGANIZER");
