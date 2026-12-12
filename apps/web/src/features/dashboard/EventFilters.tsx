@@ -1,6 +1,8 @@
 import type { Category } from "../../api/types";
 import { CATEGORIES, CATEGORY_LABELS } from "../../api/types";
-import { ChevronDownIcon, SearchIcon } from "../../components/icons";
+import { DateField } from "../../components/DateField";
+import { FilterMenu } from "../../components/FilterMenu";
+import { SearchIcon } from "../../components/icons";
 import type { PriceBand } from "./filters";
 import { PRICE_BANDS, priceBandOf } from "./filters";
 
@@ -99,32 +101,14 @@ export function EventFilters({
         <span aria-hidden="true" className="mx-1 hidden h-5 w-px bg-line sm:block" />
 
         <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-          <label className="chip chip-select">
-            From
-            <input
-              type="date"
-              value={from}
-              onChange={(event) => onFromChange(event.target.value)}
-              aria-label="From date"
-              className="w-[7.75rem] cursor-pointer border-0 bg-transparent p-0 text-[0.78125rem] text-ink outline-none"
-            />
-          </label>
+          <DateField label="From" ariaLabel="From date" value={from} onChange={onFromChange} />
 
-          <span className="relative inline-flex">
-            <select
-              value={priceBandOf(minPrice, maxPrice)}
-              onChange={(event) => onPriceBandChange(event.target.value as PriceBand)}
-              aria-label="Price"
-              className="chip chip-select max-w-[11rem] appearance-none pr-7"
-            >
-              {PRICE_BANDS.map((band) => (
-                <option key={band.value} value={band.value}>
-                  {band.label}
-                </option>
-              ))}
-            </select>
-            <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-muted" />
-          </span>
+          <FilterMenu
+            label="Price"
+            value={priceBandOf(minPrice, maxPrice)}
+            options={PRICE_BANDS}
+            onChange={(value) => onPriceBandChange(value as PriceBand)}
+          />
         </div>
       </div>
     </div>

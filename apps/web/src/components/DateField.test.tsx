@@ -1,17 +1,39 @@
+import { useState } from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { DateField } from "./DateField";
 
-function renderField(overrides: { value?: string } = {}) {
-  const onChange = vi.fn();
-  const result = render(
+/**
+ * DateField is controlled, like every form control in the app, so the harness
+ * holds the value the dashboard would hold and the chip reads it back.
+ */
+function Harness({
+  initialValue,
+  onChange,
+}: {
+  initialValue: string;
+  onChange(value: string): void;
+}) {
+  const [value, setValue] = useState(initialValue);
+
+  return (
     <DateField
       label="From"
       ariaLabel="From date"
-      value={overrides.value ?? ""}
-      onChange={onChange}
-    />,
+      value={value}
+      onChange={(next) => {
+        setValue(next);
+        onChange(next);
+      }}
+    />
+  );
+}
+
+function renderField(overrides: { value?: string } = {}) {
+  const onChange = vi.fn();
+  const result = render(
+    <Harness initialValue={overrides.value ?? ""} onChange={onChange} />,
   );
 
   return { ...result, onChange };
