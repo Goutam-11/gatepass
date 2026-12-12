@@ -297,19 +297,39 @@ than a cosmetic loop:
   (`From your location — edit freely.`), and yields the moment the organizer types — including a
   city that resolves late, and a field they cleared.
 
+## Owner review round six — admin scope, a bigger catalogue, and the city without a domain
+
+1. **The admin role had no UI.** `GET /api/events/mine` filtered by `organizerId`, so the seeded
+   admin — who owns nothing — saw an empty console while the API let them edit and delete
+   anything (D11). `mine` now returns the whole catalogue for an ADMIN and only their own for an
+   ORGANIZER; the console badges it (`Admin · all events`), attributes the seat total to
+   `across all organizers`, and gives an empty platform its own `No events on the platform yet.`
+2. **Seeds for the other cities.** Three events joined the six Jaipur ones — Mumbai, Bengaluru,
+   New Delhi — so the hero's rotation has real inventory: nine events, four cities, one seed run
+   (idempotent; seats untouched).
+3. **The city works without a domain.** Cloudflare's managed transform needs a zone, and
+   `*.workers.dev` is not one. It turned out not to be necessary: the Worker sees `request.cf`
+   *before* the `node:http` bridge flattens the request, so `worker.ts` now exports a `fetch`
+   that copies `cf.city`/`cf.region` onto `cf-ipcity`/`cf-region` and dispatches through
+   `handleAsNodeRequest`. Verified live: `GET /api/geo` answers
+   `{"city":"Jaipur","region":"Rajasthan","country":"IN"}` for a Jaipur visitor — the chip now
+   names the city and the form prefills the venue, with no domain and no toggle.
+4. **A stat that read like a receipt.** The average-price tile printed `₹1,943.44`; it rounds to
+   whole rupees now.
+
 ## Verification
 
 | Gate | Result |
 | --- | --- |
-| `npm test -w @gatepass/web` | **253 passed** (25 files) |
-| `cd apps/api && npx vitest run` | **358 passed** (28 files) — includes `GET /events/:id`, the malformed-id guard, the bookings' `category`, the event `city` column/filter/derivation and `GET /api/geo` |
+| `npm test -w @gatepass/web` | **256 passed** (25 files) |
+| `cd apps/api && npx vitest run` | **368 passed** (29 files) — includes `GET /events/:id`, the malformed-id guard, the bookings' `category`, the event `city` column/filter/derivation, `GET /api/geo`, the visitor-header helper and the admin's widened `mine` |
 | `tsc --noEmit` (web + api) | clean |
 | `npm run build -w @gatepass/web` | 393.46 kB JS (115.66 kB gzip), 68.23 kB CSS (14.02 kB gzip), `hero.png` 455 kB |
-| Deploy | Worker `a39c84ac-a891-456e-9a65-09f368a696a7` |
+| Deploy | Worker `1521960e-d19c-4312-9b51-4836afc05105` |
 | Browser pass against the deployment (build `2a65c446`; the only later change is the malformed-id 404 guard, which alters no pixels) | `/`, `/?category=concert`, `/?q=zzzz-nothing`, `/events/<id>`, its booking success state, `/bookings` in calendar and list modes, `/organizer`, the edit dialog, `/login`, and at 390px the dashboard, the full-page menu and the event page — **zero page or console errors** |
 | Catalogue | six events before and after. Two of the pass's own bookings were cancelled and restored (a live probe: `300 → 299 → 300`). Neon Nights reads `236/240` because the owner made two confirmed bookings from the live site while reviewing — real user activity, left alone. |
 
-Screenshots: `docs/SCREENSHOTS/01…18` — dashboard, filtered, empty, event page, booking success,
+Screenshots: `docs/SCREENSHOTS/01…19` — dashboard, filtered, empty, event page, booking success,
 My bookings calendar, My bookings list, organizer console, edit dialog, login, mobile dashboard,
 mobile menu, mobile event page.
 

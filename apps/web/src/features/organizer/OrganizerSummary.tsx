@@ -15,7 +15,9 @@ export function meanPricePaise(events: readonly EventDto[]): number | null {
   }
 
   const total = events.reduce((sum, event) => sum + event.pricePaise, 0);
-  return Math.round(total / events.length);
+  // Whole rupees: a mean that lands on paise reads like a receipt, not a
+  // dashboard stat. Rounding to the nearest rupee keeps the number honest.
+  return Math.round(total / events.length / 100) * 100;
 }
 
 export type OrganizerSummaryProps = {
