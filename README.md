@@ -192,7 +192,7 @@ Sanity check (optional but useful — it redacts the URL before printing):
 
 ```bash
 node scripts/db-probe.mjs
-# ok  db=gatepass  user=…  pg=17.x  public_tables=4
+# ok  db=neondb  user=neondb_owner  pg=18.7  public_tables=5   (this repo's database, 2026-12-13)
 ```
 
 ### 4. Build the SPA, then start the Worker
@@ -348,8 +348,10 @@ Each one is reproducible from the deployed app in under a minute.
 
 ## Testing
 
-The commit history is the evidence: **381 commits**, of which **130 are `test:`** commits written
-and run *before* the implementation, **129 `feat:`**, **74 `refactor:`** and **13 `fix:`**. 103
+The commit history is the evidence: **381 commits** built the product — everything up to
+`04ea870`, which is the boundary a reviewer can `git log 04ea870` against; the documentation
+commits that carry this package sit after it. Of those 381, **130 are `test:`** commits written and
+run *before* the implementation, **129 `feat:`**, **74 `refactor:`** and **13 `fix:`**, and 103
 commit messages carry an explicit `(red)` marker.
 
 | Suite | Tests | Files | Proves |
@@ -433,8 +435,9 @@ output, and the interesting part of the record is what the AI got wrong.
 
 Breadth. A reviewer-gradable product needs a working API, 633 tests, a designed SPA with every
 loading/empty/error state, an operations story, a screenshot set and a decision log. The cost of
-each individual piece is small; the cost of all of them together is not. Nine days of elapsed
-calendar time, 381 commits, and no dropped slice — the agent's willingness to do the boring parts
+each individual piece is small; the cost of all of them together is not. Two and a half days of
+elapsed calendar time (the first commit is 2026-12-11 17:15 IST, the last build commit 2026-12-13
+00:24), 381 commits, and no dropped slice — the agent's willingness to do the boring parts
 (one more 409 state, one more IDOR test, the `95th` error branch) is what made the volume possible.
 
 It was also fast at the genre of work that is *research rather than judgement*: establishing that
