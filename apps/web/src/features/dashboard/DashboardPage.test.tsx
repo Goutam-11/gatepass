@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api/client";
 import type { EventDto, EventFilters, Page } from "../../api/types";
 import { AuthProvider } from "../../auth/AuthContext";
@@ -14,8 +14,9 @@ import { makeEvent, makePage } from "./testData";
  * and every spec drives it with a stub page. `listMock` is hoisted so the
  * `vi.mock` factory can close over it before the module graph loads.
  */
-const { listMock } = vi.hoisted(() => ({
+const { listMock, geoMock } = vi.hoisted(() => ({
   listMock: vi.fn<(filters: EventFilters) => Promise<Page<EventDto>>>(),
+  geoMock: vi.fn<() => { city: string | null }>(),
 }));
 
 vi.mock("../../api/gateway", () => ({
@@ -31,6 +32,41 @@ vi.mock("../../api/gateway", () => ({
     becomeOrganizer: vi.fn(),
   },
 }));
+
+// The detected city is the shell's, not the page's; the dashboard only reads it.
+vi.mock("../../lib/useGeo", () => ({
+  useGeo: () => geoMock(),
+}));
+
+type PageResponse = Page<EventDto> | Promise<Page<EventDto>> | Error;
+
+const CITY_PAGE_SIZE = 48;
+
+/** The city list asks without a page; the grid always asks with one. */
+function isCatalogueQuery(filters: EventFilters): boolean {
+  return filters.page === undefined;
+}
+
+let catalogue: EventDto[] = [];
+let pageQueue: PageResponse[] = [];
+let pageFallback: PageResponse = makePage([makeEvent()]);
+
+function cataloguePage(events: EventDto[]): Page<EventDto> {
+  return makePage(events, { pageSize: CITY_PAGE_SIZE, total: events.length });
+}
+
+function queuePages(...responses: PageResponse[]): void {
+  pageQueue.push(...responses);
+}
+
+function nextPageResponse(): Promise<Page<EventDto>> {
+  const response = pageQueue.shift() ?? pageFallback;
+  if (response instanceof Error) {
+    return Promise.reject(response);
+  }
+
+  return Promise.resolve(response);
+}
 
 function LocationProbe() {
   const location = useLocation();
@@ -63,7 +99,32 @@ function currentLocation(): string {
 
 beforeEach(() => {
   listMock.mockReset();
-  listMock.mockResolvedValue(makePage([makeEvent()]));
+  geoMock.mockReset();
+  geoMock.mockReturnValue({ city: null });
+  catalogue = [makeEvent()];
+  pageQueue = [];
+  pageFallback = makePage([makeEvent()]);
+
+  // The typed headline has its own spec; here the hero is static, so every
+  // dashboard assertion stays deterministic.
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("reduced-motion"),
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }));
+
+  listMock.mockImplementation((filters) =>
+    isCatalogueQuery(filters) ? Promise.resolve(cataloguePage(catalogue)) : nextPageResponse(),
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe("Dashboard — the URL is the source of truth for filters", () => {
@@ -101,8 +162,9 @@ describe("Dashboard — the URL is the source of truth for filters", () => {
       // one URL write and one list request — not one per keystroke.
       expect(input).toHaveValue("neo");
       expect(currentLocation()).toBe("/?q=neo");
-      expect(listMock).toHaveBeenCalledTimes(2);
-      expect(listMock.mock.calls.filter(([applied]) => applied.q === "neo")).toHaveLength(1);
+      const pageCalls = listMock.mock.calls.filter(([applied]) => applied.page !== undefined);
+      expect(pageCalls).toHaveLength(2);
+      expect(pageCalls.filter(([applied]) => applied.q === "neo")).toHaveLength(1);
     } finally {
       vi.useRealTimers();
     }
@@ -124,7 +186,7 @@ describe("Dashboard — the URL is the source of truth for filters", () => {
 
     await waitFor(() => expect(listMock).toHaveBeenCalled());
 
-    const filters = listMock.mock.calls[0]?.[0];
+    const filters = listMock.mock.calls.find(([applied]) => applied.page !== undefined)?.[0];
     expect(filters).toMatchObject({ page: 1, pageSize: 48 });
     expect(filters).not.toHaveProperty("category");
   });
@@ -206,19 +268,20 @@ describe("Dashboard — the hero sells the platform, not the catalogue", () => {
 
     const title = screen.getByRole("heading", {
       level: 1,
-      name: "Find your next night out in the pink city.",
+      name: "Find your next night out in Jaipur.",
     });
     expect(title).toBeInTheDocument();
-    expect(title.querySelector("em")).toHaveTextContent("pink city");
 
     const hero = screen.getByRole("region", {
-      name: "Find your next night out in the pink city.",
+      name: "Find your next night out in Jaipur.",
     });
     const scope = within(hero);
+    // One city in the catalogue → the typed slot renders it statically.
+    expect(screen.getByTestId("typewriter")).toHaveTextContent("Jaipur");
     expect(scope.getByText("The city's ticket desk")).toBeInTheDocument();
     expect(
       scope.getByText(
-        "Browse what's on across the city, hold your seats the moment you confirm, and cancel without a phone call. Organisers publish in minutes.",
+        "Gatepass is Jaipur's ticket desk: browse what's on, hold your seats the moment you confirm, and cancel without a phone call. Organisers publish in minutes.",
       ),
     ).toBeInTheDocument();
 
@@ -262,6 +325,83 @@ describe("Dashboard — the hero sells the platform, not the catalogue", () => {
   });
 });
 
+
+describe("Dashboard — the city, as data", () => {
+  it("starts the typed headline with the detected city when it has events", async () => {
+    geoMock.mockReturnValue({ city: "Udaipur" });
+    catalogue = [
+      makeEvent(),
+      makeEvent({ id: "evt_udai", code: "GP-UDAI", name: "Lakeside Live", city: "Udaipur" }),
+    ];
+
+    renderDashboard();
+
+    expect(
+      screen.getByRole("heading", {
+        level: 1,
+        name: "Find your next night out in Udaipur.",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("typewriter")).toHaveTextContent("Udaipur");
+  });
+
+  it("writes a chosen city to the URL and requests it", async () => {
+    const user = userEvent.setup();
+    catalogue = [
+      makeEvent(),
+      makeEvent({ id: "evt_udai", code: "GP-UDAI", name: "Lakeside Live", city: "Udaipur" }),
+    ];
+    renderDashboard();
+
+    await screen.findByRole("heading", { name: "Neon Nights: Synthwave Live" });
+    expect(screen.getByRole("button", { name: "City" })).toHaveTextContent("All cities");
+
+    await user.click(screen.getByRole("button", { name: "City" }));
+    await user.click(screen.getByRole("option", { name: "Udaipur" }));
+
+    await waitFor(() => expect(currentLocation()).toBe("/?city=Udaipur"));
+    await waitFor(() =>
+      expect(listMock).toHaveBeenLastCalledWith(expect.objectContaining({ city: "Udaipur" })),
+    );
+  });
+
+  it("preselects the detected city without writing it into the URL", async () => {
+    const user = userEvent.setup();
+    geoMock.mockReturnValue({ city: "Jaipur" });
+    renderDashboard();
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "City" })).toHaveTextContent("Jaipur"),
+    );
+    await waitFor(() =>
+      expect(listMock).toHaveBeenLastCalledWith(expect.objectContaining({ city: "Jaipur" })),
+    );
+    expect(currentLocation()).toBe("/");
+
+    // A later, unrelated filter must not smuggle the preset into the URL.
+    await user.click(screen.getByRole("button", { name: "Concert" }));
+
+    await waitFor(() => expect(currentLocation()).toBe("/?category=concert"));
+    await waitFor(() =>
+      expect(listMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ category: "concert", city: "Jaipur" }),
+      ),
+    );
+  });
+
+  it("keeps All cities when the detected city has no events", async () => {
+    geoMock.mockReturnValue({ city: "Pune" });
+    renderDashboard();
+
+    await waitFor(() => expect(listMock).toHaveBeenCalledWith({ pageSize: CITY_PAGE_SIZE }));
+    expect(screen.getByRole("button", { name: "City" })).toHaveTextContent("All cities");
+    expect(currentLocation()).toBe("/");
+
+    const pageCalls = listMock.mock.calls.filter(([applied]) => applied.page !== undefined);
+    expect(pageCalls.every(([applied]) => applied.city === undefined)).toBe(true);
+  });
+});
+
 describe("Dashboard — loading, empty and error states", () => {
   it("shows exactly six skeleton cards while loading and no spinner", async () => {
     listMock.mockReturnValue(new Promise<Page<EventDto>>(() => undefined));
@@ -293,12 +433,11 @@ describe("Dashboard — loading, empty and error states", () => {
 
   it("does not flash the empty state while the next filter is still loading", async () => {
     const user = userEvent.setup();
-    listMock.mockResolvedValueOnce(makePage([]));
+    queuePages(makePage([]), new Promise<Page<EventDto>>(() => undefined));
 
     renderDashboard("/?q=ghost");
     expect(await screen.findByText("No events match those filters.")).toBeInTheDocument();
 
-    listMock.mockReturnValueOnce(new Promise<Page<EventDto>>(() => undefined));
     await user.click(screen.getByRole("button", { name: "Concert" }));
 
     expect(screen.queryByText("No events match those filters.")).not.toBeInTheDocument();
@@ -307,13 +446,12 @@ describe("Dashboard — loading, empty and error states", () => {
 
   it("keeps the current cards on screen while the next page loads", async () => {
     const user = userEvent.setup();
-    listMock.mockResolvedValueOnce(makePage([makeEvent()]));
 
     let release: (page: Page<EventDto>) => void = () => undefined;
     const nextPage = new Promise<Page<EventDto>>((resolve) => {
       release = resolve;
     });
-    listMock.mockReturnValueOnce(nextPage);
+    queuePages(makePage([makeEvent()]), nextPage);
 
     renderDashboard();
     expect(
@@ -343,8 +481,9 @@ describe("Dashboard — loading, empty and error states", () => {
 
   it("shows the fixed list error without the driver message, and Retry refetches", async () => {
     const user = userEvent.setup();
-    listMock.mockRejectedValueOnce(
+    queuePages(
       new ApiError(500, "INTERNAL_ERROR", "driver leaked the connection string"),
+      makePage([makeEvent()]),
     );
 
     renderDashboard();
@@ -352,7 +491,6 @@ describe("Dashboard — loading, empty and error states", () => {
     expect(await screen.findByText("We couldn't load events.")).toBeInTheDocument();
     expect(screen.queryByText(/driver leaked/)).not.toBeInTheDocument();
 
-    listMock.mockResolvedValueOnce(makePage([makeEvent()]));
     await user.click(screen.getByRole("button", { name: "Retry" }));
 
     expect(
