@@ -991,7 +991,7 @@
 
   .hero-grid {
     display: grid;
-    grid-template-columns: 1.02fr 0.98fr;
+    grid-template-columns: 1.12fr 0.88fr;
     gap: 2.75rem;
     align-items: center;
   }
