@@ -8,6 +8,7 @@ import { AuthLayout } from "./components/AuthLayout";
 import { RequireAuth } from "./components/RequireAuth";
 import { BookingsPage } from "./routes/BookingsPage";
 import { DashboardPage } from "./routes/DashboardPage";
+import { EventPage } from "./routes/EventPage";
 import { LoginPage } from "./routes/LoginPage";
 import { NotFoundPage } from "./routes/NotFoundPage";
 import { OrganizerPage } from "./routes/OrganizerPage";
@@ -42,6 +43,8 @@ export function App() {
 
             <Route element={<AppLayout />}>
               <Route path="/" element={<DashboardPage />} />
+              {/* Public detail page: the booking form lives here, not in a modal. */}
+              <Route path="/events/:id" element={<EventPage />} />
               <Route
                 path="/bookings"
                 element={

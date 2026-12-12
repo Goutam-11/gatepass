@@ -141,10 +141,17 @@ describe("EventPage — reading the event", () => {
     expect(prose).toHaveTextContent("Jawahar Kala Kendra, Jaipur");
     expect(prose).toHaveTextContent("37 of 240 seats are left");
 
-    expect(screen.getByRole("heading", { level: 3, name: "What's included" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 3, name: "Good to know" })).toBeInTheDocument();
-    expect(screen.getByText("Instant confirmation")).toBeInTheDocument();
-    expect(screen.getByText("Free cancellation before the event starts")).toBeInTheDocument();
+    const included = screen
+      .getByRole("heading", { level: 3, name: "What's included" })
+      .closest(".info-card") as HTMLElement;
+    const goodToKnow = screen
+      .getByRole("heading", { level: 3, name: "Good to know" })
+      .closest(".info-card") as HTMLElement;
+
+    expect(within(included).getByText("Instant confirmation")).toBeInTheDocument();
+    expect(
+      within(goodToKnow).getByText("Free cancellation before the event starts"),
+    ).toBeInTheDocument();
   });
 
   it("names the organiser with a neutral label instead of inventing one", async () => {
@@ -174,6 +181,8 @@ describe("EventPage — more this season", () => {
 
     expect(listMock).toHaveBeenCalledWith({ pageSize: 6 });
 
+    await screen.findByText("Rajasthan Derby");
+
     const related = screen.getByRole("heading", { level: 3, name: "More this season" })
       .closest(".related") as HTMLElement;
     const links = within(related).getAllByRole("link");
@@ -183,11 +192,15 @@ describe("EventPage — more this season", () => {
     expect(within(related).getByText("Rajasthan Derby")).toBeInTheDocument();
     expect(within(related).getByText("Rangoli: A Kathak Evening")).toBeInTheDocument();
     expect(within(related).getByText("Pink City Lit Fest")).toBeInTheDocument();
+    expect(within(related).getByRole("link", { name: "See all 4 events →" })).toHaveAttribute(
+      "href",
+      "/",
+    );
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/",
       "/events/evt_derby",
       "/events/evt_kathak",
       "/events/evt_lit",
-      "/",
     ]);
   });
 });

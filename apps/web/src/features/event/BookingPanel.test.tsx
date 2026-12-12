@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { describe, expect, it, vi } from "vitest";
@@ -7,7 +7,7 @@ import { ApiError } from "../../api/client";
 import type { BookingDto, EventDto } from "../../api/types";
 import { AuthProvider } from "../../auth/AuthContext";
 import { writeSession } from "../../auth/session";
-import { formatINR, formatIST } from "../../lib/format";
+import { formatINR } from "../../lib/format";
 import { BookingPanel } from "./BookingPanel";
 
 /**
@@ -89,6 +89,7 @@ function renderPanel(options: RenderOptions = {}) {
               path="/events/:id"
               element={<BookingPanel event={options.event ?? makeEvent()} book={book} />}
             />
+            <Route path="/login" element={<div>login</div>} />
           </Routes>
         </MemoryRouter>
       </AuthProvider>
