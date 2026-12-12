@@ -1,7 +1,7 @@
 import type { Category } from "../generated/prisma/enums.js";
 import type { Actor } from "../lib/actor.js";
 import type { Clock } from "../lib/clock.js";
-import type { PageRequest, PageWindow } from "../lib/pagination.js";
+import type { PageWindow } from "../lib/pagination.js";
 import type { RateLimiter } from "../lib/rateLimit.js";
 
 export type { Actor };
@@ -64,5 +64,3 @@ export type BookingService = {
   cancel(actor: Actor, bookingId: string): Promise<BookingRecord>;
   mine(actor: Actor, query: unknown): Promise<BookingPageResult>;
 };
-
-export type BookingQuery = { page: PageRequest };

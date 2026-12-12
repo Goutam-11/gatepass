@@ -65,8 +65,3 @@ function uuidOr(id: string, refusal: DomainError): string {
 function raise(error: DomainError): never {
   throw error;
 }
-
-/** Each behaviour lands in its own red → green → refactor cycle. */
-function notImplemented(): never {
-  throw new Error("not implemented");
-}
