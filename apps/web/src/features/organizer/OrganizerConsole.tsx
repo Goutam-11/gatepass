@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { CreateEventForm } from "./CreateEventForm";
 import { OrganizerEventList } from "./OrganizerEventList";
 
@@ -14,15 +15,22 @@ export function OrganizerConsole() {
         <h1 className="text-2xl font-semibold tracking-tight">Organizer</h1>
       </header>
 
-      <section>
-        <h2 className="text-lg font-semibold tracking-tight">New event</h2>
+      <ConsoleSection title="New event">
         <CreateEventForm />
-      </section>
+      </ConsoleSection>
 
-      <section>
-        <h2 className="text-lg font-semibold tracking-tight">Your events</h2>
+      <ConsoleSection title="Your events">
         <OrganizerEventList />
-      </section>
+      </ConsoleSection>
+    </section>
+  );
+}
+
+function ConsoleSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section>
+      <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+      {children}
     </section>
   );
 }

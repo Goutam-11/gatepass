@@ -7,6 +7,9 @@ import { MY_EVENTS_QUERY_KEY } from "./queries";
 /** The API caps `pageSize` at 48, so one request is the whole personal list. */
 const PAGE_SIZE = 48;
 
+/** Three rows is enough to read as "content is coming" without a layout jump. */
+const SKELETON_ROWS = [0, 1, 2];
+
 /**
  * `GET /api/events/mine` — the caller's events, past included, read-only by
  * design: edit, add seats and delete are Phase 8 (PLAN §7.4).
@@ -76,7 +79,7 @@ function LoadingRows() {
       <p role="status" className="sr-only">
         Loading events…
       </p>
-      {[0, 1, 2].map((index) => (
+      {SKELETON_ROWS.map((index) => (
         <div key={index} className="h-16 animate-pulse rounded-card bg-line/60" />
       ))}
     </div>
