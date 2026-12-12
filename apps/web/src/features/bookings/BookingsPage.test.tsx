@@ -101,3 +101,60 @@ describe("BookingsPage — §7.3, one row per booking", () => {
     expect(screen.queryByText("1 tickets")).not.toBeInTheDocument();
   });
 });
+
+describe("BookingsPage — §7.3, Cancel only when the booking is still cancelable", () => {
+  it("offers Cancel on an upcoming confirmed booking and says how soon it starts", async () => {
+    const soon = new Date(Date.now() + 2.5 * 86_400_000).toISOString();
+    mine.mockResolvedValue(
+      pageOf([makeBooking({ event: { ...makeBooking().event, startsAt: soon } })]),
+    );
+
+    renderPage();
+
+    expect(await screen.findByRole("button", { name: "Cancel" })).toBeEnabled();
+    expect(screen.getByText("Starts in 3 days")).toBeInTheDocument();
+  });
+
+  it("says when a booking was cancelled and offers no Cancel", async () => {
+    mine.mockResolvedValue(
+      pageOf([
+        makeBooking({
+          id: "bkg_cancelled",
+          status: "cancelled",
+          cancelledAt: "2026-12-12T06:30:00.000Z",
+        }),
+      ]),
+    );
+
+    renderPage();
+
+    expect(await screen.findByText("Cancelled on 12 Dec")).toBeInTheDocument();
+    expect(screen.getByText("Cancelled")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+  });
+
+  it("refuses a confirmed booking whose event has started", async () => {
+    mine.mockResolvedValue(pageOf([makeBooking({ event: { ...makeBooking().event, startsAt: PAST } })]));
+
+    renderPage();
+
+    expect(await screen.findByText("Event has started")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+  });
+
+  it("survives an event the API no longer includes, with cancel disabled", async () => {
+    mine.mockResolvedValue(
+      pageOf([
+        makeBooking({
+          id: "bkg_orphan",
+          event: undefined as unknown as BookingWithEvent["event"],
+        }),
+      ]),
+    );
+
+    renderPage();
+
+    expect(await screen.findByText("This event was removed.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+  });
+});
