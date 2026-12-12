@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { BookingDto, EventDto } from "../../api/types";
-import { formatINR, formatIST } from "../../lib/format";
+import { formatIST } from "../../lib/format";
+import { BookingSummary } from "./BookingSummary";
 import { TicketStepper } from "./TicketStepper";
 import { useDismissOnEscape } from "./useDialogDismiss";
 
@@ -77,12 +78,11 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
           <TicketStepper value={tickets} max={maxTickets} onChange={setTickets} />
         </div>
 
-        <p className="mt-2 text-sm text-slate-600">{formatINR(event.pricePaise)} each</p>
-
-        <p className="mt-5 border-t border-slate-200 pt-4 text-sm font-medium text-slate-900">
-          Total {formatINR(event.pricePaise * tickets)}
-        </p>
-        <p className="mt-1 text-sm text-slate-600">{event.seatsAvailable} seats left</p>
+        <BookingSummary
+          pricePaise={event.pricePaise}
+          tickets={tickets}
+          seatsAvailable={event.seatsAvailable}
+        />
       </div>
     </div>
   );
