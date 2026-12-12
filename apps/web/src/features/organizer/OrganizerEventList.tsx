@@ -4,13 +4,15 @@ import { eventsApi } from "../../api/gateway";
 import type { EventDto } from "../../api/types";
 import { formatINR, formatIST } from "../../lib/format";
 import { AddSeatsDialog } from "./AddSeatsDialog";
+import { DeleteEventDialog } from "./DeleteEventDialog";
 import { EditEventDialog } from "./EditEventDialog";
 import { MY_EVENTS_QUERY_KEY } from "./queries";
 
 /** At most one dialog is open; the kind decides which body renders. */
 type ConsoleDialog =
   | { kind: "edit"; event: EventDto }
-  | { kind: "add-seats"; event: EventDto };
+  | { kind: "add-seats"; event: EventDto }
+  | { kind: "delete"; event: EventDto };
 
 /** The API caps `pageSize` at 48, so one request is the whole personal list. */
 const PAGE_SIZE = 48;
@@ -37,30 +39,51 @@ export function OrganizerEventList() {
     queryFn: () => eventsApi.mine({ pageSize: PAGE_SIZE }),
   });
 
-  if (query.isPending) {
-    return <LoadingRows />;
-  }
-
-  if (query.isError) {
-    return (
-      <div className="mt-4 space-y-2">
-        <p role="alert" className="text-sm text-danger">
-          Something went wrong.
-        </p>
-        <button
-          type="button"
-          className="btn border border-line px-3 py-1.5 hover:bg-canvas"
-          onClick={() => void query.refetch()}
-        >
-          Retry
-        </button>
-      </div>
-    );
-  }
-
-  if (query.data.data.length === 0) {
-    return <p className="mt-4 text-sm text-muted">No events yet.</p>;
-  }
+  // The confirmation of a write sits above whichever state the list is in: a
+  // delete can empty the list, and the organizer still needs to be told.
+  const body = query.isPending ? (
+    <LoadingRows />
+  ) : query.isError ? (
+    <div className="mt-4 space-y-2">
+      <p role="alert" className="text-sm text-danger">
+        Something went wrong.
+      </p>
+      <button
+        type="button"
+        className="btn border border-line px-3 py-1.5 hover:bg-canvas"
+        onClick={() => void query.refetch()}
+      >
+        Retry
+      </button>
+    </div>
+  ) : query.data.data.length === 0 ? (
+    <p className="mt-4 text-sm text-muted">No events yet.</p>
+  ) : (
+    <div className="mt-4 overflow-x-auto rounded-card border border-line bg-surface">
+      <table className="w-full text-left text-sm">
+        <thead className="border-b border-line text-xs tracking-wide text-muted">
+          <tr>
+            {COLUMNS.map((column) => (
+              <th key={column} scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {query.data.data.map((event) => (
+            <EventRow
+              key={event.id}
+              event={event}
+              onEdit={() => setDialog({ kind: "edit", event })}
+              onAddSeats={() => setDialog({ kind: "add-seats", event })}
+              onDelete={() => setDialog({ kind: "delete", event })}
+            />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 
   return (
     <>
@@ -70,29 +93,7 @@ export function OrganizerEventList() {
         </p>
       )}
 
-      <div className="mt-4 overflow-x-auto rounded-card border border-line bg-surface">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-line text-xs tracking-wide text-muted">
-            <tr>
-              {COLUMNS.map((column) => (
-                <th key={column} scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                  {column}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {query.data.data.map((event) => (
-              <EventRow
-                key={event.id}
-                event={event}
-                onEdit={() => setDialog({ kind: "edit", event })}
-                onAddSeats={() => setDialog({ kind: "add-seats", event })}
-              />
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {body}
 
       {dialog?.kind === "edit" && (
         <EditEventDialog
@@ -115,6 +116,17 @@ export function OrganizerEventList() {
           }}
         />
       )}
+
+      {dialog?.kind === "delete" && (
+        <DeleteEventDialog
+          event={dialog.event}
+          onClose={() => setDialog(null)}
+          onDeleted={(code) => {
+            setDialog(null);
+            setFeedback(`Event deleted. ${code}`);
+          }}
+        />
+      )}
     </>
   );
 }
@@ -123,10 +135,12 @@ function EventRow({
   event,
   onEdit,
   onAddSeats,
+  onDelete,
 }: {
   event: EventDto;
   onEdit: () => void;
   onAddSeats: () => void;
+  onDelete: () => void;
 }) {
   return (
     <tr>
@@ -165,6 +179,7 @@ function EventRow({
             type="button"
             aria-label={`Delete ${event.code}`}
             className={`${ACTION} text-danger`}
+            onClick={onDelete}
           >
             Delete
           </button>
