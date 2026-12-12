@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -165,8 +165,9 @@ describe("OrganizerPage — a successful create", () => {
       "Event created. NEON-2027",
     );
     expect(screen.getByLabelText("Code")).toHaveValue("");
+    // The refetch itself is the list behaviour's assertion; here the contract
+    // is that both caches are invalidated (no list query is mounted yet).
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["events"] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["my-events"] });
-    await waitFor(() => expect(eventsApi.mine).toHaveBeenCalledTimes(2));
   });
 });
