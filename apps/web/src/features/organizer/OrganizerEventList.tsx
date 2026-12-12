@@ -5,7 +5,8 @@ import {
   type Category,
   type EventDto,
 } from "../../api/types";
-import { CheckIcon, ChevronDownIcon, SearchIcon } from "../../components/icons";
+import { FilterMenu, type FilterMenuOption } from "../../components/FilterMenu";
+import { CheckIcon, SearchIcon } from "../../components/icons";
 import { formatINR, formatIST } from "../../lib/format";
 import { AddSeatsDialog } from "./AddSeatsDialog";
 import { DeleteEventDialog } from "./DeleteEventDialog";
@@ -46,6 +47,22 @@ type ConsoleFilters = {
 };
 
 const NO_FILTERS: ConsoleFilters = { q: "", category: "all", status: "all" };
+
+/**
+ * The two chips' options, named here once so the trigger, the listbox and the
+ * filter's own vocabulary cannot drift apart. `all` never crosses the wire —
+ * filtering is local — it only means "this chip adds nothing".
+ */
+const CATEGORY_OPTIONS: readonly FilterMenuOption[] = [
+  { value: "all", label: "All categories" },
+  ...CATEGORIES.map((category) => ({ value: category, label: CATEGORY_LABELS[category] })),
+];
+
+const STATUS_OPTIONS: readonly FilterMenuOption[] = [
+  { value: "all", label: "All statuses" },
+  { value: "on-sale", label: "On sale" },
+  { value: "sold-out", label: "Sold out" },
+];
 
 /** `"  Neon "` → `"neon"`; an empty needle is "the search adds nothing". */
 function needleOf(q: string): string {
@@ -192,40 +209,19 @@ function ConsoleBar({
         />
       </label>
 
-      <span className="relative inline-flex">
-        <select
-          aria-label="Filter by category"
-          className="chip chip-select appearance-none pr-7"
-          value={filters.category}
-          onChange={(event) =>
-            onChange({ ...filters, category: event.target.value as CategoryFilter })
-          }
-        >
-          <option value="all">All categories</option>
-          {CATEGORIES.map((category) => (
-            <option key={category} value={category}>
-              {CATEGORY_LABELS[category]}
-            </option>
-          ))}
-        </select>
-        <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-muted" />
-      </span>
+      <FilterMenu
+        label="Filter by category"
+        value={filters.category}
+        options={CATEGORY_OPTIONS}
+        onChange={(value) => onChange({ ...filters, category: value as CategoryFilter })}
+      />
 
-      <span className="relative inline-flex">
-        <select
-          aria-label="Filter by status"
-          className="chip chip-select appearance-none pr-7"
-          value={filters.status}
-          onChange={(event) =>
-            onChange({ ...filters, status: event.target.value as StatusFilter })
-          }
-        >
-          <option value="all">All statuses</option>
-          <option value="on-sale">On sale</option>
-          <option value="sold-out">Sold out</option>
-        </select>
-        <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-muted" />
-      </span>
+      <FilterMenu
+        label="Filter by status"
+        value={filters.status}
+        options={STATUS_OPTIONS}
+        onChange={(value) => onChange({ ...filters, status: value as StatusFilter })}
+      />
     </div>
   );
 }
