@@ -24,7 +24,7 @@
  *
  * THE NO-SEAT-REWRITE RULE
  *   `ON CONFLICT (code) DO UPDATE` refreshes metadata only — name, venue,
- *   category, starts_at, price, currency, image, organizer, updated_at. It
+ *   city, category, starts_at, price, currency, image, organizer, updated_at. It
  *   NEVER touches `seats_total` or `seats_available`. Seat inventory is owned
  *   by bookings: a rerun must not resurrect seats on an event customers have
  *   already bought, and must not reopen the deliberately sold-out fixture.
@@ -75,6 +75,7 @@ const SEED_EVENTS = [
     name: "Neon Nights: Synthwave Live",
     category: "concert",
     venue: "Jawahar Kala Kendra, Jaipur",
+    city: "Jaipur",
     month: 2,
     day: 14,
     hour: 19,
@@ -90,6 +91,7 @@ const SEED_EVENTS = [
     name: "Founders Table 2027",
     category: "conference",
     venue: "Jaipur Convention Centre, Sitapura",
+    city: "Jaipur",
     month: 3,
     day: 2,
     hour: 10,
@@ -105,6 +107,7 @@ const SEED_EVENTS = [
     name: "Rajasthan Derby",
     category: "sports",
     venue: "Sawai Mansingh Stadium, Jaipur",
+    city: "Jaipur",
     month: 3,
     day: 14,
     hour: 16,
@@ -120,6 +123,7 @@ const SEED_EVENTS = [
     name: "Rangoli: A Kathak Evening",
     category: "theatre",
     venue: "Albert Hall Museum, Jaipur",
+    city: "Jaipur",
     month: 3,
     day: 27,
     hour: 19,
@@ -135,6 +139,7 @@ const SEED_EVENTS = [
     name: "Pink City Lit Fest",
     category: "conference",
     venue: "Hotel Clarks Amer, Jaipur",
+    city: "Jaipur",
     month: 4,
     day: 10,
     hour: 11,
@@ -150,6 +155,7 @@ const SEED_EVENTS = [
     name: "Jaipur Food Carnival",
     category: "other",
     venue: "Narain Niwas Palace, Jaipur",
+    city: "Jaipur",
     month: 4,
     day: 24,
     hour: 18,
@@ -275,16 +281,17 @@ async function upsertEvent(sql, event, organizerId, now) {
 
   const [row] = await sql.query(
     `INSERT INTO events (
-       id, code, name, venue, category, starts_at, price_paise, currency,
+       id, code, name, venue, city, category, starts_at, price_paise, currency,
        image_url, seats_total, seats_available, organizer_id, created_at, updated_at
      )
      VALUES (
-       gen_random_uuid(), $1, $2, $3, $4::category, $5, $6, 'INR',
-       $7, $8, $9, $10, now(), now()
+       gen_random_uuid(), $1, $2, $3, $4, $5::category, $6, $7, 'INR',
+       $8, $9, $10, $11, now(), now()
      )
      ON CONFLICT (code) DO UPDATE
        SET name         = EXCLUDED.name,
            venue        = EXCLUDED.venue,
+           city         = EXCLUDED.city,
            category     = EXCLUDED.category,
            starts_at    = EXCLUDED.starts_at,
            price_paise  = EXCLUDED.price_paise,
@@ -294,11 +301,12 @@ async function upsertEvent(sql, event, organizerId, now) {
            updated_at   = now()
        -- seats_total and seats_available are deliberately absent: inventory
        -- belongs to bookings and a rerun must never resurrect sold seats.
-     RETURNING id, code, starts_at, seats_total, seats_available`,
+     RETURNING id, code, city, starts_at, seats_total, seats_available`,
     [
       event.code,
       event.name,
       event.venue,
+      event.city,
       event.category,
       startsAt.toISOString(),
       event.pricePaise,
@@ -318,15 +326,16 @@ async function upsertEvent(sql, event, organizerId, now) {
 
 function printEvents(rows) {
   const codeWidth = Math.max(...rows.map((row) => row.code.length), "code".length);
+  const cityWidth = Math.max(...rows.map((row) => row.city.length), "city".length);
   const venueWidth = Math.max(...rows.map((row) => row.venue.length), "venue".length);
 
   console.log(
-    `${"code".padEnd(codeWidth)}  ${"starts (IST)".padEnd(18)}  ${"seats".padEnd(9)}  ${"venue".padEnd(venueWidth)}  name`,
+    `${"code".padEnd(codeWidth)}  ${"starts (IST)".padEnd(18)}  ${"seats".padEnd(9)}  ${"city".padEnd(cityWidth)}  ${"venue".padEnd(venueWidth)}  name`,
   );
   for (const row of rows) {
     const seats = `${row.seats_available}/${row.seats_total}`;
     console.log(
-      `${row.code.padEnd(codeWidth)}  ${formatIst(new Date(row.starts_at)).padEnd(18)}  ${seats.padEnd(9)}  ${row.venue.padEnd(venueWidth)}  ${row.name}`,
+      `${row.code.padEnd(codeWidth)}  ${formatIst(new Date(row.starts_at)).padEnd(18)}  ${seats.padEnd(9)}  ${row.city.padEnd(cityWidth)}  ${row.venue.padEnd(venueWidth)}  ${row.name}`,
     );
   }
 }
@@ -428,7 +437,7 @@ async function main() {
   }
 
   const rows = await sql.query(
-    `SELECT code, name, venue, starts_at, seats_total, seats_available
+    `SELECT code, name, venue, city, starts_at, seats_total, seats_available
      FROM events
      WHERE code = ANY($1::text[])
      ORDER BY starts_at`,
