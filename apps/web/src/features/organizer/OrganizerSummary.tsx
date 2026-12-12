@@ -18,13 +18,22 @@ export function meanPricePaise(events: readonly EventDto[]): number | null {
   return Math.round(total / events.length);
 }
 
+export type OrganizerSummaryProps = {
+  /**
+   * An admin's page is the whole platform, so the captions must not read as
+   * "the events you run". The arithmetic is identical either way.
+   */
+  admin?: boolean;
+};
+
 /**
  * Frame 04's summary strip. Every number is arithmetic over the same
  * `GET /api/events/mine` page the table renders — count, `seatsTotal` sum,
  * `seatsAvailable` sum and the mean `pricePaise`. The console is not told
  * about bookings or revenue, so it does not claim any: four tiles, four facts.
+ * Only the seats caption changes for an admin; the rest never named an owner.
  */
-export function OrganizerSummary() {
+export function OrganizerSummary({ admin = false }: OrganizerSummaryProps) {
   const query = useMyEvents();
   const events = query.data?.data ?? [];
   const loaded = query.isSuccess;
@@ -46,7 +55,7 @@ export function OrganizerSummary() {
       <div className="stat">
         <p className="eyebrow">Seats offered</p>
         <strong>{loaded ? amount.format(seatsOffered) : "—"}</strong>
-        {hasEvents && <span>across every event</span>}
+        {hasEvents && <span>{admin ? "across all organizers" : "across every event"}</span>}
       </div>
 
       <div className="stat">

@@ -88,7 +88,7 @@ function matchesFilters(event: EventDto, filters: ConsoleFilters): boolean {
  * frame 04's filterable table. Each row carries the three Phase 8 actions; the
  * dialogs they open live beside this list and only one can be open at a time.
  */
-export function OrganizerEventList() {
+export function OrganizerEventList({ admin = false }: { admin?: boolean }) {
   const query = useMyEvents();
   const [dialog, setDialog] = useState<ConsoleDialog | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -120,7 +120,7 @@ export function OrganizerEventList() {
   ) : query.isError ? (
     <ErrorCard onRetry={() => void query.refetch()} />
   ) : events.length === 0 ? (
-    <NoEventsYet />
+    <NoEventsYet admin={admin} />
   ) : (
     <>
       <ConsoleBar filters={filters} onChange={setFilters} />
@@ -356,10 +356,12 @@ function EventRow({
   );
 }
 
-function NoEventsYet() {
+function NoEventsYet({ admin }: { admin: boolean }) {
   return (
     <div className="card mt-3 flex flex-col items-center gap-2 px-6 py-12 text-center">
-      <p className="card-title text-ink">No events yet.</p>
+      <p className="card-title text-ink">
+        {admin ? "No events on the platform yet." : "No events yet."}
+      </p>
       <p className="max-w-sm text-[0.8125rem] text-muted">
         Publish your first event below — it appears here the moment it is created.
       </p>

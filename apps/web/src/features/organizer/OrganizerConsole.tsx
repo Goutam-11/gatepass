@@ -1,3 +1,4 @@
+import { useAuth } from "../../auth/AuthContext";
 import { PlusIcon } from "../../components/icons";
 import { CreateEventForm } from "./CreateEventForm";
 import { OrganizerEventList } from "./OrganizerEventList";
@@ -8,14 +9,24 @@ import { OrganizerSummary } from "./OrganizerSummary";
  * to, the events themselves as a filterable table, and the create form the
  * header's jump link lands on. The table's edit/add-seats/delete dialogs sit
  * inside the list.
+ *
+ * An ADMIN's `/mine` is the whole platform, not their own list, so the page
+ * says so — the badge and the captions differ; the rows, dialogs and the
+ * permission to write are the server's, unchanged.
  */
 export function OrganizerConsole() {
+  const { session } = useAuth();
+  const admin = session?.user.role === "ADMIN";
+
   return (
     <section className="page">
       <header className="page-head">
         <div>
           <p className="eyebrow">Manage</p>
-          <h1 className="page-title">Organizer console</h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="page-title">Organizer console</h1>
+            {admin && <span className="pill pill-muted">Admin · all events</span>}
+          </div>
         </div>
 
         <a href="#new-event" className="btn btn-primary">
@@ -24,9 +35,9 @@ export function OrganizerConsole() {
         </a>
       </header>
 
-      <OrganizerSummary />
+      <OrganizerSummary admin={admin} />
 
-      <OrganizerEventList />
+      <OrganizerEventList admin={admin} />
 
       <CreateEventForm />
     </section>
