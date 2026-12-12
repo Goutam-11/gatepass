@@ -49,23 +49,34 @@ export function DashboardPage() {
 
   return (
     <section>
-      <header className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Upcoming events</h1>
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="eyebrow">Jaipur · all times IST</p>
+          <h1 className="display-xl mt-2">Upcoming events</h1>
+        </div>
+
+        {eventsQuery.data === undefined ? null : (
+          <p className="pb-1 text-[0.8125rem] text-muted tabular">
+            {`${eventsQuery.data.meta.total} on sale`}
+          </p>
+        )}
       </header>
 
-      <EventFilters
-        q={qInput}
-        venue={venueInput}
-        category={filters.category}
-        from={filters.from}
-        minPrice={filters.minPrice}
-        maxPrice={filters.maxPrice}
-        onQChange={setQInput}
-        onVenueChange={setVenueInput}
-        onCategoryChange={(category) => applyFilter({ category })}
-        onFromChange={(from) => applyFilter({ from })}
-        onPriceBandChange={applyPriceBand}
-      />
+      <div className="mt-6">
+        <EventFilters
+          q={qInput}
+          venue={venueInput}
+          category={filters.category}
+          from={filters.from}
+          minPrice={filters.minPrice}
+          maxPrice={filters.maxPrice}
+          onQChange={setQInput}
+          onVenueChange={setVenueInput}
+          onCategoryChange={(category) => applyFilter({ category })}
+          onFromChange={(from) => applyFilter({ from })}
+          onPriceBandChange={applyPriceBand}
+        />
+      </div>
 
       {eventsQuery.isPending ? (
         <DashboardSkeleton />
@@ -75,15 +86,15 @@ export function DashboardPage() {
         <DashboardEmptyState onClear={clearFilters} />
       ) : (
         <>
-          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {eventsQuery.data.data.map((event) => (
+          <ul className="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            {eventsQuery.data.data.map((event, index) => (
               <li key={event.id}>
-                <EventCard event={event} onBook={handleBook} />
+                <EventCard event={event} onBook={handleBook} index={index + 1} />
               </li>
             ))}
           </ul>
 
-          <div className="mt-6 border-t border-line pt-4">
+          <div className="mt-7">
             <Pagination
               page={eventsQuery.data.meta.page}
               pageSize={eventsQuery.data.meta.pageSize}

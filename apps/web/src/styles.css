@@ -1,28 +1,108 @@
 @import "tailwindcss";
 
 /*
- * Tokens for the Phase 7 shell. D22 defers the visual direction to the Phase 9
- * `opendesign` pass, so this palette is deliberately calm and provisional:
- * warm paper, near-black ink, a single burnt-orange accent. The design pass
- * owns DESIGN.md and may replace these values without touching components.
+ * Gatepass — the one implementation of DESIGN.md (D22).
+ *
+ * Direction: “Box office” — cream paper, teal ink, one hot-pink stamp, cards
+ * cut like ticket stubs. Everything a component needs is a token here; no
+ * component invents a colour, a radius or a duration.
+ *
+ * Tailwind 4 is CSS-first: `@theme` generates the utilities (`bg-canvas`,
+ * `text-ink`, `rounded-card`, `shadow-lift`). Class strings stay literal so the
+ * scanner can see them.
  */
+
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("/fonts/instrument-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("/fonts/instrument-latin-ext.woff2") format("woff2");
+  font-weight: 400 700;
+  unicode-range: U+0100-02BA, U+20AD-20C4;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("/fonts/bricolage-latin.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("/fonts/bricolage-latin-ext.woff2") format("woff2");
+  font-weight: 200 800;
+  unicode-range: U+0100-02BA, U+20AD-20C4;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Kaushan Script";
+  src: url("/fonts/kaushan-latin.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
 @theme {
-  --font-sans:
-    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
-    "Noto Sans", sans-serif;
+  /* type */
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", "Instrument Sans", ui-sans-serif, sans-serif;
+  --font-script: "Kaushan Script", cursive;
 
-  --color-canvas: #fbfaf8;
-  --color-surface: #ffffff;
-  --color-ink: #17161a;
-  --color-muted: #6b6873;
-  --color-line: #e7e4df;
-  --color-accent: #b4441c;
-  --color-accent-strong: #8f3514;
-  --color-accent-soft: #fdf1ea;
-  --color-success: #1f7a4d;
-  --color-danger: #a4231f;
+  /* surfaces */
+  --color-canvas: #f7f1e5;
+  --color-surface: #fffcf6;
+  --color-surface-2: #f1e8d8;
 
-  --radius-card: 1rem;
+  /* text */
+  --color-ink: #16211f;
+  --color-ink-2: #43514c;
+  --color-muted: #6e7c74;
+
+  /* lines */
+  --color-line: #e2d7c4;
+  --color-line-strong: #cfc0a6;
+
+  /* brand */
+  --color-accent: #d63b78;
+  --color-accent-strong: #b52f64;
+  --color-accent-soft: #fbe1ea;
+  --color-pink: #e9558c;
+  --color-teal: #1d4744;
+  --color-teal-deep: #122b29;
+  --color-peri: #b9c7e8;
+  --color-peri-soft: #e6ebf8;
+  --color-orange: #ed7a3f;
+  --color-orange-soft: #fdf0e6;
+  --color-lime: #c9d98c;
+  --color-lime-soft: #f0f4de;
+
+  /* status */
+  --color-success: #2c7a5b;
+  --color-success-soft: #e6f2ec;
+  --color-danger: #b3261e;
+  --color-danger-soft: #fbeeed;
+  --color-warning: #a85812;
+  --color-warning-soft: #fdf0e6;
+
+  /* shape + depth */
+  --radius-card: 1.125rem;
+  --radius-panel: 0.875rem;
+  --radius-control: 0.625rem;
+  --radius-sm: 0.5rem;
+
+  --shadow-card: 0 1px 0 rgb(22 33 31 / 0.04);
+  --shadow-lift: 0 20px 44px -28px rgb(22 33 31 / 0.55);
+  --shadow-dialog: 0 40px 80px -40px rgb(22 33 31 / 0.55);
+
+  /* motion — the JS side never hard-codes a duration */
+  --ease-soft: cubic-bezier(0.22, 0.9, 0.24, 1);
+  --ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --duration-fast: 150ms;
+  --duration-base: 220ms;
+  --duration-slow: 380ms;
 }
 
 @layer base {
@@ -39,18 +119,504 @@
     min-height: 100dvh;
   }
 
+  ::selection {
+    background-color: var(--color-accent-soft);
+    color: var(--color-ink);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.022em;
+  }
+
   :focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--color-ink);
     outline-offset: 2px;
+  }
+
+  /* Dates, prices and seat counts line up column to column. */
+  time,
+  output,
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 1ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 1ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
 @layer components {
-  .field {
-    @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink shadow-xs outline-none placeholder:text-muted/70 focus:border-accent;
+  /* ---------------------------------------------------------------- type */
+
+  .display-xl {
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: clamp(1.75rem, 1.2rem + 2vw, 2.75rem);
+    line-height: 1.02;
+    letter-spacing: -0.038em;
+    font-variation-settings: "opsz" 96;
+    text-wrap: balance;
   }
 
+  .display-lg {
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: 1.875rem;
+    line-height: 1.06;
+    letter-spacing: -0.034em;
+    font-variation-settings: "opsz" 48;
+  }
+
+  .card-title {
+    font-family: var(--font-display);
+    font-size: 1.1875rem;
+    font-weight: 600;
+    line-height: 1.16;
+    letter-spacing: -0.022em;
+    text-wrap: balance;
+  }
+
+  .eyebrow {
+    font-size: 0.65625rem;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+
+  .wordmark {
+    font-family: var(--font-script);
+    font-size: 1.625rem;
+    line-height: 1;
+    color: var(--color-accent);
+    padding-bottom: 0.25rem;
+  }
+
+  /* ------------------------------------------------------------ controls */
+
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 2.375rem;
+    padding: 0.5rem 0.875rem;
+    border-radius: var(--radius-control);
+    border: 1px solid transparent;
+    font-size: 0.84375rem;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color var(--duration-fast) var(--ease-soft),
+      border-color var(--duration-fast) var(--ease-soft),
+      color var(--duration-fast) var(--ease-soft),
+      transform var(--duration-fast) var(--ease-soft);
+  }
+
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .btn:disabled {
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    background-color: var(--color-ink);
+    color: var(--color-canvas);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background-color: var(--color-teal);
+  }
+
+  .btn-ghost {
+    background-color: transparent;
+    border-color: var(--color-line);
+    color: var(--color-ink-2);
+  }
+
+  .btn-ghost:hover:not(:disabled) {
+    background-color: var(--color-surface);
+    border-color: var(--color-line-strong);
+    color: var(--color-ink);
+  }
+
+  .btn-quiet {
+    background-color: transparent;
+    color: var(--color-ink-2);
+  }
+
+  .btn-quiet:hover:not(:disabled) {
+    background-color: var(--color-surface-2);
+    color: var(--color-ink);
+  }
+
+  .btn-danger {
+    background-color: var(--color-danger-soft);
+    border-color: rgb(179 38 30 / 0.28);
+    color: var(--color-danger);
+  }
+
+  .btn-danger:hover:not(:disabled) {
+    background-color: #f7dfdd;
+  }
+
+  /* A blocked action is unmistakable: striped fill, dashed edge, the reason
+     spelled out by the caller. Never a grey ghost that looks clickable. */
+  .btn-blocked {
+    background-image: repeating-linear-gradient(
+      135deg,
+      var(--color-surface-2) 0 6px,
+      #e7dcc9 6px 12px
+    );
+    border: 1px dashed var(--color-line-strong);
+    color: #6b6a63;
+    cursor: not-allowed;
+    opacity: 1;
+  }
+
+  .btn-sm {
+    min-height: 2.125rem;
+    padding: 0.375rem 0.6875rem;
+    font-size: 0.78125rem;
+  }
+
+  .btn-xs {
+    min-height: 1.75rem;
+    padding: 0.25rem 0.5625rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+
+  .field {
+    width: 100%;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--color-line);
+    background-color: var(--color-surface);
+    padding: 0.5625rem 0.75rem;
+    font-size: 0.875rem;
+    color: var(--color-ink);
+    transition:
+      border-color var(--duration-fast) var(--ease-soft),
+      box-shadow var(--duration-fast) var(--ease-soft);
+  }
+
+  .field::placeholder {
+    color: var(--color-muted);
+  }
+
+  .field:focus {
+    outline: none;
+    border-color: var(--color-teal);
+    box-shadow: 0 0 0 3px rgb(29 71 68 / 0.12);
+  }
+
+  .field[aria-invalid="true"] {
+    border-color: var(--color-danger);
+    box-shadow: 0 0 0 3px rgb(179 38 30 / 0.1);
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 2.125rem;
+    padding: 0.375rem 0.75rem;
+    border-radius: 999px;
+    border: 1px solid var(--color-line);
+    background-color: var(--color-surface);
+    font-size: 0.8125rem;
+    color: var(--color-ink-2);
+    cursor: pointer;
+    transition:
+      background-color var(--duration-fast) var(--ease-soft),
+      border-color var(--duration-fast) var(--ease-soft),
+      color var(--duration-fast) var(--ease-soft);
+  }
+
+  .chip:hover {
+    border-color: var(--color-line-strong);
+    color: var(--color-ink);
+  }
+
+  .chip[aria-pressed="true"],
+  .chip[data-active="true"] {
+    background-color: var(--color-ink);
+    border-color: var(--color-ink);
+    color: var(--color-canvas);
+  }
+
+  /* --------------------------------------------------------------- pills */
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    border-radius: 999px;
+    padding: 0.1875rem 0.4375rem;
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .pill-success {
+    background-color: var(--color-success-soft);
+    color: var(--color-success);
+  }
+
+  .pill-muted {
+    background-color: var(--color-surface-2);
+    color: var(--color-muted);
+  }
+
+  .pill-danger {
+    background-color: var(--color-danger-soft);
+    color: var(--color-danger);
+  }
+
+  /* ------------------------------------------------------------- surfaces */
+
+  .card {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+  }
+
+  .panel {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+  }
+
+  /* The perforation: a dashed tear with the notch holes punched out of the
+     card edge. The notches are canvas-coloured circles clipped by the card. */
+  .perf {
+    position: relative;
+    margin-inline: 1rem;
+    border-top: 1.5px dashed var(--color-line);
+  }
+
+  .perf::before,
+  .perf::after {
+    content: "";
+    position: absolute;
+    top: -9px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background-color: var(--color-canvas);
+  }
+
+  .perf::before {
+    left: -25px;
+  }
+
+  .perf::after {
+    right: -25px;
+  }
+
+  /* ---------------------------------------------------------------- rail */
+
+  .rail-link {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 2.5rem;
+    padding: 0.5rem 0.625rem;
+    border-radius: var(--radius-control);
+    font-size: 0.875rem;
+    color: var(--color-ink-2);
+    transition:
+      background-color var(--duration-fast) var(--ease-soft),
+      color var(--duration-fast) var(--ease-soft);
+  }
+
+  .rail-link:hover {
+    background-color: rgb(29 71 68 / 0.07);
+    color: var(--color-ink);
+  }
+
+  .rail-link[aria-current="page"] {
+    background-color: var(--color-teal);
+    color: #f9f4e8;
+  }
+
+  /* ------------------------------------------------------- quilt divider */
+
+  .quilt-strip {
+    block-size: 0.875rem;
+    border-block: 1px solid var(--color-line);
+    background-image: repeating-conic-gradient(
+      from 0deg,
+      var(--color-pink) 0 25%,
+      var(--color-peri) 0 50%,
+      var(--color-teal) 0 75%,
+      var(--color-lime) 0 100%
+    );
+    background-size: 28px 28px;
+  }
+
+  .quilt-rail {
+    background-image: repeating-linear-gradient(
+      180deg,
+      var(--color-pink) 0 14px,
+      var(--color-peri) 14px 28px,
+      var(--color-teal) 28px 42px,
+      var(--color-lime) 42px 56px
+    );
+    opacity: 0.75;
+  }
+
+  /* ------------------------------------------------------- category artwork
+     D30's placeholder when an event has no usable image. Photographs are the
+     default; these are the deterministic stand-ins, one per category. */
+
+  .art-concert {
+    background:
+      radial-gradient(60% 70% at 18% 88%, rgb(233 85 140 / 0.85), transparent 70%),
+      radial-gradient(50% 60% at 86% 18%, rgb(237 122 63 / 0.7), transparent 70%),
+      repeating-linear-gradient(72deg, transparent 0 16px, rgb(247 241 229 / 0.1) 16px 18px),
+      linear-gradient(140deg, #1d4744, #0c2321);
+  }
+
+  .art-conference {
+    background:
+      linear-gradient(transparent 94%, rgb(22 33 31 / 0.16) 94%) 0 0 / 100% 22px,
+      linear-gradient(90deg, transparent 94%, rgb(22 33 31 / 0.16) 94%) 0 0 / 22px 100%,
+      radial-gradient(46% 60% at 74% 26%, rgb(255 252 246 / 0.9), transparent 62%),
+      linear-gradient(160deg, #b9c7e8, #8fa3d6);
+  }
+
+  .art-sports {
+    background:
+      repeating-linear-gradient(120deg, rgb(29 71 68 / 0.82) 0 10px, transparent 10px 34px),
+      radial-gradient(70% 80% at 30% 20%, rgb(255 252 246 / 0.5), transparent 70%),
+      linear-gradient(150deg, #d5e39c, #a8bf63);
+  }
+
+  .art-theatre {
+    background:
+      radial-gradient(50% 70% at 50% 108%, rgb(22 33 31 / 0.55), transparent 62%),
+      radial-gradient(38% 46% at 50% 46%, rgb(251 225 234 / 0.95), transparent 66%),
+      linear-gradient(165deg, #f0a06a, #d9563c);
+  }
+
+  .art-other {
+    background:
+      repeating-conic-gradient(
+          from 0deg,
+          #e9558c 0 25%,
+          #b9c7e8 0 50%,
+          #1d4744 0 75%,
+          #c9d98c 0 100%
+        )
+        0 0 / 64px 64px;
+    background-blend-mode: normal;
+  }
+
+  /* -------------------------------------------------------------- skeleton */
+
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--color-surface-2);
+    border-radius: var(--radius-sm);
+  }
+
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      rgb(255 252 246 / 0.65),
+      transparent
+    );
+    animation: skeleton-sweep 1.5s var(--ease-soft) infinite;
+  }
+
+  @keyframes skeleton-sweep {
+    to {
+      transform: translateX(100%);
+    }
+  }
+}
+
+@layer utilities {
+  /* One high-impact entrance for the card grid; nth-child delays are written
+     out rather than generated, so the scanner keeps them. */
+  .rise-in {
+    animation: rise-in var(--duration-slow) var(--ease-soft) both;
+  }
+
+  .rise-in-1 { animation-delay: 30ms; }
+  .rise-in-2 { animation-delay: 60ms; }
+  .rise-in-3 { animation-delay: 90ms; }
+  .rise-in-4 { animation-delay: 120ms; }
+  .rise-in-5 { animation-delay: 150ms; }
+  .rise-in-6 { animation-delay: 180ms; }
+
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  .dialog-in {
+    animation: dialog-in var(--duration-base) var(--ease-spring) both;
+  }
+
+  @keyframes dialog-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.986);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* Booking success: the stub peels off the counter. */
+  .ticket-peel {
+    animation: ticket-peel 520ms var(--ease-soft) both;
+  }
+
+  @keyframes ticket-peel {
+    0% {
+      clip-path: inset(0 0 0 0);
+      transform: rotate(0deg);
+    }
+    55% {
+      clip-path: inset(0 0 0 34%);
+      transform: rotate(-1.5deg) translateY(-2px);
+    }
+    100% {
+      clip-path: inset(0 0 0 0);
+      transform: none;
+    }
   }
 }

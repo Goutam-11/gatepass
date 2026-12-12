@@ -2,20 +2,21 @@ import type { Category } from "../api/types";
 import { CATEGORY_LABELS } from "../api/types";
 
 /**
- * D30: an event without a usable image gets a deterministic gradient keyed by
- * category. The class strings are whole literals on purpose — Tailwind scans
- * source text, so a dynamically built `from-${colour}-500` would be purged.
+ * D30: an event without a usable image gets a deterministic artwork keyed by
+ * category. These are component classes in styles.css rather than generated
+ * Tailwind utilities, so the class strings stay whole literals and the palette
+ * lives in one place.
  */
-const GRADIENTS: Record<Category, string> = {
-  concert: "bg-gradient-to-br from-fuchsia-500 via-purple-600 to-indigo-800",
-  conference: "bg-gradient-to-br from-sky-500 via-blue-600 to-slate-800",
-  sports: "bg-gradient-to-br from-lime-500 via-emerald-600 to-teal-800",
-  theatre: "bg-gradient-to-br from-amber-400 via-orange-500 to-rose-700",
-  other: "bg-gradient-to-br from-stone-400 via-stone-600 to-stone-800",
+const ARTWORK: Record<Category, string> = {
+  concert: "art-concert",
+  conference: "art-conference",
+  sports: "art-sports",
+  theatre: "art-theatre",
+  other: "art-other",
 };
 
 export function placeholderClass(category: Category): string {
-  return GRADIENTS[category];
+  return ARTWORK[category];
 }
 
 export function placeholderLabel(category: Category): string {

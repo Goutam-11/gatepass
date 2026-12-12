@@ -1,4 +1,5 @@
 import { plural } from "../lib/plural";
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "./icons";
 
 const PAGE_SIZE_OPTIONS = [12, 24, 48] as const;
 
@@ -36,47 +37,61 @@ export function Pagination({
 
   const from = (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, total);
+  const lastPage = Math.max(1, Math.ceil(total / pageSize));
 
   return (
     <nav
       aria-label={ariaLabel}
-      className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted"
+      className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-4 text-[0.8125rem] text-muted"
     >
-      <p>{`Showing ${from}–${to} of ${total} ${plural(total, noun)}`}</p>
+      <p className="tabular">
+        {`Showing ${from}–${to} of ${total} ${plural(total, noun)}`}
+      </p>
 
-      <div className="flex items-center gap-2">
-        <label className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2">
           {pageSizeLabel}
-          <select
-            value={pageSize}
-            onChange={(changeEvent) => onPageSizeChange(Number(changeEvent.target.value))}
-            aria-label={pageSizeLabel}
-            className="field w-20"
-          >
-            {PAGE_SIZE_OPTIONS.map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </select>
+          <span className="relative">
+            <select
+              value={pageSize}
+              onChange={(changeEvent) => onPageSizeChange(Number(changeEvent.target.value))}
+              aria-label={pageSizeLabel}
+              className="field w-[4.5rem] appearance-none py-1.5 pr-7 text-[0.8125rem] tabular"
+            >
+              {PAGE_SIZE_OPTIONS.map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+            <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-2 size-3 -translate-y-1/2 text-muted" />
+          </span>
         </label>
 
-        <button
-          type="button"
-          onClick={() => onPageChange(page - 1)}
-          disabled={page <= 1}
-          className="btn border border-line bg-surface px-3 py-1.5 text-ink hover:border-ink/20 disabled:cursor-not-allowed disabled:text-muted"
-        >
-          Prev
-        </button>
-        <button
-          type="button"
-          onClick={() => onPageChange(page + 1)}
-          disabled={to >= total}
-          className="btn border border-line bg-surface px-3 py-1.5 text-ink hover:border-ink/20 disabled:cursor-not-allowed disabled:text-muted"
-        >
-          Next
-        </button>
+        <span className="tabular text-ink-2" aria-hidden="true">
+          {`Page ${page} of ${lastPage}`}
+        </span>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => onPageChange(page - 1)}
+            disabled={page <= 1}
+            className="btn btn-ghost px-2.5"
+            aria-label="Prev"
+          >
+            <ChevronLeftIcon className="size-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onPageChange(page + 1)}
+            disabled={to >= total}
+            className="btn btn-ghost px-2.5"
+            aria-label="Next"
+          >
+            <ChevronRightIcon className="size-4" />
+          </button>
+        </div>
       </div>
     </nav>
   );

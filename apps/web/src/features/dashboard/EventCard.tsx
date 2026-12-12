@@ -1,62 +1,67 @@
 import type { EventDto } from "../../api/types";
-import { formatINR, formatIST, formatISTDay, isStarted } from "../../lib/format";
+import { formatINR, formatIST, isStarted } from "../../lib/format";
 import { EventImage } from "./EventImage";
+import { LockIcon } from "../../components/icons";
 
 export type EventCardProps = {
   event: EventDto;
   onBook(event: EventDto): void;
+  /** Stagger index for the grid entrance; 0 hides the delay. */
+  index?: number;
 };
 
 /**
- * §7.1's card: 16:9 image (D30), eyebrow, title, IST meta, price, scarcity and
+ * §7.1's card, cut like a ticket stub: artwork with the date stamped on it, the
+ * title block, a perforation, then the stub that carries price, scarcity and
  * one action. Sold out and started events stay in the list — the button carries
- * the reason — and a sold-out event is never also "Booking closed".
+ * the reason and reads as blocked, never as a grey ghost.
  */
-export function EventCard({ event, onBook }: EventCardProps) {
+export function EventCard({ event, onBook, index = 0 }: EventCardProps) {
   const soldOut = event.seatsAvailable === 0;
   const closed = isStarted(event.startsAt);
+  const blocked = soldOut || closed;
+  const delay = index > 0 && index <= 6 ? ` rise-in-${index}` : "";
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-card border border-line bg-surface">
+    <article
+      className={`card group flex h-full flex-col overflow-hidden transition-[transform,box-shadow,border-color] duration-300 ease-[var(--ease-soft)] hover:-translate-y-[3px] hover:border-line-strong hover:shadow-[var(--shadow-lift)]${delay}`}
+    >
       <EventImage event={event} />
 
-      <div className="flex flex-1 flex-col gap-2 p-4">
-        <p className="text-xs font-medium tracking-wide text-muted">
-          {`${formatISTDay(event.startsAt)} · ${cityOf(event.venue)}`}
+      <div className="flex flex-1 flex-col gap-1 px-4 pt-3.5 pb-3">
+        <h2 className="card-title">{event.name}</h2>
+        <p className="text-[0.78125rem] leading-snug text-muted">{event.venue}</p>
+        <p className="text-[0.78125rem] leading-snug text-muted">
+          <time dateTime={event.startsAt}>{formatIST(event.startsAt)}</time>
         </p>
-        <h2 className="text-base font-semibold text-ink">{event.name}</h2>
-        <p className="text-sm text-muted">{`${formatIST(event.startsAt)} · ${event.venue}`}</p>
+      </div>
 
-        <div className="mt-auto flex flex-wrap items-baseline justify-between gap-2 pt-2">
-          <span className="text-sm font-semibold text-ink">{formatINR(event.pricePaise)}</span>
-          <span className="text-xs text-muted">
+      <div className="perf" aria-hidden="true" />
+
+      <div className="mt-auto flex items-center justify-between gap-3 px-4 pt-3 pb-3.5">
+        <div className="min-w-0">
+          <p className="font-display text-[1.0625rem] leading-tight font-semibold tracking-[-0.02em] tabular">
+            {formatINR(event.pricePaise)}
+          </p>
+          <p
+            className={`mt-0.5 text-[0.71875rem] tabular ${
+              soldOut ? "font-semibold text-danger" : "text-muted"
+            }`}
+          >
             {`${event.seatsAvailable} of ${event.seatsTotal} seats left`}
-          </span>
+          </p>
         </div>
 
         <button
           type="button"
-          disabled={soldOut || closed}
+          disabled={blocked}
           onClick={() => onBook(event)}
-          className={
-            soldOut || closed
-              ? "btn w-full cursor-not-allowed px-3 py-2 text-muted"
-              : "btn w-full bg-ink px-3 py-2 text-white hover:bg-ink/85"
-          }
+          className={blocked ? "btn btn-sm btn-blocked" : "btn btn-sm btn-primary"}
         >
+          {blocked ? <LockIcon className="size-3.5" /> : null}
           {soldOut ? "Sold out" : closed ? "Booking closed" : "Book tickets"}
         </button>
       </div>
     </article>
   );
-}
-
-/** "Jawahar Kala Kendra, Jaipur" → "Jaipur"; a single-part venue stands in for the city. */
-function cityOf(venue: string): string {
-  const parts = venue
-    .split(",")
-    .map((part) => part.trim())
-    .filter((part) => part.length > 0);
-
-  return parts.at(-1) ?? venue;
 }
