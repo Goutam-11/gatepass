@@ -24,17 +24,31 @@ function money(fractionDigits: 0 | 2): Intl.NumberFormat {
   });
 }
 
-const dateTime = ist("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+const dateTime = ist("en-US", { day: "2-digit", month: "short", year: "numeric" });
 const clockTime = ist("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
-const dayAndMonth = ist("en-GB", { day: "2-digit", month: "short" });
+const dayAndMonth = ist("en-US", { day: "2-digit", month: "short" });
 
 const moneyWhole = money(0);
 const moneyPaise = money(2);
 
+/**
+ * `14 Feb 2027` — day, month and year assembled from parts rather than
+ * formatted, because `en-US` gives the three-letter month ("Sep") but the
+ * wrong field order, and `en-GB` gives the order but spells September "Sept".
+ */
+function dayMonthYear(instant: Date): string {
+  const parts = dateTime.formatToParts(instant);
+  const day = parts.find((part) => part.type === "day")?.value ?? "";
+  const month = parts.find((part) => part.type === "month")?.value ?? "";
+  const year = parts.find((part) => part.type === "year")?.value ?? "";
+
+  return `${day} ${month} ${year}`;
+}
+
 /** `14 Feb 2027 · 7:00 PM` — the one rendering used by cards, modal and bookings. */
 export function formatIST(iso: string): string {
   const instant = toDate(iso);
-  return `${dateTime.format(instant)} · ${clockTime.format(instant)}`;
+  return `${dayMonthYear(instant)} · ${clockTime.format(instant)}`;
 }
 
 /** `14 FEB` — the card eyebrow. */
@@ -48,7 +62,11 @@ export function formatISTDay(iso: string): string {
 
 /** `12 Dec` — cancellation copy. */
 export function formatShortDate(iso: string): string {
-  return dayAndMonth.format(toDate(iso));
+  const parts = dayAndMonth.formatToParts(toDate(iso));
+  const day = parts.find((part) => part.type === "day")?.value ?? "";
+  const month = parts.find((part) => part.type === "month")?.value ?? "";
+
+  return `${day} ${month}`;
 }
 
 /** `₹1,499`, `₹1,499.50` — never `₹1499.00`, never a float. */
