@@ -146,23 +146,105 @@ async function pickCategory(
  * character at a time ("1499." is not a number), so a keystroke-driven fill
  * would silently drop digits.
  */
-async function fillCreateForm(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+/** Everything but the start, so a spec can choose which field it leaves out. */
+async function fillCreateDetails(
+  user: ReturnType<typeof userEvent.setup>,
+  overrides: { price?: boolean; seats?: boolean } = {},
+): Promise<void> {
   const { getByLabelText } = screen;
 
   await user.type(getByLabelText("Code"), "neon-2027");
   await user.type(getByLabelText("Name"), "Neon Nights");
   await user.type(getByLabelText("Venue"), "Jawahar Kala Kendra");
   await pickCategory(user, within(document.body), "Concert");
+  if (overrides.price !== false) {
+    fireEvent.change(getByLabelText("Price per ticket (₹)"), {
+      target: { value: "1499.50" },
+    });
+  }
+  if (overrides.seats !== false) {
+    fireEvent.change(getByLabelText("Seats total"), { target: { value: "240" } });
+  }
+}
+
+async function fillCreateForm(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await fillCreateDetails(user);
   await pickStart(user, within(document.body), todayMonth(), {
     day: "14",
     hour: "19",
     minute: "00",
   });
-  fireEvent.change(getByLabelText("Price per ticket (₹)"), {
-    target: { value: "1499.50" },
-  });
-  fireEvent.change(getByLabelText("Seats total"), { target: { value: "240" } });
 }
+
+describe("OrganizerPage — the form's pre-flight check", () => {
+  it("refuses a create with no start date before it reaches the API", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.create).mockResolvedValue(makeEvent());
+    const user = userEvent.setup();
+    renderPage();
+
+    await fillCreateDetails(user);
+    await user.click(screen.getByRole("button", { name: "Create event" }));
+
+    const start = screen.getByRole("button", { name: "Starts at (IST)" });
+    expect(start).toHaveAttribute("aria-invalid", "true");
+    expect(start).toHaveAttribute("aria-describedby", "event-starts-at-error");
+    expect(screen.getByText("Choose a start date and time.")).toBeInTheDocument();
+    expect(eventsApi.create).not.toHaveBeenCalled();
+    // The picker is where the correction happens, so it takes the focus.
+    expect(start).toHaveFocus();
+  });
+
+  it("refuses an empty price or seat count the same way", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.create).mockResolvedValue(makeEvent());
+    const user = userEvent.setup();
+    renderPage();
+
+    await fillCreateDetails(user, { price: false, seats: false });
+    await pickStart(user, within(document.body), todayMonth(), {
+      day: "14",
+      hour: "19",
+      minute: "00",
+    });
+    await user.click(screen.getByRole("button", { name: "Create event" }));
+
+    expect(
+      screen.getByText("must be a whole number of paise, zero or more"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("must be a whole number of at least 1")).toBeInTheDocument();
+    expect(eventsApi.create).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Price per ticket (₹)")).toHaveFocus();
+  });
+
+  it("refuses an edit whose start date was cleared, without saving", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(makeEvent()));
+    vi.mocked(eventsApi.update).mockResolvedValue(makeEvent());
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await openEdit(user);
+    await user.click(within(dialog).getByRole("button", { name: "Starts at (IST)" }));
+    const picker = await screen.findByRole("dialog", {
+      name: "Starts at (IST) picker",
+    });
+    await user.click(within(picker).getByRole("button", { name: "Clear" }));
+
+    expect(
+      within(dialog).getByRole("button", { name: "Starts at (IST)" }),
+    ).toHaveTextContent("Choose a date and time");
+
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+    const start = within(dialog).getByRole("button", { name: "Starts at (IST)" });
+    expect(start).toHaveAttribute("aria-invalid", "true");
+    expect(start).toHaveAttribute("aria-describedby", "edit-starts-at-error");
+    expect(within(dialog).getByText("Choose a start date and time.")).toBeInTheDocument();
+    expect(eventsApi.update).not.toHaveBeenCalled();
+    expect(start).toHaveFocus();
+  });
+});
 
 /** Every render gets its own client so no test inherits another's cache. */
 function renderPage(): QueryClient {
@@ -847,6 +929,7 @@ describe("OrganizerPage — dismissing the edit dialog", () => {
   it("closes only the date picker on Escape, not the dialog that owns it", async () => {
     writeSession("ORGANIZER");
     vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(makeEvent()));
+    vi.mocked(eventsApi.update).mockResolvedValue(makeEvent());
     const user = userEvent.setup();
     renderPage();
 
