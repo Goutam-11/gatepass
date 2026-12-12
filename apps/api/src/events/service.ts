@@ -40,7 +40,22 @@ export function createEventService({ events, clock }: EventServiceDeps): EventSe
 
     async remove(actor, id) {
       const event = await requireMutableEvent(events, actor, id);
-      await events.remove(event.id);
+
+      if (await events.remove(event.id)) {
+        return;
+      }
+
+      // The delete matched nothing: either a booking holds the event back or a
+      // concurrent delete won the race. Only the first is an error.
+      if ((await events.findById(event.id)) === null) {
+        return;
+      }
+
+      throw new DomainError(
+        "EVENT_HAS_BOOKINGS",
+        "This event has bookings and cannot be deleted.",
+        409,
+      );
     },
 
     async list(query) {

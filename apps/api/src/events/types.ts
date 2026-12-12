@@ -85,7 +85,8 @@ export type EventRepository = {
   findById(id: string): Promise<EventRecord | null>;
   /** Null when the row is gone by the time the write lands; the caller turns that into a 404. */
   update(id: string, patch: EventPatch): Promise<EventRecord | null>;
-  remove(id: string): Promise<void>;
+  /** False when the row still exists because a booking references it. */
+  remove(id: string): Promise<boolean>;
   /** Null when the event disappeared; the caller turns that into a 404. */
   addSeats(id: string, seats: number): Promise<EventRecord | null>;
   count(query: EventQuery): Promise<number>;

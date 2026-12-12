@@ -195,7 +195,11 @@ describe("deleteEvent — the event has bookings", () => {
   it("treats a row that vanished during the delete as already gone", async () => {
     const { events, service, event } = seeded();
     events.remove = () => Promise.resolve(false);
-    events.findById = () => Promise.resolve(null);
+
+    // The ownership read still finds it; the read after the refused delete does
+    // not, because a concurrent delete won the race.
+    let reads = 0;
+    events.findById = () => Promise.resolve(reads++ === 0 ? event : null);
 
     await expect(service.remove(ORGANIZER, event.id)).resolves.toBeUndefined();
   });

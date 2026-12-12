@@ -53,11 +53,14 @@ export class FakeEventRepository implements EventRepository {
     return row;
   }
 
-  async remove(id: string): Promise<void> {
+  async remove(id: string): Promise<boolean> {
     const index = this.rows.findIndex((row) => row.id === id);
-    if (index >= 0) {
-      this.rows.splice(index, 1);
+    if (index < 0) {
+      return false;
     }
+
+    this.rows.splice(index, 1);
+    return true;
   }
 
   async addSeats(id: string, seats: number): Promise<EventRecord | null> {

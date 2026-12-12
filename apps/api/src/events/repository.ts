@@ -44,10 +44,15 @@ export function createEventRepository(prisma: PrismaHandle): EventRepository {
       }
     },
 
-    async remove(id: string): Promise<void> {
-      // deleteMany instead of delete: a row that vanished between the ownership
-      // read and this write is already the caller's desired end state, not a 500.
-      await prisma.event.deleteMany({ where: { id } });
+    async remove(id: string): Promise<boolean> {
+      // The booking check is part of the delete, not a read before it: a booking
+      // created in between still stops the deletion, and a row that vanished is
+      // "nothing to do" rather than a 500.
+      const { count } = await prisma.event.deleteMany({
+        where: { id, bookings: { none: {} } },
+      });
+
+      return count > 0;
     },
 
     async addSeats(id: string, seats: number): Promise<EventRecord | null> {
