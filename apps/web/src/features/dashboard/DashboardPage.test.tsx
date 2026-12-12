@@ -215,3 +215,57 @@ describe("Dashboard — loading, empty and error states", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("Dashboard — pagination (D28)", () => {
+  it("shows the current window and pages forward through the URL", async () => {
+    const user = userEvent.setup();
+    listMock.mockResolvedValue(makePage([makeEvent()], { page: 1, pageSize: 12, total: 30 }));
+
+    renderDashboard();
+
+    expect(await screen.findByText("Showing 1–12 of 30 events")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Prev" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    await waitFor(() => expect(currentLocation()).toBe("/?page=2"));
+    await waitFor(() =>
+      expect(listMock).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 })),
+    );
+  });
+
+  it("changes pageSize without dropping the filters and starts a new window at page 1", async () => {
+    const user = userEvent.setup();
+    listMock.mockImplementation(async (applied) =>
+      makePage([makeEvent()], {
+        page: applied.page ?? 1,
+        pageSize: applied.pageSize ?? 12,
+        total: 30,
+      }),
+    );
+
+    renderDashboard("/?q=neon&page=2&pageSize=24");
+
+    expect(await screen.findByText("Showing 25–30 of 30 events")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+
+    await user.selectOptions(screen.getByLabelText("Page size"), "48");
+
+    await waitFor(() => expect(currentLocation()).toBe("/?q=neon&pageSize=48"));
+    await waitFor(() =>
+      expect(listMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ q: "neon", page: 1, pageSize: 48 }),
+      ),
+    );
+  });
+
+  it("hides the pagination bar when there is nothing to page", async () => {
+    listMock.mockResolvedValue(makePage([]));
+
+    renderDashboard("/?q=ghost");
+
+    expect(await screen.findByText("No events match those filters.")).toBeInTheDocument();
+    expect(screen.queryByText(/^Showing /)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
+  });
+});
