@@ -694,3 +694,134 @@ describe("OrganizerPage — adding seats", () => {
     await waitFor(() => expect(eventsApi.mine).toHaveBeenCalledTimes(2));
   });
 });
+
+async function openDelete(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
+  await screen.findByText("Neon Nights");
+  await user.click(screen.getByRole("button", { name: "Delete NEON-2027" }));
+  return screen.findByRole("dialog");
+}
+
+describe("OrganizerPage — deleting an event", () => {
+  it("asks for confirmation first and calls nothing on the way in", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(makeEvent()));
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await openDelete(user);
+
+    expect(within(dialog).getByText("Delete Neon Nights? This cannot be undone.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Delete event" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Keep event" })).toBeInTheDocument();
+    expect(eventsApi.remove).not.toHaveBeenCalled();
+  });
+
+  it("deletes on confirm, confirms the code and drops the row", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine)
+      .mockResolvedValueOnce(pageOf(makeEvent()))
+      .mockResolvedValue(emptyPage());
+    vi.mocked(eventsApi.remove).mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    const client = renderPage();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+
+    const dialog = await openDelete(user);
+    await user.click(within(dialog).getByRole("button", { name: "Delete event" }));
+
+    expect(eventsApi.remove).toHaveBeenCalledWith("evt_neon");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Event deleted. NEON-2027",
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["my-events"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["events"] });
+    expect(await screen.findByText("No events yet.")).toBeInTheDocument();
+  });
+
+  it("keeps the event when the confirmation is cancelled", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(makeEvent()));
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await openDelete(user);
+    await user.click(within(dialog).getByRole("button", { name: "Keep event" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(eventsApi.remove).not.toHaveBeenCalled();
+    expect(screen.getByText("Neon Nights")).toBeInTheDocument();
+  });
+
+  it("explains a booked event and leaves the row in place", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(makeEvent()));
+    vi.mocked(eventsApi.remove).mockRejectedValue(
+      new ApiError(409, "EVENT_HAS_BOOKINGS", "This event has bookings."),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await openDelete(user);
+    await user.click(within(dialog).getByRole("button", { name: "Delete event" }));
+
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert.textContent).toBe("This event has bookings and cannot be deleted.");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText("Neon Nights")).toBeInTheDocument();
+  });
+
+  it("says you don't manage this event on a 403", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(makeEvent()));
+    vi.mocked(eventsApi.remove).mockRejectedValue(
+      new ApiError(403, "FORBIDDEN", "Forbidden"),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await openDelete(user);
+    await user.click(within(dialog).getByRole("button", { name: "Delete event" }));
+
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert.textContent).toBe("You don't manage this event.");
+  });
+
+  it("treats a 404 as already deleted and reports success", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine)
+      .mockResolvedValueOnce(pageOf(makeEvent()))
+      .mockResolvedValue(emptyPage());
+    vi.mocked(eventsApi.remove).mockRejectedValue(
+      new ApiError(404, "EVENT_NOT_FOUND", "Event not found"),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await openDelete(user);
+    await user.click(within(dialog).getByRole("button", { name: "Delete event" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Event deleted. NEON-2027",
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(eventsApi.mine).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText("No events yet.")).toBeInTheDocument();
+  });
+
+  it("disables the destructive button while the delete is in flight", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(makeEvent()));
+    const removal = deferred<void>();
+    vi.mocked(eventsApi.remove).mockReturnValue(removal.promise);
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await openDelete(user);
+    await user.click(within(dialog).getByRole("button", { name: "Delete event" }));
+
+    expect(within(dialog).getByRole("button", { name: "Delete event" })).toBeDisabled();
+
+    removal.resolve();
+  });
+});
