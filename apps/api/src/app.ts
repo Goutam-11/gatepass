@@ -10,7 +10,7 @@ import type { AuthLimiters, UserRepository } from "./auth/types.js";
 import { createPrisma, type PrismaHandle } from "./db/client.js";
 import { createBookingRepository } from "./bookings/repository.js";
 import { registerBookingRouter } from "./bookings/routes.js";
-import type { BookingRepository } from "./bookings/types.js";
+import type { BookingLimiters, BookingRepository } from "./bookings/types.js";
 import { createEventRepository } from "./events/repository.js";
 import { registerEventRouter } from "./events/routes.js";
 import type { EventRepository } from "./events/types.js";
@@ -24,6 +24,7 @@ import { healthRouter } from "./routes/health.js";
 /** D29 budgets, per client and per route. */
 const REGISTER_LIMIT = 5;
 const LOGIN_LIMIT = 10;
+const BOOK_LIMIT = 20;
 const LIMIT_WINDOW_SECONDS = 60;
 
 export type AppConfig = {
@@ -35,6 +36,8 @@ export type AppConfig = {
   users?: UserRepository;
   /** Test seam; production builds the Postgres-backed limiters from Prisma. */
   limiters?: AuthLimiters;
+  /** Test seam; production builds the booking limiter from Prisma. */
+  bookingLimiters?: BookingLimiters;
   /** Test seam; production builds the event repository from Prisma. */
   events?: EventRepository;
   /** Test seam; production builds the booking repository from Prisma. */
@@ -72,6 +75,17 @@ function buildLimiters(prisma: PrismaHandle): AuthLimiters {
   };
 }
 
+function buildBookingLimiters(prisma: PrismaHandle): BookingLimiters {
+  return {
+    book: createPostgresRateLimiter({
+      counter: createWindowCounter(prisma),
+      limit: BOOK_LIMIT,
+      windowSeconds: LIMIT_WINDOW_SECONDS,
+      scope: "book",
+    }),
+  };
+}
+
 export function createApp(config: AppConfig): Express {
   const prisma: PrismaHandle | null =
     config.databaseUrl.length > 0 ? createPrisma(config.databaseUrl) : null;
@@ -82,6 +96,8 @@ export function createApp(config: AppConfig): Express {
   const clock = config.clock ?? systemClock;
   const jwtSecret = config.jwtSecret ?? "";
   const limiters = config.limiters ?? (prisma === null ? undefined : buildLimiters(prisma));
+  const bookingLimiters =
+    config.bookingLimiters ?? (prisma === null ? undefined : buildBookingLimiters(prisma));
 
   const app = express();
   app.disable("x-powered-by");
@@ -104,7 +120,15 @@ export function createApp(config: AppConfig): Express {
   }
 
   if (bookings !== null && jwtSecret.length > 0) {
-    app.use("/api", registerBookingRouter({ bookings, secret: jwtSecret, clock }));
+    app.use(
+      "/api",
+      registerBookingRouter({
+        bookings,
+        secret: jwtSecret,
+        clock,
+        ...(bookingLimiters === undefined ? {} : { limiters: bookingLimiters }),
+      }),
+    );
   }
 
   app.use((_req: Request, res: Response) => {

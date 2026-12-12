@@ -20,6 +20,20 @@ let baseUrl: string;
 let bookings: StubBookingRepository;
 let token: string;
 
+/**
+ * The book limiter's seam. It records the key it was asked about so a test can
+ * prove the budget is per user, and it can be told to refuse so the 429 branch
+ * is exercised without twenty real bookings.
+ */
+const bookLimiter = {
+  allowed: true,
+  keys: [] as string[],
+  async check(key: string): Promise<boolean> {
+    this.keys.push(key);
+    return this.allowed;
+  },
+};
+
 async function call(method: string, path: string, options: { token?: string; body?: unknown } = {}): Promise<HttpResult> {
   const headers: Record<string, string> = {};
   if (options.token !== undefined) {
@@ -52,6 +66,7 @@ beforeAll(async () => {
       users: new FakeUserRepository(),
       events: new FakeEventRepository(),
       bookings,
+      bookingLimiters: { book: bookLimiter },
       clock: NOW,
     }),
   ).listen(0);
@@ -74,6 +89,8 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
+  bookLimiter.allowed = true;
+  bookLimiter.keys = [];
   bookings.bookCalls = [];
   bookings.cancelCalls = [];
   bookings.mineCalls = [];
@@ -147,6 +164,37 @@ describe("POST /api/events/:id/book", () => {
 
     expect(result.status).toBe(401);
     expect(errorCode(result)).toBe("NOT_AUTHENTICATED");
+    // The limiter is downstream of authentication, so an anonymous request does
+    // not spend anyone's booking budget.
+    expect(bookLimiter.keys).toHaveLength(0);
+  });
+
+  it("spends the caller's own budget, not the address's", async () => {
+    await call("POST", `/api/events/${EVENT_ID}/book`, { token, body: { tickets: 2 } });
+
+    expect(bookLimiter.keys).toEqual(["user-1"]);
+  });
+
+  it("answers 429 RATE_LIMITED with Retry-After when the budget is spent", async () => {
+    bookLimiter.allowed = false;
+
+    const response = await fetch(`${baseUrl}/api/events/${EVENT_ID}/book`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({ tickets: 2 }),
+    });
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("60");
+    await expect(response.json()).resolves.toMatchObject({ error: { code: "RATE_LIMITED" } });
+    // A refused attempt never reaches the statement.
+    expect(bookings.bookCalls).toHaveLength(0);
+  });
+
+  it("charges an attempt even when the ticket count is invalid", async () => {
+    await call("POST", `/api/events/${EVENT_ID}/book`, { token, body: { tickets: 0 } });
+
+    expect(bookLimiter.keys).toEqual(["user-1"]);
   });
 });
 

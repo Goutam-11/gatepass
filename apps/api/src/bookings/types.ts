@@ -1,6 +1,7 @@
 import type { Actor } from "../lib/actor.js";
 import type { Clock } from "../lib/clock.js";
 import type { PageRequest, PageWindow } from "../lib/pagination.js";
+import type { RateLimiter } from "../lib/rateLimit.js";
 
 export type { Actor };
 
@@ -49,6 +50,9 @@ export type BookingRepository = {
 };
 
 export type BookingServiceDeps = { bookings: BookingRepository; clock: Clock };
+
+/** D29's booking budget: 20 attempts per user per minute. */
+export type BookingLimiters = { book: RateLimiter };
 
 export type BookingService = {
   book(actor: Actor, eventId: string, input: unknown): Promise<BookingRecord>;
