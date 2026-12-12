@@ -1,10 +1,15 @@
 import type { BookingWithEvent } from "../../api/types";
 import { formatINR, formatIST } from "../../lib/format";
+import { StatusPill } from "./StatusPill";
+
+/** `1 ticket`, `2 tickets` — the plural rule lives here, not in the JSX. */
+function ticketCopy(tickets: number): string {
+  return tickets === 1 ? "1 ticket" : `${tickets} tickets`;
+}
 
 /** §7.3: one row — event, code chip, IST start and venue, seats, total, status. */
 export function BookingRow({ booking }: { booking: BookingWithEvent }) {
   const event = booking.event;
-  const cancelled = booking.status === "cancelled";
 
   return (
     <li
@@ -17,15 +22,7 @@ export function BookingRow({ booking }: { booking: BookingWithEvent }) {
           <span className="rounded border border-line bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-muted">
             {booking.eventCode}
           </span>
-          <span
-            className={
-              cancelled
-                ? "rounded-full border border-line px-2 py-0.5 text-xs text-muted"
-                : "rounded-full border border-line bg-accent-soft px-2 py-0.5 text-xs text-success"
-            }
-          >
-            {cancelled ? "Cancelled" : "Confirmed"}
-          </span>
+          <StatusPill status={booking.status} />
         </div>
 
         <p className="mt-1 text-sm text-muted">
@@ -35,7 +32,7 @@ export function BookingRow({ booking }: { booking: BookingWithEvent }) {
         </p>
 
         <p className="mt-1 text-sm text-muted">
-          <span>{booking.tickets === 1 ? "1 ticket" : `${booking.tickets} tickets`}</span>
+          <span>{ticketCopy(booking.tickets)}</span>
           <span aria-hidden="true"> · </span>
           <span className="font-medium text-ink">{formatINR(booking.totalPaise)}</span>
         </p>
