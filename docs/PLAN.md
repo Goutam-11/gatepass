@@ -344,70 +344,113 @@ Let `P` = `price_paise` at booking time, `T` = tickets, `N` = clock value at req
 
 ## 7. UI spec
 
-### 7.1 Dashboard `/`
+The visual language is **“box office”** (D22): cream paper, teal ink, one hot-pink stamp,
+tickets cut with `clip-path`. Tokens live in `DESIGN.md` and are implemented once in
+`apps/web/src/styles.css`.
+
+### 7.1 Shell
 
 ```
-┌──────────────────────────────────────────────────────────────────────┐
-│ gatepass        [ search events, venues… ]      My bookings  ▾ avatar│
-├──────────────────────────────────────────────────────────────────────┤
-│  Concert  Conference  Sports  Theatre  Other      From ▾  Price ▾    │
-├──────────────────────────────────────────────────────────────────────┤
-│ ┌──────────────────────┐  ┌──────────────────────┐                   │
-│ │ 14 FEB · Jaipur      │  │ 02 MAR · Jaipur      │                   │
-│ │ Neon Nights:         │  │ Founders Table 2027  │                   │
-│ │ Synthwave Live       │  │ Startup conference   │                   │
-│ │ ₹1,499 · 37 seats    │  │ ₹4,999 · Sold out    │                   │
-│ │ [ Book tickets ]     │  │ [ Sold out ]         │                   │
-│ └──────────────────────┘  └──────────────────────┘                   │
-└──────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────────┐
+│ ● Jaipur · IST      [ ticket gatepass | Events │ My bookings │ Organizer ]   ▾ account │
+├──────────────────────────────────────────────────────────────────────────┤
 ```
+A sticky top bar, three zones on a 1180px row: the status chip, the centred nav pill
+(ticket mark + script wordmark + divider + links, active item filled `ink`), and the session
+chip (signed out: `Sign in` + `Create account`). Under 1024px: wordmark + a `Menu` button
+that opens a **full-page menu** (numbered links, session, socials, Escape/Close, focus trap,
+scroll lock, focus returned to the trigger).
 
-Real copy — card meta `14 Feb 2027 · 7:00 PM · Jawahar Kala Kendra`, price `₹1,499`, scarcity `37 of 240 seats left`, disabled states `Sold out` and `Booking closed`, empty state `No events match those filters.` + `Clear filters`, list error `We couldn't load events. Retry`.
+Every shell page ends in the full footer: quilt strip, teal block (brand, blurb, address,
+socials, three link columns, decorative newsletter), legal row with payment marks, and a
+bottom band (`Made in Jaipur` · `₹ INR · prices include all fees` · `All times IST (UTC+5:30)`).
+Only routes that exist are links.
 
-### 7.2 Booking modal
+### 7.2 Dashboard `/`
+
+Hero — eyebrow `Feb–Apr 2027 · six events`, display headline “Six nights out. / One pass in
+your *pocket*.” (script word), one sentence of dek, `Browse events` (anchor to the grid) and
+`My bookings`, three season stats, and the season artwork (`/hero.png`) floating on a wash.
+Then `Upcoming events`: toolbar (search, venue, category chips with their tint dots, date,
+price band) and a 3-up ticket grid.
+
+Card: artwork 16:9 with the stamped date (`14` + `FEB`) and the category tag; title, venue,
+time; a dashed perforation with two notch wedges cut out of the silhouette (`clip-path`); the
+stub with price, `N of M seats left` and one action. Real copy — `₹1,499`, `37 of 240 seats
+left`, disabled `Sold out` / `Booking closed` with the reason and a lock.
+
+The sleeve links to `/events/:id`; the CTA does the same. A signed-out visitor is sent to
+`/login?returnTo=<this list>` (booking is the thing behind the gate, D21).
+
+### 7.3 Event page `/events/:id`
 
 ```
-        ┌────────────────────────────────────┐
-        │ Neon Nights: Synthwave Live     ✕ │
-        │ 14 Feb 2027 · 7:00 PM · Jaipur    │
-        │                                    │
-        │ Tickets        [ − ]  2  [ + ]     │
-        │ ₹1,499 each                        │
-        │ ─────────────────────────────────  │
-        │ Total                  ₹2,998      │
-        │ 37 seats left                      │
-        │                  [ Confirm booking]│
-        └────────────────────────────────────┘
+┌───────────────────────────────────────┬──────────────────────┐
+│ [ large photograph · 14 FEB ]         │ From ₹1,499          │
+│ CONCERT · GP-NEON-NIGHTS              │ 240 of 240 left      │
+│ Neon Nights: Synthwave Live           │ Tickets   [−] 2 [+]  │
+│ 14 Feb 2027 · 7:00 PM · venue         │ ──────────────────── │
+│ prose · what's included · venue card  │ Total        ₹2,998  │
+│ organiser                             │ [ Confirm booking ]  │
+└───────────────────────────────────────┴──────────────────────┘
 ```
+Public (no session to view). The booking form lives here, not in a modal: stepper capped at
+`min(10, seats_available)`, `₹ each`, a 409 re-rendered inline as `Only N seats left — adjust
+your tickets.`, success replaces the panel with `Booked. N tickets for <event>.` and a
+`View bookings` link. A signed-out `Confirm booking` goes to `/login?returnTo=/events/<id>`.
+Right rail under 1180px. Also: `Open in Maps`, share (copy/WhatsApp/X), cancellation copy
+(“free until the event starts”), and “More this season” (three other events).
 
-Constraints surfaced live: `+` disables at `min(10, seats_available)`; server `409` re-renders inline as `Only 35 seats left — adjust your tickets.`; success replaces the modal with a check + `Booked. 2 tickets for Neon Nights.` and a `View bookings` link.
+Copy on this page is **derived from the DTO only** — no line-up, doors time, age limit or
+organiser biography is invented.
 
-### 7.3 My bookings `/bookings`
+### 7.4 My bookings `/bookings`
 
-Row: event name, code chip `GP-NEON-NIGHTS`, date, `2 tickets`, `₹2,998`, status pill. Action column: `Cancel` only when cancelable; otherwise `Starts in 3 days` or `Cancelled on 12 Dec`.
+A **calendar** by default, a list on demand. Month grid (Monday-first) with the weekday header,
+out-of-month days muted, today ringed, and one chip per booking on its IST day: confirmed solid
+in the category colour, cancelled dashed and struck through. Header: `‹ March 2027 ›`, a
+`Calendar / List` toggle, a status filter. Right rail: the selected booking (`Confirmed` pill,
+name, time · venue, `Code / Tickets / Paid`, `View event`, `Cancel`) and `Next up`.
 
-### 7.4 Organizer console `/organizer`
+The list view keeps the row anatomy: event, code chip, date, `2 tickets`, `₹2,998`, status pill,
+`Cancel` only when cancelable — otherwise `Starts in 3 days` or `Cancelled on 12 Dec`.
+`Showing 1–12 of N bookings` and `Bookings per page` survive in both views.
 
-Table: code, name, date, `seats 37/240`, actions `Edit`, `Add seats`, `Delete`. Header action `New event`. Route guarded by role; a `USER` sees `Become an organizer` instead, which calls `POST /api/auth/become-organizer` and refreshes the session.
+### 7.5 Organizer console `/organizer`
 
-### 7.5 States that are easy to forget
+Header (`Manage` eyebrow, `Organizer console`, primary `New event` jump link), four summary
+tiles (Events · Seats offered · Seats left · Average price — all derived from `/mine`), a
+search + category/status bar, and the table: thumbnail, name + `CODE · venue`, two-line date,
+seat bar with `seats 37/240`, price, status pill, `Edit` / `Add seats` / `Delete`. The create
+form sits in its own card below. Route guarded by role; a `USER` sees `Become an organizer`
+instead (D10).
+
+### 7.6 States that are easy to forget
 
 | State | Where | Copy |
 | --- | --- | --- |
-| Loading | dashboard | 6 skeleton cards, no spinner |
+| Loading | dashboard / event page / console / bookings | skeletons shaped like the real layout (6 cards, the event page's two columns, 3 console rows, calendar-shaped) |
 | Empty | dashboard | `No events match those filters.` + `Clear filters` |
 | Empty | bookings | `No bookings yet.` + `Browse events` |
-| Error | any list | `Something went wrong. Retry` |
+| Empty | console filters | an empty result states no event matches |
+| Error | any list | `We couldn't load events.` / `Something went wrong.` + `Retry` |
+| 404 | event page | `This event does not exist.` + `Back to events` (no retry: a 404 is an answer) |
 | 401 | any guarded page | redirect to `/login?returnTo=<path>` |
-| 403 | organizer route | `You don't manage this event.` |
-| Sold out / started | card + modal | disabled button with reason, never a silent failure |
+| 403 | organizer console | `You don't manage this event.` |
+| Sold out / started | card + event page | disabled action with the reason and a lock, never a silent failure |
 | Deleted event | bookings | `This event was removed.` row, cancel disabled |
 
-### 7.6 Pagination and imagery (D28, D30)
+### 7.7 Pagination and imagery (D28, D30)
 
-Every list response is `{ data, meta: { page, pageSize, total } }`. The dashboard renders `Showing 1–12 of 47 events` with `Prev / Next` and a page-size selector (`12 / 24 / 48`); `page` and `pageSize` live in the URL so a filtered, paged view is shareable. Out-of-range pages clamp to the last page rather than 404.
+Every list response is `{ data, meta: { page, pageSize, total } }`. The dashboard renders
+`Showing 1–12 of 47 events` with `Prev / Next` and a page-size selector (`12 / 24 / 48`); `page`
+and `pageSize` live in the URL so a filtered, paged view is shareable. Out-of-range pages clamp
+to the last page rather than 404.
 
-Cards lead with `imageUrl` at a 16:9 fixed ratio (`object-cover`, `aspect-video`). When `imageUrl` is absent, or the browser fires `onError`, the card falls back to a deterministic gradient keyed by category plus the category label — never a broken-image icon, never layout shift.
+Cards lead with `imageUrl` at a 16:9 fixed ratio (`object-cover`, `aspect-video`). When
+`imageUrl` is absent, or the browser fires `onError`, the card falls back to a deterministic
+category artwork keyed by category plus the category label — never a broken-image icon, never
+layout shift.
 
 ---
 

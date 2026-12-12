@@ -122,7 +122,7 @@ The script face is a spice: one word per headline, the wordmark, the hero artwor
 
 - **≥1024px — the top bar.** Sticky, cream, with a gradient that dissolves the last 38%
   into the page. Three columns on one 1180px row: the status chip
-  (`Jaipur · all times IST` with a live dot) on the left, the centred nav pill (ticket mark,
+  (`Jaipur · IST` with a live dot) on the left, the centred nav pill (ticket mark,
   script wordmark, divider, `Events / My bookings / Organizer`) in the middle, and the
   session on the right. The nav pill is 54px tall, `surface`, fully round, with the active
   destination filled `ink` and cream (`aria-current="page"`, set by `NavLink`). Signed out,

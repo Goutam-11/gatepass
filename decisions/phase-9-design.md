@@ -1,159 +1,166 @@
 # Phase 9 — the design pass
 
 **Objective:** make Gatepass look and feel like the owner's reference without changing what it
-does. No new endpoints, no business-rule changes, no API contract changes. Every screen and
-every state gets the treatment, including mobile widths.
+does. The pass ended up changing two flows on the owner's instruction — the booking form moved
+from a modal onto the event page, and My bookings gained a calendar — plus one additive API
+endpoint they authorised, `GET /api/events/:id` (D32). Everything else is chrome.
 
-## The reference and what it actually said
+## The reference, in three rounds
 
-The owner supplied a brand board plus three product references and a written direction:
+The owner supplied a brand board and three product references, then steered twice after seeing
+the prototypes. All three rounds are part of the brief; the record keeps them in order because
+each one reversed a decision from the one before it.
 
-| Source | What it contributed |
-| --- | --- |
-| Homecourt footer (brand board) | cream body, periwinkle band, hot-pink **script** wordmark, deep teal structure, patchwork-quilt strip, orange accent |
-| YowTix dashboard | left-navigation product shell, dense event cards with a category tint, a strong primary pass card |
-| Justice Tour mobile cards | the date **stamped on the artwork**, ticket-shaped surfaces, soft layered depth |
-| Booking-schedule screen | column rules, compact event chips, a calendrical rhythm |
-| Written direction | “modern and best for event ticket booking”; **sideways nav on large screens with the logo bottom-left**, and a **floating bottom nav** on mobile |
+| Round | What arrived | What it changed |
+| --- | --- | --- |
+| 1 | Homecourt footer (brand board), YowTix dashboard, Justice Tour mobile cards, a booking-schedule screen, and a written direction: “modern, best for event ticket booking; sideways nav on large screens with the logo bottom-left, floating bottom nav on mobile” | The palette, the ticket card, the density, and a **side rail** shell |
+| 2 | Five more references — three site footers, a stickers-on-black contact sheet, and the Zenwood pill navigation — plus: *“the side nav is not good, let it be top bar and a menu button on mobile that opens in full page; use clip-path to create the ticket shape, not stacked shapes; I need a very complete footer; a hero section on the dashboard”* | The rail died. Top bar + full-page mobile menu, hero, `clip-path` tickets, full footer |
+| 3 | *“booking happens on a new page: clicking the card goes to the event's own page with the image large; My bookings should be a calendar with small event cards like the reference; show the organizer page and make it better”* | The modal died. Event page owns booking, calendar bookings, console summary |
 
-The taste calls the owner made in the kick-off round: modernised (not literal) reference
-palette; display grotesque plus a script wordmark; modern-dense information; light theme only;
-**expressive motion**; copy and structure may change if a test is updated first, in its own
-`test:` commit.
+Directions **B (glass at dusk)** and **C (quilt poster)** were built, reviewed and dropped when
+the owner chose to keep the box-office theme only. Their folders are gone; the reasoning survives
+here: B's glass fights six screens of forms, and C's 2px rules fight the photographs.
 
 ## Direction: “box office”
 
-Three complete prototypes were built from one shared brief (`opendesign/mockups/BRIEF.md`),
-each with live controls for accent, density, radius and nav placement:
+A beautifully printed ticket, re-set for screen. Cream paper, deep teal ink, one hot-pink stamp,
+dates punched into the artwork, cards cut along a perforation, and a footer that actually ends
+the page.
 
-- **A — Box office** (cream paper, teal ink, pink stamp, perforated ticket stubs)
-- **B — Glass at dusk** (frosted layers over a periwinkle dusk gradient)
-- **C — Quilt poster** (craft-brutalist blocks, ink borders, patchwork artwork)
+**Palette** — `canvas #f7f1e5` · `surface #fffcf6` · `ink #16211f` · `teal #1d4744` ·
+`accent #d63b78` · `peri #b9c7e8` · `orange #ed7a3f` · `lime #c9d98c`, plus success/danger/
+warning washes. No pure white, no pure black. The accent is a *fill or a mark*, never small text
+on cream — white-on-pink and pink-on-white both fail AA at our sizes.
 
-**A was chosen and implemented.** Reasons, stated plainly: it keeps the reference's *material*
-(paper, ink, stamp, quilt) without turning the product into a brand poster; it survives six
-screens of forms, tables and dialogs, where B's glass and C's 2px rules both start fighting the
-content; and it is the only one where the six seeded photographs still lead the page rather than
-the ornament. B and C remain in `opendesign/mockups/` as the road not taken.
+**Type** — Bricolage Grotesque (display, `opsz` axis), Instrument Sans (UI), Kaushan Script
+(wordmark and the one script word in the hero). Self-hosted as latin + latin-ext woff2 pairs in
+`apps/web/public/fonts/`; the **latin-ext subset is what carries `₹`** (U+20B9), so it is not
+optional. No CDN, no `@fontsource`, ~184 kB, preloaded from `index.html`.
 
-## The design system
+**Shape** — cards 18px, panels 14px, controls 10px, chips fully round. Two shadows: a 1px
+hairline and one 44px lift. `border-radius` rounds the painted background while `clip-path` cuts
+the silhouette, so a ticket keeps soft corners *and* real notches.
 
-`DESIGN.md` (repo root) is the contract; `apps/web/src/styles.css` is its only implementation.
-`opendesign/design-systems/gatepass/` holds the portable tokens, the rules and the mark.
+**Motion** — one flourish per interaction, nothing decorative: hero artwork at rest, card hover
+lift 3px with a 1.035 artwork zoom, staggered 8px grid entrance, a 220ms spring dialog, a 1.5s
+skeleton sweep, and `ticket-peel` once on a successful booking. Everything collapses to 1ms under
+`prefers-reduced-motion`.
 
-- **Palette.** `canvas #f7f1e5` · `surface #fffcf6` · `ink #16211f` · `teal #1d4744` ·
-  `accent #d63b78` · `peri #b9c7e8` · `orange #ed7a3f` · `lime #c9d98c`, plus success/danger/
-  warning washes. No pure white, no pure black. The accent is a *fill or a mark*, never small
-  text on cream — white-on-pink and pink-on-white both fail AA at the sizes we use.
-- **Type.** Bricolage Grotesque (display, `opsz` axis), Instrument Sans (UI), Kaushan Script
-  (wordmark only). All three self-hosted as latin + latin-ext woff2 pairs under
-  `apps/web/public/fonts/` — the latin-ext subset is what carries `₹` (U+20B9). No runtime CDN,
-  no `@fontsource` dependency, ~184 kB total, preloaded in `index.html`.
-- **Shape.** Cards 18px, panels 14px, controls 10px, chips fully round. Two shadows only:
-  a 1px hairline and one 44px lift.
-- **The signature.** `.perf` — a dashed tear with two canvas-coloured notch holes punched into
-  the card edge. It separates a ticket's body from its stub and appears nowhere a tear would be
-  meaningless.
-- **Motion.** Card lift + 1.035 artwork zoom, a staggered 8px grid entrance, a 220ms spring
-  dialog, a 1.5s skeleton sweep, and exactly one flourish: `ticket-peel` on a successful
-  booking. Everything collapses to 1ms under `prefers-reduced-motion`.
+## The system, in files
+
+- `DESIGN.md` — the contract: palette roles, type scale, spacing, radii, component states,
+  motion, accessibility commitments.
+- `apps/web/src/styles.css` — the only implementation. `@theme` tokens plus component classes:
+  `topbar`, `status-chip`, `nav-pill`, `account-chip`, `hero*`, `ticket*`, `perf-line`,
+  `site-foot`/`foot-*`, `cal*`, `side-*`, `event-*`, `book-panel`, `stat-row`, `ev-table`,
+  `chip`, `pill`, `field`, `btn*`, `quilt-strip`, `skeleton`, `dialog-in`, `rise-in`.
+- `opendesign/design-systems/gatepass/` — the portable tokens, the rules and the mark.
+- `opendesign/mockups/box-office/` — the approved prototype this app was ported from, plus
+  `assets/hero.png` and its brief.
 
 ## What changed, screen by screen
 
 | Screen | Change |
 | --- | --- |
-| **Shell** | 248px rail with `Discover` / `Manage` groups, an active teal pill, a 6px quilt stripe on its inner edge, and the wordmark pinned bottom-left. Session email + lowercase role badge became an avatar menu (keyboard reachable, Escape returns focus). Teal footer band with a quilt strip. Under 1024px: sticky top bar and a floating blurred bottom nav. |
-| **Dashboard** | Display title, search field with icon, category chips carrying their tint as a legend, date and price as inline selects, and ticket-stub cards: stamped date, category tag, perforated tear, price + scarcity + one action. Skeleton, empty and error states rebuilt around the same card. |
-| **Booking modal** | Token scrim and cream panel, event in display type, 44px stepper, dashed rule, total at 26px tabular, full-width Confirm. Focus is trapped and returned. A sold-out or started event can no longer be confirmed *and* looks blocked. |
-| **My bookings** | Ticket-stub rows: tinted thumbnail derived from the event code, code chip, event + date, tickets and total in tabular figures, status pill, quiet Cancel. A cancelled stub is retired to the canvas but still readable. |
-| **Organizer console** | Display header, `New event` as a real primary action, the always-open create form on a card, and the table in a panel with a `surface-2` header, a seat-utilisation bar (the `seats 37/240` text is kept verbatim for the spec) and `btn-xs` row actions. |
-| **Dialogs** | One shell for edit / add seats / delete: ink scrim, cream card, spring entrance, icon Close, focus trapped and returned, preferred initial focus (the delete confirmation still opens on `Keep event`). |
-| **Auth** | Split layout: teal brand panel with quilt motif and wordmark; the form on cream. Field labels, error panels and full-width primary buttons match the app. |
-| **404** | Display treatment and the quilt footer, so a dead end still reads as Gatepass. |
-| **Field errors** | `Field` now clones its control to add `aria-invalid` and `aria-describedby` pointing at the error/hint ids, so no form can wire half of it. |
+| **Shell** | Rail → **sticky top bar** (status chip · centred nav pill with the script wordmark · session chip). Under 1024px a `Menu` button opens a **full-page menu**: numbered links, session, socials, Escape/Close, focus trap, body scroll lock, focus returned to the trigger. Every page ends in the **full footer** — quilt strip, teal block (brand, blurb, address, four socials, three link columns, decorative newsletter), legal row with payment marks, and a band carrying place/currency/timezone. |
+| **Dashboard** | Opens with a **hero**: eyebrow, display headline with the season pass in script, dek, two actions, three season stats, and the generated Jaipur collage floating on a wash. Then `Upcoming events` with the search/venue/chips/date/price toolbar and the **clip-path ticket grid** — stamped date, category tag, perforated tear, price + scarcity + one action. |
+| **Event page** (`/events/:id`) | New. Large photograph, category · code, display title, date/venue, derived prose, *What's included* / *Good to know*, venue card with a real Maps link, organiser card, and the **booking form itself** in a sticky right rail (stepper, live total, 409 inline, success with `View bookings`), with cancellation and share beside it and “More this season” below. |
+| **My bookings** | List → **calendar** by default: month grid, category-coloured chips, today ring, muted out-of-month days, month switcher, Calendar/List toggle, status filter, and a selected-booking panel with `Code / Tickets / Paid` + `View event` + `Cancel`. The list view survives the change; pagination and `Bookings per page` stay under both. |
+| **Organizer console** | Summary tiles (Events · Seats offered · Seats left · Average price — all derived from `/mine`), a search + category/status bar, and a table with thumbnails, two-line dates, seat bars, status pills and `Edit / Add seats / Delete`. Create stays a real form in its own card. |
+| **Auth + 404** | Split brand panel and the 404 treatment, in the same language. |
+| **Field errors** | `Field` clones its control to add `aria-invalid` and `aria-describedby`, so no form can wire half of it. |
 
-## What did **not** change
+## The one API addition
 
-- No file under `apps/api/` was touched. Every endpoint, status code and error body is identical.
-- The six seeded events, their images and their seat counts are untouched (one booking was made
-  and cancelled during the browser pass; seats returned to full, as D31 intends).
-- Behaviour: booking still needs a session, sold-out and started events stay listed and
-  unbookable with the reason, `401` still redirects to `/login?returnTo=…`, become-organizer
-  still stores the fresh token, the console still does edit/add-seats/delete with the
-  400/403/404/409 copy, pagination is still URL-synced.
-- Copy that the tests pin: `Book tickets`, `Sold out`, `Booking closed`, `Confirm booking`,
-  `Save changes`, `Event created. <code>`, `You don't manage this event.`,
-  `Showing 1–12 of 30 events`, `Page size`, `Bookings per page`, `No events match those filters.`
-  Three deliberate spec changes were made, each in its own `test:` commit first:
-  1. `formatIST` renders September as `Sep`, not `Sept` (three-letter months everywhere).
-  2. The card's single meta string became a stamped date plus separate venue and time lines.
-  3. The booking dialog's start time is a `<time dateTime>` element beside the venue, not one
-     concatenated sentence.
+`GET /api/events/:id` (D32) — public, one event, `404 NOT_FOUND` (`"No such event."`) when it
+does not exist, past and sold-out events included. It exists **because the event page needs one
+row**, not a page of the catalogue: without it the page would have to fetch 48 events and find
+its own. Registered after `/search` and `/mine` so the `:id` parameter cannot shadow them; the
+route spec asserts exactly that.
+
+The 404 reuses the resource's existing `NOT_FOUND` code rather than inventing `EVENT_NOT_FOUND`:
+`PUT` and `DELETE` already pin that code, and a second code for the same condition would be a
+lie in the contract. The owner authorised the endpoint explicitly; the pass otherwise made no
+API change.
+
+## What did not change
+
+- Booking rules, seat arithmetic, the 429 limits, `401 → /login?returnTo=…`, become-organizer's
+  fresh token, the console's 400/403/404/409 copy, and URL-synced pagination are all as they were.
+- Copy the tests pin: `Book tickets`, `Sold out`, `Booking closed`, `Confirm booking`,
+  `View bookings`, `Save changes`, `Create event`, `Event created. <code>`,
+  `You don't manage this event.`, `Showing 1–12 of 30 events`, `Page size`, `Bookings per page`,
+  `No events match those filters.`, `No bookings yet.`, `This event was removed.`
+- The six seeded events, their images and their seats. The screenshot run books two seats and
+  cancels them, so every offerable event is back at full inventory.
+- The booking copy did **not** grow facts the wire does not carry. There is no line-up, doors
+  time, age limit, organiser biography or refund deadline anywhere on the event page; the prose
+  is derived from name/category/venue/start/price/seats, and the info cards state only product
+  truths (instant confirmation, a pass in My bookings, ten tickets per booking, free cancellation
+  until the event starts, fees included, seats released on cancel).
+
+**Spec changes, each in its own `test:` commit first:** `formatIST` renders `Sep` not `Sept`;
+the card's single meta string became a stamped date plus separate venue and time lines; the
+booking dialog's start became a `<time dateTime>` element; the event page's booking specs replace
+the modal's; My bookings' row specs became chip + panel specs in calendar mode with the row specs
+kept for list mode; the console gained summary/filter specs.
 
 ## Issues
 
-**1. The session's Node processes exhausted the host.** Two prototypes, two reskin agents and a
-Vite preview server were running concurrently on a 7.5 GB machine; the harness lost the ability
-to spawn processes and the work had to be finished serially, one test run at a time. Nothing in
-the repository was corrupted — the crash happened between commits, and the tree was inspected
-and continued from, not reverted. The lesson is recorded rather than hidden: the design pass has
-no reason to run more than one front-end process at a time.
+**1. A rail was built first and thrown away.** Round 1's direction was implemented end to end —
+rail, wordmark bottom-left, floating bottom nav, a reskinned dashboard, auth, 404, booking modal
+and console — then round 2 removed the rail entirely and round 3 removed the modal. That is the
+cost of prototyping against a live build instead of reading the brief: roughly a day of work
+discarded. The lesson, written into `HANDOFF.md`: do not implement past the prototype until the
+owner has looked at all of it on a real screen.
 
-**2. The bag of screens was larger than one pass.** Booking + My bookings and the organizer
-console were split between two agents with disjoint write scopes and one visual brief; the shell,
-dashboard, auth, 404 and the token layer were done in the main session. Both agents produced work
-that needed one integration fix each (a spec-string split in the booking dialog, and the console
-table's structure), which is the cost of parallel reskins.
+**2. A session died to process pressure.** Two prototypes, two reskin agents and a Vite preview
+server on a 7.5 GB machine exhausted `/tmp` (a tmpfs with a user quota, so writes failed with
+`EDQUOT`) and every command stopped starting. Nothing in the repository was corrupted; the work
+continued after the owner cleared `/tmp/dsh-workspace-changes-*`. The pass now runs at most three
+agents and one server at a time, and the screenshots are captured in one browser.
 
-**3. Token migration is not free of judgement calls.** The footer's periwinkle did not survive as
-a surface colour; it became a supporting accent, because a periwinkle large area on cream reads
-cold against the warm paper. The quilt strip survived only as a divider and a rail edge — never
-behind text. The accent was darkened from the board's `#e9558c` to `#d63b78` so 14px semibold
-link text clears AA on cream; the board's pink is still used as decorative fill.
+**3. Parallel agents need sequencing, not just disjoint folders.** The event page could not delete
+the booking modal until the dashboard stopped importing it. Left alone, one agent's commit would
+have turned `tsc` red for everyone. The captain held the deletion until the dashboard's commit
+landed, then released it. Disjoint write scopes were necessary but not sufficient.
 
-**4. `formatIST` had to be rewritten, not re-localed.** Switching to `en-US` gives `Sep` but
-`Feb 14, 2027`; switching to `en-GB` gives the right order but `Sept`. The formatter now reads
-day/month/year parts from one `en-US` part list and joins them in IST order, so the two
-requirements cannot drift apart again.
+**4. The calendar's colours were originally a lie.** The bookings wire type carries no category,
+so the first implementation derived chip colours from a hash of the event code while the legend
+claimed “Concert / Sports / Theatre / Conference”. Fixed properly rather than cosmetically: the
+bookings query now selects `category`, the type carries it, and the legend describes real data.
+This is the second additive API change and it is recorded with D32.
+
+**5. Token migration is not free of judgement.** The board's periwinkle did not survive as a
+surface colour — a large periwinkle field reads cold against warm paper — so it became a
+supporting accent and the conference tint. The accent was darkened from `#e9558c` to `#d63b78`
+so 14px semibold link text clears AA on cream; the board's pink survives as decorative fill and
+in the quilt strip.
 
 ## Decisions
 
-- **D22 is now concrete:** “box office”, cream/teal/pink, Bricolage + Instrument Sans + a script
-  wordmark, light theme, tokens owned by this pass. PLAN D22 and §9 are updated in the same
-  session.
-- **Self-hosted fonts, latin + latin-ext.** A CDN link would have been one line; it would also
-  have been a runtime dependency on a third party and a flash of fallback text. The ext subset is
-  not optional — it is where `₹` lives.
-- **Screenshots are of the deployed Worker,** not of a local build, because the definition of
-  done is “a browser pass against the deployment shows no errors”.
-- **A blocked action looks blocked.** Striped fill, dashed border, lock icon, the reason as the
-  label. The Phase 8 QA note that the sold-out button read as plain grey text is closed here.
+- **D22 is concrete:** box office, cream/teal/pink, Bricolage + Instrument Sans + a script
+  wordmark, light theme, tokens owned by this pass.
+- **Top bar over rail.** A rail is a dashboard convention; this product's pages are wide,
+  media-led and read top-down, and the reference navigation is a pill bar. The wordmark sits in
+  the pill, not in a corner.
+- **Booking lives on the event page.** A modal cannot show a poster, a venue, a policy and a
+  price at once, and it cannot be linked to. The card is the door.
+- **The calendar is the default view of My bookings**, because a booking is a date before it is a
+  row — and the reference says so.
+- **No invented facts.** Anything the DTO does not carry is absent from the page rather than
+  plausible-sounding.
+- **Screenshots are of the deployed Worker**, because the definition of done is “a browser pass
+  against the deployment shows no errors”.
+- **A blocked action looks blocked**: striped fill, dashed border, lock icon, the reason as the
+  label. The Phase 8 QA note about the sold-out button reading as grey text is closed here.
 
 ## Verification
 
-| Gate | Result |
-| --- | --- |
-| `npm test -w @gatepass/web` | **126 passed** (12 files) — 120 existing + the month spec, the focus trap (5) and the dialog anatomy spec |
-| `cd apps/api && npx vitest run` | **323 passed** (26 files), untouched |
-| `tsc --noEmit` (web + api) | clean |
-| `npm run build -w @gatepass/web` | 362.85 kB JS (108.75 kB gzip), 42.71 kB CSS (9.15 kB gzip) |
-| Deploy | Worker `6ec1d5a0-be06-4501-9613-737f4de0980e`, 5268.64 KiB / 1615.08 KiB gzip, 68 ms startup |
-| Browser pass against the deployment | `/`, `/?category=concert`, `/?q=zzzz-nothing`, the booking dialog and its success state, `/bookings` (confirmed then cancelled), `/organizer`, the edit dialog, `/login`, and 390px dashboard + console — **zero page or console errors** |
-| Catalogue | six events before and after; `GP-NEON-NIGHTS` at `240/240` after the book-and-cancel; one cancelled booking remains as evidence |
-
-Screenshots: `docs/SCREENSHOTS/01…12` (dashboard, filtered, empty, booking modal, booking success,
-My bookings, cancelled booking, organizer console, edit dialog, login, mobile dashboard, mobile
-console).
-
-Commits, in order: `196e795` (month spec, red) · `407753d` · `3e5eb10` (focus trap, red) ·
-`d45e84f` · `348cd23` (card anatomy, red) · `fdc1658` (shell + dashboard) · `e231e93` (auth + 404) ·
-`96233d2` (prototypes, design system, DESIGN.md) · `7afddf1` (dialog anatomy, red) · `d3d6f6c`
-(booking + My bookings) · `df7f97e` (organizer console + dialogs) · `e3e298d` (opening-focus
-preference) · plus the docs and screenshot commits that close the phase.
+_This section is filled by the captain's final gate run and is deliberately last._
 
 ## What the next session should not redo
 
-The direction is settled; re-litigating it wastes the pass. If a future phase adds a screen
-(dark mode, a second locale, an event detail page), it inherits `card` / `btn` / `field` / `chip` /
-`pill` / `perf` and the token layer — it does not get a new palette or a second type family.
-
+The direction is settled and shipped: top bar, hero, ticket grid, event page, calendar, full
+footer. A new screen inherits `card`/`btn`/`field`/`chip`/`pill`/`perf-line` and the token layer —
+it does not get a new palette, a rail, a modal, or a second type family.
