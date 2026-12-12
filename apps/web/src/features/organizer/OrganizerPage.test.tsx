@@ -389,6 +389,18 @@ describe("OrganizerPage — the console summary", () => {
   });
 });
 
+/** Open a console filter chip, then choose one row of its listbox. */
+async function chooseFilter(
+  user: ReturnType<typeof userEvent.setup>,
+  trigger: string,
+  option: string,
+): Promise<void> {
+  await user.click(screen.getByRole("button", { name: trigger }));
+  const listbox = await screen.findByRole("listbox", { name: trigger });
+  await user.click(within(listbox).getByRole("option", { name: option }));
+  await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+}
+
 describe("OrganizerPage — filtering the console", () => {
   it("narrows the page by name, then by code, as the organizer types", async () => {
     writeSession("ORGANIZER");
@@ -409,7 +421,7 @@ describe("OrganizerPage — filtering the console", () => {
     expect(screen.queryByText("Rajasthan Derby")).not.toBeInTheDocument();
   });
 
-  it("filters by category and by on-sale / sold-out status", async () => {
+  it("opens a themed listbox instead of the browser's grey native menu", async () => {
     writeSession("ORGANIZER");
     vi.mocked(eventsApi.mine).mockResolvedValue(neonAndDerby());
     const user = userEvent.setup();
@@ -417,16 +429,74 @@ describe("OrganizerPage — filtering the console", () => {
 
     await screen.findByText("Neon Nights");
 
-    await user.selectOptions(screen.getByLabelText("Filter by category"), "sports");
+    // The old control was a <select>, i.e. whatever popup the OS draws.
+    expect(
+      screen.queryByRole("combobox", { name: "Filter by category" }),
+    ).not.toBeInTheDocument();
+
+    const trigger = screen.getByRole("button", { name: "Filter by category" });
+    expect(trigger).toHaveAttribute("aria-haspopup", "listbox");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(trigger).toHaveTextContent("All categories");
+
+    await user.click(trigger);
+
+    const listbox = await screen.findByRole("listbox", { name: "Filter by category" });
+    expect(screen.getByRole("button", { name: "Filter by category" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(within(listbox).getAllByRole("option").map((option) => option.textContent)).toEqual([
+      "All categories",
+      "Concert",
+      "Conference",
+      "Sports",
+      "Theatre",
+      "Other",
+    ]);
+    expect(within(listbox).getByRole("option", { name: "All categories" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(within(listbox).getByRole("option", { name: "Sports" })).toHaveAttribute(
+      "aria-selected",
+      "false",
+    );
+
+    await user.click(within(listbox).getByRole("option", { name: "Sports" }));
+
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    const chosen = screen.getByRole("button", { name: "Filter by category" });
+    expect(chosen).toHaveTextContent("Sports");
+    // A choice hands the keyboard back to the chip that opened the list.
+    expect(chosen).toHaveFocus();
+    expect(screen.getByText("Rajasthan Derby")).toBeInTheDocument();
+    expect(screen.queryByText("Neon Nights")).not.toBeInTheDocument();
+  });
+
+  it("filters by category and by on-sale / sold-out status, leaving the totals alone", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(neonAndDerby());
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByText("Neon Nights");
+
+    await chooseFilter(user, "Filter by category", "Sports");
     expect(screen.getByText("Rajasthan Derby")).toBeInTheDocument();
     expect(screen.queryByText("Neon Nights")).not.toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText("Filter by category"), "all");
-    await user.selectOptions(screen.getByLabelText("Filter by status"), "sold-out");
+    // The summary describes the console's events, not the narrowed table, so
+    // a filter can never change a total.
+    expect(screen.getByText("Events").parentElement).toHaveTextContent("2");
+    expect(screen.getByText("Seats offered").parentElement).toHaveTextContent("740");
+
+    await chooseFilter(user, "Filter by category", "All categories");
+    await chooseFilter(user, "Filter by status", "Sold out");
     expect(screen.getByText("Rajasthan Derby")).toBeInTheDocument();
     expect(screen.queryByText("Neon Nights")).not.toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText("Filter by status"), "on-sale");
+    await chooseFilter(user, "Filter by status", "On sale");
     expect(screen.getByText("Neon Nights")).toBeInTheDocument();
     expect(screen.queryByText("Rajasthan Derby")).not.toBeInTheDocument();
   });
