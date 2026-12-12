@@ -1,7 +1,14 @@
 import { plural } from "../lib/plural";
-import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "./icons";
+import { ChevronLeftIcon, ChevronRightIcon } from "./icons";
+import { SelectField } from "./SelectField";
 
 const PAGE_SIZE_OPTIONS = [12, 24, 48] as const;
+
+/** The listbox wants strings; the prop stays a number. */
+const PAGE_SIZE_CHOICES = PAGE_SIZE_OPTIONS.map((size) => ({
+  value: String(size),
+  label: String(size),
+}));
 
 export type PaginationProps = {
   page: number;
@@ -46,24 +53,17 @@ export function Pagination({
         {`Showing ${from}–${to} of ${total} ${plural(total, noun)}`}
       </p>
 
-      <label className="pager-size">
+      <span className="pager-size">
         {pageSizeLabel}
-        <span className="relative inline-flex">
-          <select
-            value={pageSize}
-            onChange={(changeEvent) => onPageSizeChange(Number(changeEvent.target.value))}
-            aria-label={pageSizeLabel}
-            className="select-mini appearance-none pr-6 tabular"
-          >
-            {PAGE_SIZE_OPTIONS.map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </select>
-          <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-2 size-3 -translate-y-1/2 text-muted" />
+        <span className="inline-block w-[4.75rem]">
+          <SelectField
+            label={pageSizeLabel}
+            value={String(pageSize)}
+            options={PAGE_SIZE_CHOICES}
+            onChange={(value) => onPageSizeChange(Number(value))}
+          />
         </span>
-      </label>
+      </span>
 
       <div className="pager-nav">
         <button
