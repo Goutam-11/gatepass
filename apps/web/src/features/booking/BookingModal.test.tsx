@@ -271,3 +271,23 @@ describe("BookingModal — booking failures", () => {
     expect(alert.textContent).not.toContain("ECONNREFUSED");
   });
 });
+
+describe("BookingModal — when booking is closed", () => {
+  it("says Sold out when no seats remain, even on a started event", () => {
+    renderModal({ event: makeEvent({ seatsAvailable: 0, startsAt: PAST }) });
+
+    expect(screen.getByRole("button", { name: "Sold out" })).toBeDisabled();
+  });
+
+  it("says Booking closed once the event has started", () => {
+    renderModal({ event: makeEvent({ startsAt: PAST }) });
+
+    expect(screen.getByRole("button", { name: "Booking closed" })).toBeDisabled();
+  });
+
+  it("keeps Confirm booking enabled while seats remain and the event is ahead", () => {
+    renderModal();
+
+    expect(screen.getByRole("button", { name: "Confirm booking" })).toBeEnabled();
+  });
+});
