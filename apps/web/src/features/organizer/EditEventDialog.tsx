@@ -50,7 +50,17 @@ function draftFrom(event: EventDto): EditDraft {
  * the IST wall clock as a UTC instant. `seatsTotal` is absent by design — the
  * API refuses it and inventory grows through add-seats only (D13, PLAN §5.4).
  */
-export function toUpdateInput(draft: EditDraft): EventUpdateInput {
+export type EditPayload = {
+  code: string;
+  name: string;
+  venue: string;
+  category: Category;
+  startsAt: string;
+  pricePaise: number;
+  imageUrl: string | null;
+};
+
+export function toUpdateInput(draft: EditDraft): EditPayload {
   return {
     code: draft.code.trim(),
     name: draft.name.trim(),
@@ -60,6 +70,28 @@ export function toUpdateInput(draft: EditDraft): EventUpdateInput {
     pricePaise: Math.round(Number(draft.price) * 100),
     imageUrl: draft.imageUrl.trim() || null,
   };
+}
+
+/**
+ * The PATCH a save actually sends: only the fields whose value differs from
+ * the row. Two reasons it matters. An unchanged past `startsAt` would be
+ * rejected by the API's future check (a name-only edit of a started event must
+ * still work), and an instant the datetime-local control only knows to the
+ * minute must not be "corrected" by a no-op save.
+ */
+export function toUpdatePatch(event: EventDto, draft: EditDraft): EventUpdateInput {
+  const desired = toUpdateInput(draft);
+  const patch: EventUpdateInput = {};
+
+  if (desired.code !== event.code) patch.code = desired.code;
+  if (desired.name !== event.name) patch.name = desired.name;
+  if (desired.venue !== event.venue) patch.venue = desired.venue;
+  if (desired.category !== event.category) patch.category = desired.category;
+  if (draft.startsAt !== utcToIstLocal(event.startsAt)) patch.startsAt = desired.startsAt;
+  if (desired.pricePaise !== event.pricePaise) patch.pricePaise = desired.pricePaise;
+  if (desired.imageUrl !== event.imageUrl) patch.imageUrl = desired.imageUrl;
+
+  return patch;
 }
 
 /**
@@ -93,6 +125,8 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
   const firstFieldRef = useRef<HTMLInputElement>(null);
+  const patch = toUpdatePatch(event, draft);
+  const hasChanges = Object.keys(patch).length > 0;
 
   function update<K extends keyof EditDraft>(key: K, value: EditDraft[K]): void {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -105,7 +139,7 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
     setPending(true);
 
     try {
-      const updated = await eventsApi.update(event.id, toUpdateInput(draft));
+      const updated = await eventsApi.update(event.id, patch);
 
       // The row is in both the organizer's list and the public catalogue.
       await invalidateEventLists(queryClient);
@@ -222,7 +256,7 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
         <button
           type="submit"
           className="btn bg-accent px-4 py-2.5 text-surface hover:bg-accent-strong"
-          disabled={pending}
+          disabled={pending || !hasChanges}
         >
           Save changes
         </button>
