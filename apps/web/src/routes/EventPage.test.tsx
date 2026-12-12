@@ -173,6 +173,31 @@ describe("EventPage — reading the event", () => {
   });
 });
 
+describe("EventPage — the venue map", () => {
+  it("embeds the map with the venue in its src and title, and keeps the escape hatch", async () => {
+    renderEventPage();
+
+    await screen.findByRole("heading", { level: 1, name: "Neon Nights: Synthwave Live" });
+
+    const map = screen.getByTitle("Map of Jawahar Kala Kendra, Jaipur");
+    expect(map.tagName).toBe("IFRAME");
+    expect(map).toHaveAttribute(
+      "src",
+      `https://maps.google.com/maps?q=${encodeURIComponent("Jawahar Kala Kendra, Jaipur")}&z=15&output=embed`,
+    );
+    expect(map).toHaveAttribute("loading", "lazy");
+
+    expect(screen.getByText("Maps loads from Google.")).toBeInTheDocument();
+
+    const escape = screen.getByRole("link", { name: "Open in Maps" });
+    expect(escape).toHaveAttribute(
+      "href",
+      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("Jawahar Kala Kendra, Jaipur")}`,
+    );
+    expect(escape.querySelector("svg")).not.toBeNull();
+  });
+});
+
 describe("EventPage — more this season", () => {
   it("asks the same list call for six events and links three others", async () => {
     renderEventPage();
