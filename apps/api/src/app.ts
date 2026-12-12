@@ -8,6 +8,9 @@ import { createUserRepository } from "./auth/repository.js";
 import { registerAuthRouter } from "./auth/routes.js";
 import type { AuthLimiters, UserRepository } from "./auth/types.js";
 import { createPrisma, type PrismaHandle } from "./db/client.js";
+import { createBookingRepository } from "./bookings/repository.js";
+import { registerBookingRouter } from "./bookings/routes.js";
+import type { BookingRepository } from "./bookings/types.js";
 import { createEventRepository } from "./events/repository.js";
 import { registerEventRouter } from "./events/routes.js";
 import type { EventRepository } from "./events/types.js";
@@ -34,6 +37,8 @@ export type AppConfig = {
   limiters?: AuthLimiters;
   /** Test seam; production builds the event repository from Prisma. */
   events?: EventRepository;
+  /** Test seam; production builds the booking repository from Prisma. */
+  bookings?: BookingRepository;
   /** Test seam; production uses the system clock. */
   clock?: Clock;
 };
@@ -73,6 +78,7 @@ export function createApp(config: AppConfig): Express {
 
   const users = config.users ?? (prisma === null ? null : createUserRepository(prisma));
   const events = config.events ?? (prisma === null ? null : createEventRepository(prisma));
+  const bookings = config.bookings ?? (prisma === null ? null : createBookingRepository(prisma));
   const clock = config.clock ?? systemClock;
   const jwtSecret = config.jwtSecret ?? "";
   const limiters = config.limiters ?? (prisma === null ? undefined : buildLimiters(prisma));
@@ -95,6 +101,10 @@ export function createApp(config: AppConfig): Express {
 
   if (events !== null && jwtSecret.length > 0) {
     app.use("/api/events", registerEventRouter({ events, secret: jwtSecret, clock }));
+  }
+
+  if (bookings !== null && jwtSecret.length > 0) {
+    app.use("/api", registerBookingRouter({ bookings, secret: jwtSecret, clock }));
   }
 
   app.use((_req: Request, res: Response) => {

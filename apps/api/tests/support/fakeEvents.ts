@@ -20,6 +20,8 @@ export class FakeEventRepository implements EventRepository {
   createCalls = 0;
   updateCalls = 0;
   addSeatsCalls = 0;
+  /** Models the event having bookings: the delete then removes nothing. */
+  blockedByBookings = false;
 
   private nextId = 1;
 
@@ -54,6 +56,10 @@ export class FakeEventRepository implements EventRepository {
   }
 
   async remove(id: string): Promise<boolean> {
+    if (this.blockedByBookings) {
+      return false;
+    }
+
     const index = this.rows.findIndex((row) => row.id === id);
     if (index < 0) {
       return false;

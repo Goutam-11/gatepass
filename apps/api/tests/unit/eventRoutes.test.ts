@@ -125,6 +125,7 @@ beforeEach(() => {
   events.createCalls = 0;
   events.updateCalls = 0;
   events.addSeatsCalls = 0;
+  events.blockedByBookings = false;
 
   eventA = events.seed({
     code: "GP-A-ONE",
@@ -400,6 +401,16 @@ describe("DELETE /api/events/:id", () => {
     });
 
     expect(result.status).toBe(404);
+  });
+
+  it("answers 409 EVENT_HAS_BOOKINGS when the event has been booked", async () => {
+    events.blockedByBookings = true;
+
+    const result = await call("DELETE", `/api/events/${eventA.id}`, { token: tokenOrganizerA });
+
+    expect(result.status).toBe(409);
+    expect(errorCode(result)).toBe("EVENT_HAS_BOOKINGS");
+    expect(events.rows.map((row) => row.code)).toContain("GP-A-ONE");
   });
 
   it("answers 404 on a second delete rather than 500", async () => {

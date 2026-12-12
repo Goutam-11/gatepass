@@ -184,7 +184,7 @@ describe("deleteEvent", () => {
 describe("deleteEvent — the event has bookings", () => {
   it("answers 409 EVENT_HAS_BOOKINGS instead of destroying them", async () => {
     const { events, service, event } = seeded();
-    events.remove = () => Promise.resolve(false);
+    events.blockedByBookings = true;
 
     await expect(rejection(service.remove(ORGANIZER, event.id))).resolves.toMatchObject({
       code: "EVENT_HAS_BOOKINGS",
@@ -194,7 +194,7 @@ describe("deleteEvent — the event has bookings", () => {
 
   it("treats a row that vanished during the delete as already gone", async () => {
     const { events, service, event } = seeded();
-    events.remove = () => Promise.resolve(false);
+    events.blockedByBookings = true;
 
     // The ownership read still finds it; the read after the refused delete does
     // not, because a concurrent delete won the race.
