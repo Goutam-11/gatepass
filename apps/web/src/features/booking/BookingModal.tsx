@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
+import { ApiError } from "../../api/client";
 import { eventsApi } from "../../api/gateway";
 import type { BookingDto, EventDto } from "../../api/types";
 import { formatIST } from "../../lib/format";
@@ -27,6 +28,7 @@ export function BookingModal({ event, onClose, book }: BookingModalProps) {
   const [tickets, setTickets] = useState(1);
   const [booking, setBooking] = useState<BookingDto | null>(null);
   const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // The server's per-request cap is 10; the seats left may be tighter. Both
   // ceilings are surfaced on the plus button rather than in a later 409.
@@ -39,6 +41,7 @@ export function BookingModal({ event, onClose, book }: BookingModalProps) {
   useDismissOnEscape(onClose);
 
   async function handleConfirm(): Promise<void> {
+    setError(null);
     setPending(true);
     try {
       const created = await (book ?? ((count: number) => eventsApi.book(event.id, count)))(
@@ -52,6 +55,10 @@ export function BookingModal({ event, onClose, book }: BookingModalProps) {
         queryClient.invalidateQueries({ queryKey: ["bookings"] }),
       ]);
       setBooking(created);
+    } catch (failure) {
+      // The event prop can be a few seconds stale, so the 409 names the seats
+      // the dialog knows about and leaves the choice of tickets with the user.
+      setError(describeBookingFailure(failure, event.seatsAvailable));
     } finally {
       setPending(false);
     }
@@ -111,6 +118,15 @@ export function BookingModal({ event, onClose, book }: BookingModalProps) {
               seatsAvailable={event.seatsAvailable}
             />
 
+            {error === null ? null : (
+              <p
+                role="alert"
+                className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700"
+              >
+                {error}
+              </p>
+            )}
+
             <button
               type="button"
               onClick={() => {
@@ -128,4 +144,19 @@ export function BookingModal({ event, onClose, book }: BookingModalProps) {
       </div>
     </div>
   );
+}
+
+/** Every failure is copy in one place; the server's prose never reaches the DOM. */
+function describeBookingFailure(failure: unknown, seatsAvailable: number): string {
+  if (failure instanceof ApiError) {
+    if (failure.code === "EVENT_NOT_BOOKABLE") {
+      return `Only ${seatsAvailable} seats left — adjust your tickets.`;
+    }
+
+    if (failure.code === "RATE_LIMITED") {
+      return "Too many booking attempts. Try again in a minute.";
+    }
+  }
+
+  return "Something went wrong. Try again.";
 }
