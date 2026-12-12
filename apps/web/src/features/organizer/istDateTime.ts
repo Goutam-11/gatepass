@@ -12,7 +12,7 @@ export function istLocalToUtc(local: string): string {
   return new Date(`${local}:00${IST_OFFSET}`).toISOString();
 }
 
-/** The inverse; not implemented yet. */
-export function utcToIstLocal(_iso: string): string {
-  throw new Error("utcToIstLocal is not implemented");
+/** `2027-02-14T13:30:00.000Z` → `2027-02-14T19:00` (the IST wall clock). */
+export function utcToIstLocal(iso: string): string {
+  return new Date(Date.parse(iso) + 330 * 60_000).toISOString().slice(0, 16);
 }
