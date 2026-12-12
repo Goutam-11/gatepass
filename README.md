@@ -438,9 +438,8 @@ output, and the interesting part of the record is what the AI got wrong.
 
 Breadth. A reviewer-gradable product needs a working API, 633 tests, a designed SPA with every
 loading/empty/error state, an operations story, a screenshot set and a decision log. The cost of
-each individual piece is small; the cost of all of them together is not. Two and a half days of
-elapsed calendar time (the first commit is 2026-12-11 17:15 IST, the last build commit 2026-12-13
-00:24), 381 commits, and no dropped slice — the agent's willingness to do the boring parts
+each individual piece is small; the cost of all of them together is not. About thirty-one hours of
+commit history (2026-12-11 17:15 IST to 2026-12-13 00:24), 381 commits, and no dropped slice — the agent's willingness to do the boring parts
 (one more 409 state, one more IDOR test, the `95th` error branch) is what made the volume possible.
 
 It was also fast at the genre of work that is *research rather than judgement*: establishing that
