@@ -283,7 +283,7 @@ describe("Dashboard — the hero sells the platform, not the catalogue", () => {
     expect(scope.getByText("The city's ticket desk")).toBeInTheDocument();
     expect(
       scope.getByText(
-        "Gatepass is Jaipur's ticket desk: browse what's on, hold your seats the moment you confirm, and cancel without a phone call. Organisers publish in minutes.",
+        "Browse what's on in your city, hold your seats the moment you confirm, and cancel without a phone call. Organisers publish in minutes.",
       ),
     ).toBeInTheDocument();
 
