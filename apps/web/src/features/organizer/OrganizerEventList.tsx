@@ -27,13 +27,13 @@ const SKELETON_ROWS = [0, 1, 2];
  * the owner is a fact about the row that an organizer already knows.
  */
 const COLUMNS = {
-  code: { label: "Code", width: "w-[10.5rem]" },
-  name: { label: "Name", width: "w-[19rem]" },
-  organizer: { label: "Organizer", width: "w-[10rem]" },
-  date: { label: "Date", width: "w-[8rem]" },
-  seats: { label: "Seats", width: "w-[12rem]" },
-  price: { label: "Price", width: "w-[6rem]" },
-  actions: { label: "Actions", width: "w-[13rem]" },
+  code: { label: "Code", width: "w-[11rem]" },
+  name: { label: "Name", width: "w-[12.5rem]" },
+  organizer: { label: "Organizer", width: "w-[11rem]" },
+  date: { label: "Date", width: "w-[6rem]" },
+  seats: { label: "Seats", width: "w-[11rem]" },
+  price: { label: "Price", width: "w-[4.5rem]" },
+  actions: { label: "Actions", width: "w-[9.5rem]" },
 } as const;
 
 function columnsFor(admin: boolean) {
@@ -247,7 +247,7 @@ function EventTable({
   // inside the card without the page growing a second scrollbar.
   return (
     <div className="table-card overflow-x-auto">
-      <table className="ev-table min-w-[64rem]">
+      <table className="ev-table min-w-[65.5rem] table-fixed">
         <caption className="sr-only">Your events</caption>
         <thead>
           <tr>
@@ -349,7 +349,7 @@ function EventRow({
       <td className="whitespace-nowrap text-muted tabular">{formatINR(event.pricePaise)}</td>
 
       <td className="whitespace-nowrap">
-        <div className="row-actions">
+        <div className="row-actions flex-wrap">
           <button
             type="button"
             aria-label={`Edit ${event.code}`}

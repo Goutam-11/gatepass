@@ -317,15 +317,30 @@ than a cosmetic loop:
 4. **A stat that read like a receipt.** The average-price tile printed `₹1,943.44`; it rounds to
    whole rupees now.
 
+## Owner review round seven — whose event is it
+
+The admin console listed every event but could not say who owned it. `GET
+/api/events/mine` now returns `organizerEmail` on each row **for an ADMIN only**
+— one `include` on the same query, same pagination — and the console grows an
+`Organizer` column (seven headers for an admin, the same six for an organizer,
+so a personal list cannot gain the column). The public list and the by-id read
+never carry the field, and specs pin all three shapes.
+
+The column cost the table its comfortable widths; the code, name and organizer
+cells truncated and the action column clipped. Fixed by a fixed table layout
+with explicit widths, rebalanced three times against a screenshot rather than
+guessed: codes and addresses now render whole, and the action group wraps rather
+than clipping.
+
 ## Verification
 
 | Gate | Result |
 | --- | --- |
-| `npm test -w @gatepass/web` | **256 passed** (25 files) |
-| `cd apps/api && npx vitest run` | **368 passed** (29 files) — includes `GET /events/:id`, the malformed-id guard, the bookings' `category`, the event `city` column/filter/derivation, `GET /api/geo`, the visitor-header helper and the admin's widened `mine` |
+| `npm test -w @gatepass/web` | **258 passed** (25 files) |
+| `cd apps/api && npx vitest run` | **375 passed** (29 files) — includes `GET /events/:id`, the malformed-id guard, the bookings' `category`, the event `city` column/filter/derivation, `GET /api/geo`, the visitor-header helper and the admin's widened `mine` |
 | `tsc --noEmit` (web + api) | clean |
 | `npm run build -w @gatepass/web` | 393.46 kB JS (115.66 kB gzip), 68.23 kB CSS (14.02 kB gzip), `hero.png` 455 kB |
-| Deploy | Worker `1521960e-d19c-4312-9b51-4836afc05105` |
+| Deploy | Worker `428bb2f8-d2dd-44b8-be46-30ee25a66201` |
 | Browser pass against the deployment (build `2a65c446`; the only later change is the malformed-id 404 guard, which alters no pixels) | `/`, `/?category=concert`, `/?q=zzzz-nothing`, `/events/<id>`, its booking success state, `/bookings` in calendar and list modes, `/organizer`, the edit dialog, `/login`, and at 390px the dashboard, the full-page menu and the event page — **zero page or console errors** |
 | Catalogue | six events before and after. Two of the pass's own bookings were cancelled and restored (a live probe: `300 → 299 → 300`). Neon Nights reads `236/240` because the owner made two confirmed bookings from the live site while reviewing — real user activity, left alone. |
 
