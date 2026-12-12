@@ -15,8 +15,9 @@ Public repo: `https://github.com/Goutam-11/gatepass` · Deployed API: `https://g
 | 0 Foundation, 1 platform spike, 2 domain, 3 schema, 4 auth, 4b rate limiting | **done** |
 | 5 Events CRUD + ownership + search + pagination | **done** |
 | 6 Bookings (atomic seat CTE, event-delete rule) | **done** (323 API tests) |
-| 7 SPA core (router, auth shell, dashboard, booking modal) | **done** (78 web tests; 401 total) |
-| 8–9 SPA rest, design pass, submission artifacts | next |
+| 7 SPA core (router, auth shell, dashboard, booking modal) | **done** |
+| 8 SPA rest (organizer console, shared pagination) | **done** (120 web tests + 323 API = 443 total) |
+| 9 Design pass, a11y, README, screenshots, prompts | next |
 
 ## Stack
 

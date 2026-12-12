@@ -17,6 +17,7 @@ The point is not a highlight reel. Two of the most useful entries here are a tes
 | 5 | [Events](phase-5-events.md) | done |
 | 6 | [Bookings](phase-6-bookings.md) | done |
 | 7 | [SPA core](phase-7-spa-core.md) | done |
+| 8 | [SPA rest](phase-8-spa-rest.md) | done |
 | — | [Tooling: Bruno collection](tooling-api-collection.md) | done |
 
 ## Conventions used in these records

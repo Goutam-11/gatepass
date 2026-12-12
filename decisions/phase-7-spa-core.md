@@ -70,7 +70,7 @@ Typing must not create a history entry per keystroke, so the debounced text writ
 The dashboard's `Pagination` and My bookings' `PaginationBar` share `PAGE_SIZE_OPTIONS` numbers but not code. Their labels differ deliberately (`Page size` vs `Bookings per page`), yet the window maths is duplicated. Consolidating into `components/` is Phase 8 work; the shared `plural` helper already keeps the one-row copy identical.
 
 **8. Small deviations, stated rather than buried.**
-`packages/shared` was not created: the web app carries its own wire types in `apps/web/src/api/types.ts`, so a reviewer runs one build, not two. The create form is a controlled `useState` form, not `react-hook-form` + zod (§10's default); Phase 7 has one form and eight fields, and the shared-zod pass belongs with the Phase 8 console. Both are noted in PLAN §10.
+`packages/shared` was not created: the web app carries its own wire types in `apps/web/src/api/types.ts`, so a reviewer runs one build, not two. The create form is a controlled `useState` form, not `react-hook-form` + zod (§10's default); Phase 7 has one form and eight fields. Phase 8 then shipped the console as controlled forms too, so the extraction moved to the Phase 9 refactor — recorded here and in `phase-8-spa-rest.md` rather than silently dropped. Both are noted in PLAN §10.
 
 ## Decisions
 
