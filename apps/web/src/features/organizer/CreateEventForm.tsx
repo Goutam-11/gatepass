@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { eventsApi } from "../../api/gateway";
 import {
   CATEGORIES,
@@ -55,9 +56,11 @@ export function toCreateInput(draft: Draft): EventCreateInput {
  * delete are Phase 8, so nothing here mutates an existing event.
  */
 export function CreateEventForm() {
+  const queryClient = useQueryClient();
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [createdCode, setCreatedCode] = useState<string | null>(null);
 
   function update<K extends keyof Draft>(key: K, value: Draft[K]): void {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -67,9 +70,19 @@ export function CreateEventForm() {
     event.preventDefault();
     setPending(true);
     setError(null);
+    setCreatedCode(null);
 
     try {
-      await eventsApi.create(toCreateInput(draft));
+      const created = await eventsApi.create(toCreateInput(draft));
+      setDraft(EMPTY_DRAFT);
+      setCreatedCode(created.code);
+
+      // The new row belongs both to the organizer's own list and to the public
+      // catalogue, so neither cache may keep serving the pre-create answer.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["events"] }),
+        queryClient.invalidateQueries({ queryKey: ["my-events"] }),
+      ]);
     } catch {
       setError("Something went wrong. Try again.");
     } finally {
@@ -178,6 +191,12 @@ export function CreateEventForm() {
       {error !== null && (
         <p role="alert" className="text-sm text-danger">
           {error}
+        </p>
+      )}
+
+      {createdCode !== null && (
+        <p role="status" className="text-sm font-medium text-success">
+          Event created. {createdCode}
         </p>
       )}
 
