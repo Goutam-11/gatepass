@@ -10,7 +10,7 @@ repository; it does not contain secret values.
 | --- | --- |
 | SPA + API | one Cloudflare Worker, `gatepass`, at `https://gatepass.goutamkumar-sharmq.workers.dev` |
 | Static assets | `apps/web/dist`, served by the Worker's Static Assets binding; unknown non-`/api` paths fall back to `index.html` for React Router |
-| API | Express 5 behind the `cloudflare:node` bridge (`createServer` + `httpServerHandler`), entry `apps/api/src/worker.ts` |
+| API | Express 5 behind the `cloudflare:node` bridge (`createServer` from `node:http` + `handleAsNodeRequest`), entry `apps/api/src/worker.ts` |
 | Database | Neon Postgres, Singapore (`ap-southeast-1`), pooled connection at runtime, direct connection for migrations |
 | Logs | Workers observability is enabled in `wrangler.jsonc`; `wrangler tail` streams the same events |
 | Bindings | `DATABASE_URL` and `JWT_SECRET` Worker secrets; two native rate-limit bindings are declared but deliberately not wired (see §11) |

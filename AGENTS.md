@@ -24,7 +24,7 @@ Public repo: `https://github.com/Goutam-11/gatepass` · Deployed API: `https://g
 
 ## Stack
 
-- **API**: Express 5 on Cloudflare Workers via the `node:http` bridge (`createServer` + `httpServerHandler` from `cloudflare:node`). Entry `apps/api/src/worker.ts`; `app.ts` is platform-free (`createApp(config)`) with a plain-Node adapter (`server.ts`) alongside. `vercel.ts` is named in `docs/PLAN.md` D3 but was never written — there is no such file, and nothing imports one.
+- **API**: Express 5 on Cloudflare Workers via the `node:http` bridge (`createServer` from `node:http`, then `handleAsNodeRequest` from `cloudflare:node` — `worker.ts` exports its own `fetch`, never the older `httpServerHandler`). Entry `apps/api/src/worker.ts`; `app.ts` is platform-free (`createApp(config)`) with a plain-Node adapter (`server.ts`) alongside. `vercel.ts` is named in `docs/PLAN.md` D3 but was never written — there is no such file, and nothing imports one.
 - **Database**: Neon Postgres (Singapore) via Prisma **7.10.1 pinned** + `@prisma/adapter-neon` (`PrismaNeonHttp`). Generator is `prisma-client` with `runtime = "workerd"`.
 - **Tests**: Vitest 5, unit against fakes. Integration specs against a real database are planned for CI on Neon's `test` branch and are **not committed**; [`docs/TEST-REPORT.md`](docs/TEST-REPORT.md) §8 says exactly what that leaves unproven and which live probes cover it.
 - **Web**: Vite 8 + React 19 + TypeScript strict + Tailwind 4.3 (CSS-first `@theme` via `@tailwindcss/vite`), React Router 8, TanStack Query 5; `apps/web/src`.

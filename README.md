@@ -280,9 +280,10 @@ Browser ── HTTPS ──> Cloudflare Worker "gatepass"        (one origin, D2
   raced the booking — the constraint sees committed rows a statement snapshot cannot.
 - **The web app has layers, and they are one-directional:** router (`routes/`) → data
   (`api/gateway.ts`, TanStack Query keys) → features (`features/`) → components
-  (`components/`) → design tokens (`styles.css` `@theme`). Server copy never reaches the DOM: the
-  `{ error: { code, message } }` envelope is parsed into an `ApiError` and each screen maps the
-  **code** to its own sentence.
+  (`components/`) → design tokens (`styles.css` `@theme`). The `{ error: { code, message } }`
+  envelope is parsed into an `ApiError`, and every screen but the two auth forms maps the
+  **code** to its own sentence; `LoginPage` and `RegisterPage` show the API's message for a
+  4xx (safe, because a 500 body is fixed text and never a driver message).
 - **The visual contract is a file.** [`DESIGN.md`](DESIGN.md) is the direction ("box office"),
   the palette, and the rules; `apps/web/src/styles.css` is its only implementation; the approved
   prototype is `opendesign/mockups/box-office/`.

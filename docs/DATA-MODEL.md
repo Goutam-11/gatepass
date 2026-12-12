@@ -56,9 +56,9 @@ PLAN §2).
 
 | Prisma enum | Postgres type | Values (in order) | Used by |
 | --- | --- | --- | --- |
-| `Role` | `role` | `USER`, `ORGANIZER`, `ADMIN` | `users.role`, default `USER` (D9) |
+| `Role` | `role` | `USER`, `ORGANIZER`, `ADMIN` | `users.role`; schema default `USER` (D9) |
 | `Category` | `category` | `concert`, `conference`, `sports`, `theatre`, `other` | `events.category` (D16) |
-| `BookingStatus` | `booking_status` | `confirmed`, `cancelled` | `bookings.status`, default `confirmed` (D17) |
+| `BookingStatus` | `booking_status` | `confirmed`, `cancelled` | `bookings.status`; schema default `confirmed` (D17) |
 
 Each enum is mapped with `@@map`, so the type names are lower-case while the values keep
 their case. The values are the wire values: the API validates `category` against exactly
