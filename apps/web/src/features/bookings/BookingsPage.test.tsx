@@ -56,6 +56,7 @@ function makeBooking(overrides: Partial<BookingWithEvent> = {}): BookingWithEven
       code: "GP-NEON",
       name: "Neon Nights: Synthwave Live",
       venue: "Jawahar Kala Kendra",
+      category: "concert",
       startsAt: FUTURE,
       imageUrl: null,
     },
@@ -124,9 +125,8 @@ describe("BookingsPage — §7.3, one chip per booking and the selected panel", 
     renderPage();
 
     const chip = await screen.findByRole("button", { name: chipName(makeBooking()) });
-    expect(["concert", "conference", "sports", "theatre", "other"]).toContain(
-      chip.getAttribute("data-cat"),
-    );
+    // The accent is the event's own category, straight off the wire.
+    expect(chip).toHaveAttribute("data-cat", "concert");
     // The first booking of the shown month is selected, so the chip reads pressed.
     expect(chip).toHaveAttribute("aria-pressed", "true");
 
@@ -180,6 +180,55 @@ describe("BookingsPage — the month grid", () => {
     expect(last).toBeDefined();
     expect(last).toHaveAttribute("data-day", "2099-03-01");
     expect(last).toHaveClass("cal-cell-out");
+  });
+
+  it("colours the chip from the event's category, not from its code", async () => {
+    // The code hashes to "theatre" under the old stand-in; the event is sports.
+    const derby = makeBooking({
+      id: "bkg_derby",
+      eventId: "evt_derby",
+      eventCode: "GP-RAJASTHAN-DERBY",
+      event: {
+        code: "GP-RAJASTHAN-DERBY",
+        name: "Rajasthan Derby",
+        venue: "Sawai Mansingh Stadium",
+        category: "sports",
+        startsAt: "2099-02-20T10:30:00.000Z",
+        imageUrl: null,
+      },
+    });
+    mine.mockResolvedValue(pageOf([derby]));
+
+    renderPage();
+
+    const chip = await screen.findByRole("button", { name: chipName(derby) });
+    expect(chip).toHaveAttribute("data-cat", "sports");
+  });
+
+  it("legends only the categories the shown month actually has", async () => {
+    const concert = makeBooking();
+    const derby = makeBooking({
+      id: "bkg_derby",
+      eventId: "evt_derby",
+      eventCode: "GP-RAJASTHAN-DERBY",
+      event: {
+        code: "GP-RAJASTHAN-DERBY",
+        name: "Rajasthan Derby",
+        venue: "Sawai Mansingh Stadium",
+        category: "sports",
+        startsAt: "2099-02-20T10:30:00.000Z",
+        imageUrl: null,
+      },
+    });
+    mine.mockResolvedValue(pageOf([concert, derby]));
+
+    renderPage();
+
+    const legend = await screen.findByTestId("calendar-legend");
+    expect(within(legend).getByText("Concert")).toBeInTheDocument();
+    expect(within(legend).getByText("Sports")).toBeInTheDocument();
+    expect(within(legend).queryByText("Theatre")).not.toBeInTheDocument();
+    expect(within(legend).queryByText("Conference")).not.toBeInTheDocument();
   });
 
   it("rings today's cell", async () => {
