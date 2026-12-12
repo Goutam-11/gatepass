@@ -1,9 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
-import { ApiError } from "../../api/client";
 import { eventsApi } from "../../api/gateway";
 import type { BookingDto, EventDto } from "../../api/types";
 import { formatIST } from "../../lib/format";
+import { describeBookingFailure } from "./bookingErrors";
 import { BookingSummary } from "./BookingSummary";
 import { BookingSuccess } from "./BookingSuccess";
 import { TicketStepper } from "./TicketStepper";
@@ -144,19 +144,4 @@ export function BookingModal({ event, onClose, book }: BookingModalProps) {
       </div>
     </div>
   );
-}
-
-/** Every failure is copy in one place; the server's prose never reaches the DOM. */
-function describeBookingFailure(failure: unknown, seatsAvailable: number): string {
-  if (failure instanceof ApiError) {
-    if (failure.code === "EVENT_NOT_BOOKABLE") {
-      return `Only ${seatsAvailable} seats left — adjust your tickets.`;
-    }
-
-    if (failure.code === "RATE_LIMITED") {
-      return "Too many booking attempts. Try again in a minute.";
-    }
-  }
-
-  return "Something went wrong. Try again.";
 }
