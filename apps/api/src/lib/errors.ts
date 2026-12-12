@@ -11,6 +11,7 @@ export type ErrorCode =
   | "EVENT_PAST"
   | "EVENT_CODE_INVALID"
   | "EVENT_CODE_TAKEN"
+  | "EVENT_NOT_BOOKABLE"
   | "NOT_CANCELLABLE"
   | "NOT_FOUND"
   | "FORBIDDEN"
