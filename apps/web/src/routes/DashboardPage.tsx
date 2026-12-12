@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router";
 import { eventsApi } from "../api/gateway";
 import type { EventDto } from "../api/types";
@@ -33,7 +33,16 @@ export function DashboardPage() {
   const eventsQuery = useQuery({
     queryKey: ["events", apiFilters],
     queryFn: () => eventsApi.list(apiFilters),
+    // A new filter or page keeps the previous answer on screen (dimmed, marked
+    // busy) instead of collapsing the grid to six skeletons for every request.
+    placeholderData: keepPreviousData,
   });
+
+  const eventCount = eventsQuery.data?.data.length ?? 0;
+  const keepingPrevious = eventsQuery.isFetching && eventCount > 0;
+  // Nothing to keep — first load, or a stale empty answer — still gets the
+  // skeleton, so an empty list never pretends to be the next result.
+  const showSkeleton = eventsQuery.isPending || (eventsQuery.isFetching && eventCount === 0);
 
   /**
    * The card is the way in, and the event page owns the booking form. A
@@ -73,15 +82,23 @@ export function DashboardPage() {
           onPriceBandChange={applyPriceBand}
         />
 
-        {eventsQuery.isPending ? (
+        {showSkeleton ? (
           <DashboardSkeleton />
         ) : eventsQuery.isError ? (
           <DashboardErrorState onRetry={() => void eventsQuery.refetch()} />
-        ) : eventsQuery.data.data.length === 0 ? (
+        ) : eventsQuery.data === undefined || eventsQuery.data.data.length === 0 ? (
           <DashboardEmptyState onClear={clearFilters} />
         ) : (
           <>
-            <ul className="ticket-grid">
+            <ul
+              data-testid="event-grid"
+              aria-busy={eventsQuery.isFetching}
+              className={
+                keepingPrevious
+                  ? "ticket-grid opacity-60 transition-opacity duration-200"
+                  : "ticket-grid transition-opacity duration-200"
+              }
+            >
               {eventsQuery.data.data.map((event, index) => (
                 <li key={event.id}>
                   <EventCard event={event} onBook={handleBook} index={index + 1} />
