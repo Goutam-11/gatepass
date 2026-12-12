@@ -216,6 +216,14 @@ describe("EventPage — states", () => {
     expect(screen.queryByRole("button", { name: "Confirm booking" })).not.toBeInTheDocument();
   });
 
+  it("treats any 404 as not found, whatever the error code says", async () => {
+    getMock.mockRejectedValue(new ApiError(404, "SOMETHING_ELSE", "Not here."));
+    renderEventPage();
+
+    expect(await screen.findByText("This event does not exist.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
   it("retries any other failure and paints the event when the retry answers", async () => {
     const user = userEvent.setup();
     getMock.mockRejectedValueOnce(new ApiError(500, "INTERNAL", "connect ECONNREFUSED"));
