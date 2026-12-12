@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookSeats } from "../../src/bookings/booking.sql.js";
+import { bookSeats, cancelBooking } from "../../src/bookings/booking.sql.js";
 import type { PrismaHandle } from "../../src/db/client.js";
 
 const EVENT_ID = "8f14e45f-ceea-467f-a1b2-3a1f0f0c9d21";
@@ -101,6 +101,58 @@ describe("bookSeats", () => {
 
     await expect(
       bookSeats(prisma, { eventId: EVENT_ID, userId: USER_ID, tickets: 2, now: NOW }),
+    ).resolves.toBeNull();
+  });
+});
+
+describe("cancelBooking", () => {
+  const cancelledRow: RawRow = {
+    ...bookedRow,
+    status: "cancelled",
+    cancelled_at: "2026-12-12 09:05:00.500+00",
+  };
+
+  it("cancels and restores the seats in a single statement, with no transaction", async () => {
+    const { prisma, calls } = prismaReturning([cancelledRow]);
+
+    await cancelBooking(prisma, "b3c9d0a1-77e2-4f18-9c33-2a5f8e1d4b66", USER_ID, NOW);
+
+    expect(calls).toHaveLength(1);
+  });
+
+  it("puts the owner, the status and the start time inside that statement", async () => {
+    const { prisma, calls } = prismaReturning([cancelledRow]);
+
+    await cancelBooking(prisma, "b3c9d0a1-77e2-4f18-9c33-2a5f8e1d4b66", USER_ID, NOW);
+
+    const sql = calls[0]?.sql ?? "";
+    expect(sql).toMatch(/status\s*=\s*'confirmed'/i);
+    expect(sql).toMatch(/cancelled_at\s*=\s*\$\?/i);
+    expect(sql).toMatch(/user_id\s*=\s*\$\?/i);
+    expect(sql).toMatch(/starts_at\s*>\s*\$\?/i);
+    // The restore rides in the same statement, or a crash between the two would
+    // leave the seats gone forever.
+    expect(sql).toMatch(/seats_available\s*=\s*[\w.]*seats_available\s*\+\s*[\w.]*tickets/i);
+    expect(calls[0]?.params).toContain(USER_ID);
+    expect(
+      (calls[0]?.params ?? []).some((value) => value instanceof Date && value.getTime() === NOW.getTime()),
+    ).toBe(true);
+  });
+
+  it("reports the cancelled booking with its cancellation time", async () => {
+    const { prisma } = prismaReturning([cancelledRow]);
+
+    const booking = await cancelBooking(prisma, "b3c9d0a1-77e2-4f18-9c33-2a5f8e1d4b66", USER_ID, NOW);
+
+    expect(booking).toMatchObject({ status: "cancelled" });
+    expect(booking?.cancelledAt).toEqual(new Date("2026-12-12T09:05:00.500Z"));
+  });
+
+  it("answers null when nothing matched — already cancelled, started, or not yours", async () => {
+    const { prisma } = prismaReturning([]);
+
+    await expect(
+      cancelBooking(prisma, "b3c9d0a1-77e2-4f18-9c33-2a5f8e1d4b66", USER_ID, NOW),
     ).resolves.toBeNull();
   });
 });

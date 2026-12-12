@@ -77,3 +77,48 @@ describe("book", () => {
     await expect(service.book(USER, EVENT_ID, { tickets: 2 })).rejects.toThrow("connection reset");
   });
 });
+
+describe("cancel", () => {
+  const BOOKING_ID = "b3c9d0a1-77e2-4f18-9c33-2a5f8e1d4b66";
+
+  it("cancels the caller's booking and returns it", async () => {
+    const { bookings, service } = setup();
+    bookings.cancelResult = {
+      ...bookings.cancelResult!,
+      status: "cancelled",
+      cancelledAt: NOW.now(),
+    };
+
+    const booking = await service.cancel(USER, BOOKING_ID);
+
+    expect(booking).toMatchObject({ status: "cancelled" });
+    expect(bookings.cancelCalls).toEqual([
+      { bookingId: BOOKING_ID, userId: "user-1", now: NOW.now() },
+    ]);
+  });
+
+  it("answers 409 NOT_CANCELLABLE when the statement matched nothing", async () => {
+    const { bookings, service } = setup();
+    bookings.cancelResult = null;
+
+    const error = await rejection(service.cancel(USER, BOOKING_ID));
+
+    expect(error).toMatchObject({ code: "NOT_CANCELLABLE", status: 409 });
+  });
+
+  it("answers the same 409 for an id that cannot be a booking", async () => {
+    const { bookings, service } = setup();
+
+    const error = await rejection(service.cancel(USER, "not-a-uuid"));
+
+    expect(error.code).toBe("NOT_CANCELLABLE");
+    expect(bookings.cancelCalls).toHaveLength(0);
+  });
+
+  it("does not disguise an unexpected repository failure", async () => {
+    const { bookings, service } = setup();
+    bookings.cancel = () => Promise.reject(new Error("connection reset"));
+
+    await expect(service.cancel(USER, BOOKING_ID)).rejects.toThrow("connection reset");
+  });
+});
