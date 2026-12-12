@@ -9,7 +9,7 @@ import { DashboardSkeleton } from "../features/dashboard/DashboardSkeleton";
 import { DashboardEmptyState, DashboardErrorState } from "../features/dashboard/DashboardStates";
 import { EventCard } from "../features/dashboard/EventCard";
 import { EventFilters } from "../features/dashboard/EventFilters";
-import { Pagination } from "../features/dashboard/Pagination";
+import { Pagination } from "../components/Pagination";
 import { toApiFilters } from "../features/dashboard/filters";
 import { useDashboardFilters } from "../features/dashboard/useDashboardFilters";
 
@@ -83,14 +83,18 @@ export function DashboardPage() {
             ))}
           </ul>
 
-          <Pagination
-            page={eventsQuery.data.meta.page}
-            pageSize={eventsQuery.data.meta.pageSize}
-            total={eventsQuery.data.meta.total}
-            onPrev={() => setPage(eventsQuery.data.meta.page - 1)}
-            onNext={() => setPage(eventsQuery.data.meta.page + 1)}
-            onPageSizeChange={setPageSize}
-          />
+          <div className="mt-6 border-t border-line pt-4">
+            <Pagination
+              page={eventsQuery.data.meta.page}
+              pageSize={eventsQuery.data.meta.pageSize}
+              total={eventsQuery.data.meta.total}
+              noun="event"
+              pageSizeLabel="Page size"
+              ariaLabel="Events pagination"
+              onPageChange={(next) => setPage(next)}
+              onPageSizeChange={setPageSize}
+            />
+          </div>
         </>
       )}
 
