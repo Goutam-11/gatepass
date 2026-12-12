@@ -15,7 +15,12 @@ export function useCancelBooking() {
   const [rowError, setRowError] = useState<RowError | null>(null);
 
   const refetch = useCallback(
-    () => queryClient.invalidateQueries({ queryKey: bookingKeys.all }),
+    () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: bookingKeys.all }),
+        // A cancellation restores seats; the organizer console must see that.
+        queryClient.invalidateQueries({ queryKey: ["my-events"] }),
+      ]),
     [queryClient],
   );
 

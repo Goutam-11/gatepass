@@ -53,6 +53,8 @@ export function BookingModal({ event, onClose, book }: BookingModalProps) {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["events"] }),
         queryClient.invalidateQueries({ queryKey: ["bookings"] }),
+        // The organizer console shows the same seat counters; a booking moves them.
+        queryClient.invalidateQueries({ queryKey: ["my-events"] }),
       ]);
       setBooking(created);
     } catch (failure) {
