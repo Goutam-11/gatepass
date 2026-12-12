@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { eventsApi } from "../../api/gateway";
 import type { EventDto } from "../../api/types";
@@ -38,6 +38,14 @@ export function OrganizerEventList() {
     queryKey: MY_EVENTS_QUERY_KEY,
     queryFn: () => eventsApi.mine({ pageSize: PAGE_SIZE }),
   });
+
+  // A new action starts with a clean slate: the last write's confirmation must
+  // not sit above a dialog the organizer is currently working in.
+  useEffect(() => {
+    if (dialog !== null) {
+      setFeedback(null);
+    }
+  }, [dialog]);
 
   /** Close the dialog and say what the write did, in the console's one voice. */
   function finish(verb: string): (code: string) => void {
