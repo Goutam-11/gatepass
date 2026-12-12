@@ -1,3 +1,4 @@
+import type { Category } from "../generated/prisma/enums.js";
 import type { Actor } from "../lib/actor.js";
 import type { Clock } from "../lib/clock.js";
 import type { PageRequest, PageWindow } from "../lib/pagination.js";
@@ -24,6 +25,8 @@ export type BookingEvent = {
   code: string;
   name: string;
   venue: string;
+  /** The chip's colour and the calendar legend read this, never a guess. */
+  category: Category;
   startsAt: Date;
   imageUrl: string | null;
 };

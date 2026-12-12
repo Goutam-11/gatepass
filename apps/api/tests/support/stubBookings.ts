@@ -23,6 +23,7 @@ export const SAMPLE_WITH_EVENT: BookingWithEvent = {
     code: "GP-NEON-NIGHTS",
     name: "Neon Nights: Synthwave Live",
     venue: "Jawahar Kala Kendra, Jaipur",
+    category: "concert",
     startsAt: new Date("2027-02-14T13:30:00.000Z"),
     imageUrl: null,
   },
