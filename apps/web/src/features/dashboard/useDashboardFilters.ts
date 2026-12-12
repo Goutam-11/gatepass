@@ -15,6 +15,8 @@ export type DashboardFilterControls = {
   applyFilter(patch: Partial<FilterState>): void;
   applyPriceBand(band: PriceBand): void;
   clearFilters(): void;
+  setPage(page: number): void;
+  setPageSize(pageSize: number): void;
 };
 
 /**
@@ -75,6 +77,15 @@ export function useDashboardFilters(): DashboardFilterControls {
     setSearchParams(toSearchParams(clearedFilters(filters)));
   }
 
+  /** Paging never touches the filters; a size change starts a fresh window at page 1. */
+  function setPage(page: number): void {
+    setSearchParams(toSearchParams({ ...filters, page: Math.max(1, Math.trunc(page)) }));
+  }
+
+  function setPageSize(pageSize: number): void {
+    setSearchParams(toSearchParams({ ...filters, page: 1, pageSize }));
+  }
+
   return {
     filters,
     qInput,
@@ -84,5 +95,7 @@ export function useDashboardFilters(): DashboardFilterControls {
     applyFilter,
     applyPriceBand,
     clearFilters,
+    setPage,
+    setPageSize,
   };
 }

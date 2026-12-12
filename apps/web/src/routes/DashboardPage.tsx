@@ -9,6 +9,7 @@ import { DashboardSkeleton } from "../features/dashboard/DashboardSkeleton";
 import { DashboardEmptyState, DashboardErrorState } from "../features/dashboard/DashboardStates";
 import { EventCard } from "../features/dashboard/EventCard";
 import { EventFilters } from "../features/dashboard/EventFilters";
+import { Pagination } from "../features/dashboard/Pagination";
 import { toApiFilters } from "../features/dashboard/filters";
 import { useDashboardFilters } from "../features/dashboard/useDashboardFilters";
 
@@ -22,6 +23,8 @@ export function DashboardPage() {
     applyFilter,
     applyPriceBand,
     clearFilters,
+    setPage,
+    setPageSize,
   } = useDashboardFilters();
   const { session } = useAuth();
   const navigate = useNavigate();
@@ -71,13 +74,24 @@ export function DashboardPage() {
       ) : eventsQuery.data.data.length === 0 ? (
         <DashboardEmptyState onClear={clearFilters} />
       ) : (
-        <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {eventsQuery.data.data.map((event) => (
-            <li key={event.id}>
-              <EventCard event={event} onBook={handleBook} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {eventsQuery.data.data.map((event) => (
+              <li key={event.id}>
+                <EventCard event={event} onBook={handleBook} />
+              </li>
+            ))}
+          </ul>
+
+          <Pagination
+            page={eventsQuery.data.meta.page}
+            pageSize={eventsQuery.data.meta.pageSize}
+            total={eventsQuery.data.meta.total}
+            onPrev={() => setPage(eventsQuery.data.meta.page - 1)}
+            onNext={() => setPage(eventsQuery.data.meta.page + 1)}
+            onPageSizeChange={setPageSize}
+          />
+        </>
       )}
 
       {bookingEvent !== null ? (
