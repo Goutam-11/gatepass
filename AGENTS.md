@@ -19,6 +19,8 @@ Public repo: `https://github.com/Goutam-11/gatepass` · Deployed API: `https://g
 | 8 SPA rest (organizer console, shared pagination) | **done** (120 web tests + 323 API = 443 total) |
 | 9 Design pass, a11y, README, screenshots, prompts | next |
 
+Phase 9 starts from [`docs/HANDOFF.md`](docs/HANDOFF.md); the owner supplies the visual reference and the requirements at the start of that session, and the design pass owns `DESIGN.md` (D22).
+
 ## Stack
 
 - **API**: Express 5 on Cloudflare Workers via the `node:http` bridge (`createServer` + `httpServerHandler` from `cloudflare:node`). Entry `apps/api/src/worker.ts`; `app.ts` is platform-free (`createApp(config)`) with Node and Vercel adapters alongside.
