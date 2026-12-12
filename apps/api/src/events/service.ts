@@ -1,4 +1,5 @@
 import { DomainError } from "../lib/errors.js";
+import { isUuid } from "../lib/uuid.js";
 import {
   DuplicateEventCodeError,
   type Actor,
@@ -72,6 +73,14 @@ export function createEventService({ events, clock }: EventServiceDeps): EventSe
     },
 
     async get(id) {
+      // A path parameter that is not a uuid reaches Postgres as a `uuid`
+      // parameter and the driver raises a cast error before findById can return
+      // null — a 500 for a request whose answer is plainly "no such event". The
+      // shape is refused before the store, so the 404 stays the domain answer.
+      if (!isUuid(id)) {
+        throw noSuchEvent();
+      }
+
       // No clock, no ownership, no filter: reading one event is the public
       // catalogue's by-id lookup, so a past or sold-out row is still readable.
       const event = await events.findById(id);

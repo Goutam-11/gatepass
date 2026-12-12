@@ -41,7 +41,7 @@ Built for the **Incubyte Software Craftsperson Apprentice assessment** (`Event T
 | D29 | Rate limiting | Fixed window counted in **Postgres** (`rate_limit_windows`, single atomic upsert) behind a `RateLimiter` port: register `5/60 s` per IP, login `10/60 s` per IP. Was the Cloudflare binding, which counts per location and so cannot express a global budget; the adapter is kept, unwired |
 | D30 | Event photography | Organizer supplies `imageUrl` (https, ≤ 2048 chars); cards render it `object-cover` with a deterministic category-coloured placeholder when absent or broken. No upload pipeline in v1 |
 | D31 | Event deletion | An event with **any** booking (confirmed or cancelled) cannot be deleted: `409 EVENT_HAS_BOOKINGS`. Enforced by the schema: `bookings_event_id_fkey` is `ON DELETE RESTRICT`, so the database refuses the delete and the adapter translates the refusal (`23001`, `23503`, `P2003`, `P2014`). A concurrent booking can never be cascaded away, because the constraint sees committed rows that a statement snapshot cannot |
-| D32 | Single event read | Public `GET /api/events/:id` → one event or the resource's shared `404 NOT_FOUND` ("No such event."), past and sold-out events included; exists so the event page does not have to page the catalogue. No new error code: PUT and DELETE already pin `NOT_FOUND` for a missing event. Registered after `/search` and `/mine` so the `:id` parameter cannot shadow them |
+| D32 | Single event read | Public `GET /api/events/:id` → one event or the resource's shared `404 NOT_FOUND` ("No such event."), past and sold-out events included; exists so the event page does not have to page the catalogue. No new error code: PUT and DELETE already pin `NOT_FOUND` for a missing event. Registered after `/search` and `/mine` so the `:id` parameter cannot shadow them. Amended (Phase 9 follow-up): an id that is not a uuid shape is the same 404 refused before the query, because a non-uuid reaches Postgres as a `uuid` cast error and becomes a 500; `PUT`, `DELETE` and `add-seats` still answer a malformed id with that 500 — a known, pre-existing gap outside this phase's remit |
 
 ---
 
@@ -319,7 +319,7 @@ one statement: mark cancelled where `id = $1 AND user_id = $2 AND status = 'conf
 **5.10 My bookings** `GET /api/bookings/me` (auth) — the caller's bookings, newest first (`bookedAt desc, id asc`), each carrying its event (`code`, `name`, `venue`, `startsAt`, `imageUrl`) from one include; the same `{ data, meta }` envelope and page reader as the event lists (D28). Organizer view: `GET /api/events/mine`.
 
 **5.11 Read one event** `GET /api/events/:id` (public)
-one primary-key read (`events.findById`) → `200` with the event row, or `404 NOT_FOUND` ("No such event.") when absent. No ownership, no clock and no upcoming filter: a past or sold-out event is still readable, and the endpoint exists so the event page does not have to page the catalogue (D32). Registered after `/search` and `/mine`, so the `:id` parameter cannot shadow those literal paths.
+one primary-key read (`events.findById`) → `200` with the event row, or `404 NOT_FOUND` ("No such event.") when absent — and the same `404` without a query for an id that is not a uuid shape (D32). No ownership, no clock and no upcoming filter: a past or sold-out event is still readable, and the endpoint exists so the event page does not have to page the catalogue (D32). Registered after `/search` and `/mine`, so the `:id` parameter cannot shadow those literal paths.
 
 ---
 
