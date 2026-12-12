@@ -19,6 +19,7 @@ import { DialogShell } from "./DialogShell";
 import { Field } from "./Field";
 import { istLocalToUtc, utcToIstLocal } from "./istDateTime";
 import { CATEGORY_CHOICES } from "./options";
+import { firstInvalidControl, requiredFieldFailures } from "./requiredFields";
 import { invalidateEventLists } from "./queries";
 
 type EditDraft = {
@@ -67,7 +68,7 @@ export function toUpdateInput(draft: EditDraft): EditPayload {
     name: draft.name.trim(),
     venue: draft.venue.trim(),
     category: draft.category,
-    startsAt: istLocalToUtc(draft.startsAt),
+    startsAt: draft.startsAt === "" ? "" : istLocalToUtc(draft.startsAt),
     pricePaise: Math.round(Number(draft.price) * 100),
     imageUrl: draft.imageUrl.trim() || null,
   };
@@ -136,6 +137,27 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
   async function onSubmit(submitEvent: FormEvent<HTMLFormElement>): Promise<void> {
     submitEvent.preventDefault();
     setError(null);
+
+    // A cleared start date cannot be saved, and the form knows it already.
+    // Hand it to the same `fieldErrors` slot the API's `fields` use, focus the
+    // control, and save the round trip.
+    const failures = requiredFieldFailures({
+      startsAt: draft.startsAt,
+      price: draft.price,
+    });
+
+    if (Object.keys(failures).length > 0) {
+      setFieldErrors(failures);
+      const id = firstInvalidControl(failures, {
+        startsAt: "edit-starts-at",
+        pricePaise: "edit-price",
+      });
+      if (id !== null) {
+        document.getElementById(id)?.focus();
+      }
+      return;
+    }
+
     setFieldErrors({});
     setPending(true);
 

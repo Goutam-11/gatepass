@@ -8,6 +8,7 @@ import { SelectField } from "../../components/SelectField";
 import { Field } from "./Field";
 import { istLocalToUtc } from "./istDateTime";
 import { CATEGORY_CHOICES } from "./options";
+import { firstInvalidControl, requiredFieldFailures } from "./requiredFields";
 import { invalidateEventLists } from "./queries";
 
 type Draft = {
@@ -103,9 +104,32 @@ export function CreateEventForm() {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    setPending(true);
     setError(null);
     setCreatedCode(null);
+
+    // The form knows these before the wire does: an unpicked start (the picker
+    // has no native `required`) or an empty number a browser skipped. Report
+    // them under the field, focus the first, and never leave the tab.
+    const failures = requiredFieldFailures({
+      startsAt: draft.startsAt,
+      price: draft.price,
+      seatsTotal: draft.seatsTotal,
+    });
+
+    if (Object.keys(failures).length > 0) {
+      setFieldErrors(failures);
+      const id = firstInvalidControl(failures, {
+        startsAt: "event-starts-at",
+        pricePaise: "event-price",
+        seatsTotal: "event-seats",
+      });
+      if (id !== null) {
+        document.getElementById(id)?.focus();
+      }
+      return;
+    }
+
+    setPending(true);
     setFieldErrors({});
 
     try {

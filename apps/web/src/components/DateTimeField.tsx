@@ -158,6 +158,12 @@ export function DateTimeField({
     onChange(`${day ?? todayKey()}T${hour ?? "00"}:${nextMinute}`);
   }
 
+  /** Empty the field, the same way the date filter's Clear does. */
+  function clear(): void {
+    onChange("");
+    close(true);
+  }
+
   function handleKeyDown(event: ReactKeyboardEvent<HTMLDivElement>): void {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -210,6 +216,12 @@ export function DateTimeField({
             onMonthChange={setMonth}
             onPick={chooseDay}
           />
+
+          <div className="mt-2 border-t border-line pt-2 text-right">
+            <button type="button" className="btn btn-quiet btn-xs" onClick={clear}>
+              Clear
+            </button>
+          </div>
 
           <div className="mt-2 flex gap-2 border-t border-line pt-2">
             <div className="flex-1">
