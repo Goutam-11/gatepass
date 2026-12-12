@@ -1,7 +1,6 @@
-import { useState } from "react";
 import type { EventDto } from "../../api/types";
 import { formatINR, formatIST, formatISTDay, isStarted } from "../../lib/format";
-import { placeholderClass, placeholderLabel } from "../../lib/placeholder";
+import { EventImage } from "./EventImage";
 
 export type EventCardProps = {
   event: EventDto;
@@ -49,33 +48,6 @@ export function EventCard({ event, onBook }: EventCardProps) {
         </button>
       </div>
     </article>
-  );
-}
-
-/** D30: the placeholder fills the same 16:9 box, so a broken image never shifts the grid. */
-function EventImage({ event }: { event: EventDto }) {
-  const [broken, setBroken] = useState(false);
-  const showImage = event.imageUrl !== null && !broken;
-
-  return (
-    <div className="relative aspect-video w-full overflow-hidden bg-surface">
-      {showImage ? (
-        <img
-          src={event.imageUrl ?? ""}
-          alt=""
-          onError={() => setBroken(true)}
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-      ) : (
-        <div
-          className={`absolute inset-0 flex items-center justify-center ${placeholderClass(event.category)}`}
-        >
-          <span className="text-xs font-semibold tracking-[0.3em] text-white/90 uppercase">
-            {placeholderLabel(event.category)}
-          </span>
-        </div>
-      )}
-    </div>
   );
 }
 
