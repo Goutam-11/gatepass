@@ -223,8 +223,8 @@ describe("createEventRepository().remove", () => {
     await expect(createEventRepository(prisma).remove("event-1")).resolves.toBe(false);
   });
 
-  it.each([["23503"], ["P2003"]])(
-    "reports false when the foreign key refuses the delete (%s)",
+  it.each([["23503"], ["P2003"], ["P2014"]])(
+    "reports false when the database refuses the delete (%s)",
     async (code) => {
       const prisma = {
         event: {
