@@ -2,8 +2,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { eventsApi } from "../../api/gateway";
 import type { BookingDto, EventDto } from "../../api/types";
-import { formatIST, isStarted } from "../../lib/format";
+import { formatIST } from "../../lib/format";
 import { describeBookingFailure } from "./bookingErrors";
+import { bookingGate } from "./bookingRules";
 import { BookingSummary } from "./BookingSummary";
 import { BookingSuccess } from "./BookingSuccess";
 import { TicketStepper } from "./TicketStepper";
@@ -30,17 +31,8 @@ export function BookingModal({ event, onClose, book }: BookingModalProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // The server's per-request cap is 10; the seats left may be tighter. Both
-  // ceilings are surfaced on the plus button rather than in a later 409.
-  const maxTickets = Math.min(10, event.seatsAvailable);
-  // Sold out wins over started: the seats, not the clock, is why the last
-  // customer cannot act, and D15 asks for a reason, never a silent failure.
-  const closedLabel =
-    event.seatsAvailable === 0
-      ? "Sold out"
-      : isStarted(event.startsAt)
-        ? "Booking closed"
-        : null;
+  // Both ceilings and the closed reason are server rules, derived in one place.
+  const { maxTickets, closedLabel } = bookingGate(event);
 
   useEffect(() => {
     dialogRef.current?.focus();
