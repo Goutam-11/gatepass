@@ -60,7 +60,10 @@ describe("DashboardHero — the typed city", () => {
       }),
     ).toBe(title);
 
-    advance(2000);
+    // One act per character: each tick has to commit before the next is scheduled.
+    for (let step = 0; step < 5; step += 1) {
+      advance(70);
+    }
     expect(slot).toHaveTextContent("Jaipur");
   });
 

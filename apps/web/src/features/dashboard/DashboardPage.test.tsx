@@ -266,7 +266,9 @@ describe("Dashboard — the hero sells the platform, not the catalogue", () => {
 
     renderDashboard();
 
-    const title = screen.getByRole("heading", {
+    // The city comes from the catalogue query, so the headline settles a beat
+    // after the hero mounts.
+    const title = await screen.findByRole("heading", {
       level: 1,
       name: "Find your next night out in Jaipur.",
     });
@@ -337,7 +339,7 @@ describe("Dashboard — the city, as data", () => {
     renderDashboard();
 
     expect(
-      screen.getByRole("heading", {
+      await screen.findByRole("heading", {
         level: 1,
         name: "Find your next night out in Udaipur.",
       }),
