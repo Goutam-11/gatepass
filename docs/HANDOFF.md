@@ -8,14 +8,14 @@ Everything below is what a fresh agent needs. `AGENTS.md` at the repo root is th
 | --- | --- |
 | Repo | `~/personal-projects/incubyte-assignment/gatepass` → `github.com/Goutam-11/gatepass` (public, 138 commits) |
 | Deployed API | `https://gatepass.goutamkumar-sharmq.workers.dev` |
-| Tests | **318 passing**, 26 files · `tsc --noEmit` clean |
+| Tests | **323 passing**, 26 files · `tsc --noEmit` clean |
 | Done | Phases 0–6: foundation, platform spike, domain rules, schema + migration, auth, rate limiting, events, bookings (booking, cancellation, `/me`, event-delete rule; verifier pass included) |
 | Next | **Phase 7 — SPA core: router, auth shell, dashboard, URL-synced filters, booking modal** |
 | Bruno | `gatepass-api/` covers health, auth, events and bookings (68 requests, 193 tests, PASS; one booked fixture left per run by design) |
 
 Open items carried forward:
 
-- **FK `RESTRICT` for `bookings_event_id_fkey`** — the top item. `DELETE /api/events/:id` refuses an event with any booking, but the `NOT EXISTS` is evaluated against the statement snapshot; a booking committed after that snapshot but before the delete's row lock would be invisible and the existing `ON DELETE CASCADE` would remove it. Fix: migrate the FK to `RESTRICT` and map SQLSTATE `23503` → `409 EVENT_HAS_BOOKINGS`. The CLI cannot apply migrations from this machine (Neon DNS is broken locally); the Phase 3 hand-ledger route is the fallback.
+- **The delete-vs-book race was closed on 2026-12-12**, after the Phase 6 record was first written: `bookings_event_id_fkey` is `ON DELETE RESTRICT` (migration `20261212091500_bookings_restrict`, applied with `prisma migrate deploy` once Neon DNS worked again), and the adapter translates the refusal — which is SQLSTATE `23001`, not the documented `23503`. A six-round book-and-delete-at-once harness lost zero bookings. Nothing to carry forward.
 - **Seed script (D19)** not written: one admin, one organizer, six demo events. The live catalogue holds **15 fixtures** (4 from Phase 5, 7 from the verifier, 4 from probes/collection). A booked event cannot be deleted, so runs accumulate; Phase 7 screenshots need the seed first.
 - **Integration tests in CI** not wired: `test` branch `br-restless-feather-bijfnvzm` exists and is empty by design. The parallel-booking race is the first spec that belongs there.
 - **Neon password rotation is deferred** by the owner. The Worker still authenticates with a credential that was exposed in an earlier session transcript. Rotation = console → Roles → `neondb_owner` → Reset password → update `apps/api/.env` → `wrangler secret put DATABASE_URL`.

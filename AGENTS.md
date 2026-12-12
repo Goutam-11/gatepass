@@ -14,7 +14,7 @@ Public repo: `https://github.com/Goutam-11/gatepass` · Deployed API: `https://g
 | --- | --- |
 | 0 Foundation, 1 platform spike, 2 domain, 3 schema, 4 auth, 4b rate limiting | **done** |
 | 5 Events CRUD + ownership + search + pagination | **done** |
-| 6 Bookings (atomic seat CTE, event-delete rule) | **done** (318 tests total) |
+| 6 Bookings (atomic seat CTE, event-delete rule) | **done** (323 tests total) |
 | 7 SPA core | next |
 | 8–9 SPA rest, design pass, submission artifacts | planned |
 
@@ -55,7 +55,7 @@ cd gatepass-api && npm_config_cache="$PWD/../.npm-cache" npx --yes @usebruno/cli
 - `$HOME` is read-only: npm needs `--cache "$PWD/.npm-cache"`, wrangler needs `XDG_CONFIG_HOME="$PWD/.wrangler-home"`.
 - `apps/api/.env` (gitignored) holds `DATABASE_URL` (pooled), `DIRECT_URL` (unpooled, migrations only) and `JWT_SECRET`. `.dev.vars` mirrors the first and third for `wrangler dev`. **Never read, print or commit these.**
 - Worker secrets are set with `wrangler secret put DATABASE_URL` / `JWT_SECRET`.
-- DNS for `*.aws.neon.tech` is unreliable on this machine: it was fixed once with `resolvectl dns wlp2s0 1.1.1.1 8.8.8.8`, then failed again (Phase 6, `scripts/db-probe.mjs` → `fetch failed`). So `prisma migrate` cannot be relied on locally; the fallback is the Neon MCP (`prepare` → verify → `complete`) **with the `_prisma_migrations` ledger row written by hand**, or the change waits for CI. If `migrate` reports `P1001` or `fetch failed`, check DNS before suspecting the database.
+- DNS for `*.aws.neon.tech` comes and goes on this machine: fixed once with `resolvectl dns wlp2s0 1.1.1.1 8.8.8.8`, broken again on 2026-12-12 morning, working by the afternoon when `prisma migrate deploy` applied Phase 6's migration normally. **Probe first** (`node scripts/db-probe.mjs`): if it answers, use the CLI and let it write the ledger; if it fails, the fallback is the Neon MCP (`prepare` → verify → `complete`) **with the `_prisma_migrations` row written by hand**, or the change waits for CI. If `migrate` reports `P1001` or `fetch failed`, check DNS before suspecting the database.
 
 ## Conventions
 
@@ -73,6 +73,7 @@ cd gatepass-api && npm_config_cache="$PWD/../.npm-cache" npx --yes @usebruno/cli
 | --- | --- |
 | `workerd` caps PBKDF2 at **100 000** iterations | 600 000 throws `NotSupportedError` only at runtime, never in Node |
 | Prisma unique violations arrive as SQLSTATE **`23505`**, not `P2002`; `instanceof` dies in bundling | Match `error.code` structurally, accept both |
+| Postgres `ON DELETE RESTRICT` raises SQLSTATE **`23001` (restrict_violation)**, not `23503` (foreign_key_violation, which is what `NO ACTION` raises) | The event delete matches `23001`, `23503`, `P2003`, `P2014`; the 500 log now prints `code` and `meta` so the next driver surprise costs one request, not two deploys |
 | Neon HTTP adapter has **no interactive transactions** | Every atomic write is one statement (CTE): `UPDATE ... RETURNING` + `INSERT ... SELECT` |
 | Cloudflare Rate Limiting binding counts **per location** | Cannot be a global budget; rate limiting is counted in Postgres (`rate_limit_windows`) |
 | Batch-insert/query latency depends on **colo placement** | `placement.mode: "smart"` in `wrangler.jsonc`; `/api/health` reports `ms`, `steps`, `colo` |
