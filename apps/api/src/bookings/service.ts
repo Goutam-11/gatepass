@@ -1,4 +1,5 @@
 import { DomainError } from "../lib/errors.js";
+import { clampPage, pageWindow } from "../lib/pagination.js";
 import { isUuid } from "../lib/uuid.js";
 import { assertBookRequest, parseBookingQuery } from "./validation.js";
 import type { BookingService, BookingServiceDeps } from "./types.js";
@@ -39,7 +40,13 @@ export function createBookingService({ bookings, clock }: BookingServiceDeps): B
       return cancelled;
     },
 
-    mine: notImplemented,
+    async mine(actor, query) {
+      const total = await bookings.countByUser(actor.id);
+      const page = clampPage(parseBookingQuery(query), total);
+      const data = await bookings.pageByUser(actor.id, pageWindow(page));
+
+      return { data, meta: { ...page, total } };
+    },
   };
 }
 
