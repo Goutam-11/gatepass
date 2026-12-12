@@ -238,6 +238,68 @@ describe("BookingsPage — the month grid", () => {
     expect(within(legend).queryByText("Conference")).not.toBeInTheDocument();
   });
 
+  it("caps a busy day at two chips and counts the rest", async () => {
+    // The owner's real day: one confirmed and two cancelled Neon Nights on 14 Feb.
+    const first = bookingIn(
+      "bkg_one",
+      "GP-NEON-NIGHTS",
+      "Neon Nights: Synthwave Live",
+      "2027-02-14T04:30:00.000Z",
+    );
+    const second = bookingIn(
+      "bkg_two",
+      "GP-NEON-NIGHTS",
+      "Neon Nights: Synthwave Live",
+      "2027-02-14T10:30:00.000Z",
+      { status: "cancelled", cancelledAt: "2026-12-12T06:30:00.000Z" },
+    );
+    const third = bookingIn(
+      "bkg_three",
+      "GP-NEON-NIGHTS",
+      "Neon Nights: Synthwave Live",
+      "2027-02-14T13:30:00.000Z",
+      { status: "cancelled", cancelledAt: "2026-12-12T07:30:00.000Z" },
+    );
+    mine.mockResolvedValue(pageOf([first, second, third]));
+
+    renderPage();
+
+    expect(await screen.findByRole("button", { name: chipName(first) })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: chipName(second) })).toHaveClass(
+      "cal-chip-cancelled",
+    );
+    // The third chip is not drawn; its count is, with the day spelled out.
+    expect(screen.queryByRole("button", { name: chipName(third) })).not.toBeInTheDocument();
+    const more = screen.getByRole("button", { name: "1 more booking on 14 February" });
+    expect(more).toHaveTextContent("+1 more");
+  });
+
+  it("opens the hidden bookings in List mode from the +N more control", async () => {
+    const user = userEvent.setup();
+    const bookings = [
+      bookingIn("bkg_a", "GP-NEON-NIGHTS", "Neon Nights: Synthwave Live", "2027-02-14T04:30:00.000Z"),
+      bookingIn("bkg_b", "GP-NEON-NIGHTS", "Neon Nights: Synthwave Live", "2027-02-14T07:30:00.000Z"),
+      bookingIn("bkg_c", "GP-NEON-NIGHTS", "Neon Nights: Synthwave Live", "2027-02-14T10:30:00.000Z"),
+      bookingIn("bkg_d", "GP-NEON-NIGHTS", "Neon Nights: Synthwave Live", "2027-02-14T13:30:00.000Z"),
+    ];
+    mine.mockResolvedValue(pageOf(bookings));
+
+    renderPage();
+
+    const more = await screen.findByRole("button", {
+      name: "2 more bookings on 14 February",
+    });
+    expect(more).toHaveTextContent("+2 more");
+
+    // Keyboard reachable: focus it and press Enter, not a pointer click.
+    more.focus();
+    expect(more).toHaveFocus();
+    await user.keyboard("{Enter}");
+
+    expect(screen.getByRole("button", { name: "List" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getAllByTestId("booking-row")).toHaveLength(4);
+  });
+
   it("rings today's cell", async () => {
     const now = new Date().toISOString();
     const today = bookingIn("bkg_today", "GP-TODAY", "Today Show", now, {
