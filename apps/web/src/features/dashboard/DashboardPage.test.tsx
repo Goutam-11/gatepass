@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -74,6 +74,38 @@ describe("Dashboard — the URL is the source of truth for filters", () => {
     await user.type(screen.getByPlaceholderText("Search events, venues…"), "neon");
 
     await waitFor(() => expect(currentLocation()).toBe("/?q=neon"), { timeout: 1500 });
+  });
+
+  it("keeps the typed word in the field while the debounce settles", async () => {
+    // user-event needs the clock to keep ticking under fake timers; the debounce
+    // is still advanced by hand, so the burst below is deterministic.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ delay: null });
+      renderDashboard();
+      await act(async () => {});
+
+      const input = screen.getByPlaceholderText("Search events, venues…");
+      await user.type(input, "n");
+      expect(input).toHaveValue("n");
+      await user.type(input, "e");
+      expect(input).toHaveValue("ne");
+      await user.type(input, "o");
+      expect(input).toHaveValue("neo");
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+
+      // The field never flickers back to the stale URL value, and the burst is
+      // one URL write and one list request — not one per keystroke.
+      expect(input).toHaveValue("neo");
+      expect(currentLocation()).toBe("/?q=neo");
+      expect(listMock).toHaveBeenCalledTimes(2);
+      expect(listMock.mock.calls.filter(([applied]) => applied.q === "neo")).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("restores q, page and pageSize from the URL on mount", async () => {
