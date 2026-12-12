@@ -10,12 +10,13 @@ function ticketCopy(tickets: number): string {
 
 export type BookingRowProps = {
   booking: BookingWithEvent;
-  /** Wired to POST /api/bookings/:id/cancel in the next behaviour. */
-  onCancel?: () => void;
+  onCancel?: (() => void) | undefined;
+  cancelling?: boolean;
+  error?: string | null;
 };
 
 /** §7.3: one row — event, code chip, IST start and venue, seats, total, status, action. */
-export function BookingRow({ booking, onCancel }: BookingRowProps) {
+export function BookingRow({ booking, onCancel, cancelling, error }: BookingRowProps) {
   // The wire type says the event is always included; a deleted or half-read row
   // must still paint instead of throwing (§7.5 "Deleted event").
   const event: BookingEvent | null = booking.event ?? null;
@@ -52,7 +53,13 @@ export function BookingRow({ booking, onCancel }: BookingRowProps) {
       </div>
 
       <div className="shrink-0 text-sm sm:text-right">
-        <BookingAction booking={booking} event={event} onCancel={onCancel} />
+        <BookingAction
+          booking={booking}
+          event={event}
+          onCancel={onCancel}
+          cancelling={cancelling}
+          error={error}
+        />
       </div>
     </li>
   );

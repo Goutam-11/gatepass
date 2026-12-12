@@ -5,8 +5,11 @@ import { startsInLabel } from "./startsInLabel";
 export type BookingActionProps = {
   booking: BookingWithEvent;
   event: BookingEvent | null;
-  /** Wired to POST /api/bookings/:id/cancel in the next behaviour. */
   onCancel?: (() => void) | undefined;
+  /** Only this row's request disables only this row's button. */
+  cancelling?: boolean | undefined;
+  /** Inline failure copy owned by the page; never the server's prose. */
+  error?: string | null | undefined;
 };
 
 /**
@@ -14,7 +17,13 @@ export type BookingActionProps = {
  * confirmed booking on a future event offers Cancel, and the countdown is a
  * label, not a permission.
  */
-export function BookingAction({ booking, event, onCancel }: BookingActionProps) {
+export function BookingAction({
+  booking,
+  event,
+  onCancel,
+  cancelling = false,
+  error = null,
+}: BookingActionProps) {
   if (booking.status === "cancelled") {
     return (
       <p className="text-muted">
@@ -40,11 +49,17 @@ export function BookingAction({ booking, event, onCancel }: BookingActionProps) 
       <button
         type="button"
         onClick={onCancel}
+        disabled={cancelling}
         className="btn bg-ink px-3 py-1.5 text-white hover:bg-ink/85"
       >
         Cancel
       </button>
       {startsIn === null ? null : <p className="mt-1 text-xs text-muted">{startsIn}</p>}
+      {error === null ? null : (
+        <p role="alert" className="mt-2 text-xs text-danger">
+          {error}
+        </p>
+      )}
     </>
   );
 }
