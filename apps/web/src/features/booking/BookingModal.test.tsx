@@ -104,3 +104,48 @@ describe("BookingModal — the dialog shell", () => {
     );
   });
 });
+
+describe("BookingModal — the ticket stepper", () => {
+  it("starts at one ticket and never drops below it", async () => {
+    const user = userEvent.setup();
+    renderModal();
+
+    expect(screen.getByRole("status")).toHaveTextContent(/^1$/);
+    expect(screen.getByRole("button", { name: "Decrease tickets" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Increase tickets" }));
+    expect(screen.getByRole("status")).toHaveTextContent(/^2$/);
+
+    const decrease = screen.getByRole("button", { name: "Decrease tickets" });
+    await user.click(decrease);
+    await user.click(decrease);
+    expect(screen.getByRole("status")).toHaveTextContent(/^1$/);
+    expect(decrease).toBeDisabled();
+  });
+
+  it("caps the count at the seats left when fewer than ten remain", async () => {
+    const user = userEvent.setup();
+    renderModal({ event: makeEvent({ seatsAvailable: 3 }) });
+    const increase = screen.getByRole("button", { name: "Increase tickets" });
+
+    for (let click = 0; click < 5; click += 1) {
+      await user.click(increase);
+    }
+
+    expect(screen.getByRole("status")).toHaveTextContent(/^3$/);
+    expect(increase).toBeDisabled();
+  });
+
+  it("caps the count at ten when seats are plentiful", async () => {
+    const user = userEvent.setup();
+    renderModal({ event: makeEvent({ seatsAvailable: 50 }) });
+    const increase = screen.getByRole("button", { name: "Increase tickets" });
+
+    for (let click = 0; click < 12; click += 1) {
+      await user.click(increase);
+    }
+
+    expect(screen.getByRole("status")).toHaveTextContent(/^10$/);
+    expect(increase).toBeDisabled();
+  });
+});
