@@ -239,7 +239,11 @@ describe("GET /api/bookings/me", () => {
       data: [
         expect.objectContaining({
           id: "booking-1",
-          event: expect.objectContaining({ code: "GP-NEON-NIGHTS", name: expect.any(String) }),
+          event: expect.objectContaining({
+            code: "GP-NEON-NIGHTS",
+            name: expect.any(String),
+            category: "concert",
+          }),
         }),
       ],
     });
