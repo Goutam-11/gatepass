@@ -121,151 +121,138 @@ export function CreateEventForm() {
   }
 
   return (
-    <form className="card mt-3 space-y-4 p-5" onSubmit={(event) => void onSubmit(event)}>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field
-          id="event-code"
-          label="Code"
-          hint="4–32 chars: A–Z, 0–9, -"
-          error={fieldErrors.code}
-        >
-          <input
+    <section id="new-event" className="create-card">
+      <header>
+        <h3>New event</h3>
+        <p className="text-[0.75rem] text-muted">Goes on sale the moment you publish it.</p>
+      </header>
+
+      <form onSubmit={(event) => void onSubmit(event)}>
+        <div className="form-grid">
+          <Field
             id="event-code"
-            className="field"
-            required
-            autoComplete="off"
-            value={draft.code}
-            onChange={(event) => update("code", event.target.value)}
-          />
-        </Field>
-
-        <Field id="event-name" label="Name" error={fieldErrors.name}>
-          <input
-            id="event-name"
-            className="field"
-            required
-            value={draft.name}
-            onChange={(event) => update("name", event.target.value)}
-          />
-        </Field>
-
-        <Field id="event-venue" label="Venue" error={fieldErrors.venue}>
-          <input
-            id="event-venue"
-            className="field"
-            required
-            value={draft.venue}
-            onChange={(event) => update("venue", event.target.value)}
-          />
-        </Field>
-
-        <Field
-          id="event-category"
-          label="Category"
-          error={fieldErrors.category}
-        >
-          <select
-            id="event-category"
-            className="field"
-            value={draft.category}
-            onChange={(event) => update("category", event.target.value as Category)}
+            label="Code"
+            hint="4–32 chars: A–Z, 0–9, -"
+            error={fieldErrors.code}
           >
-            {CATEGORIES.map((category) => (
-              <option key={category} value={category}>
-                {CATEGORY_LABELS[category]}
-              </option>
-            ))}
-          </select>
-        </Field>
+            <input
+              id="event-code"
+              className="field"
+              required
+              autoComplete="off"
+              value={draft.code}
+              onChange={(event) => update("code", event.target.value)}
+            />
+          </Field>
 
-        <Field
-          id="event-starts-at"
-          label="Starts at (IST)"
-          error={fieldErrors.startsAt}
-        >
-          <input
-            id="event-starts-at"
-            type="datetime-local"
-            className="field"
-            required
-            value={draft.startsAt}
-            onChange={(event) => update("startsAt", event.target.value)}
-          />
-        </Field>
+          <Field id="event-name" label="Name" error={fieldErrors.name}>
+            <input
+              id="event-name"
+              className="field"
+              required
+              value={draft.name}
+              onChange={(event) => update("name", event.target.value)}
+            />
+          </Field>
 
-        <Field
-          id="event-price"
-          label="Price per ticket (₹)"
-          error={fieldErrors.pricePaise}
-        >
-          <input
-            id="event-price"
-            type="number"
-            className="field"
-            required
-            min="0"
-            step="0.01"
-            value={draft.price}
-            onChange={(event) => update("price", event.target.value)}
-          />
-        </Field>
+          <Field id="event-venue" label="Venue" error={fieldErrors.venue}>
+            <input
+              id="event-venue"
+              className="field"
+              required
+              value={draft.venue}
+              onChange={(event) => update("venue", event.target.value)}
+            />
+          </Field>
 
-        <Field
-          id="event-seats"
-          label="Seats total"
-          error={fieldErrors.seatsTotal}
-        >
-          <input
-            id="event-seats"
-            type="number"
-            className="field"
-            required
-            min="1"
-            step="1"
-            value={draft.seatsTotal}
-            onChange={(event) => update("seatsTotal", event.target.value)}
-          />
-        </Field>
+          <Field id="event-category" label="Category" error={fieldErrors.category}>
+            <select
+              id="event-category"
+              className="field"
+              value={draft.category}
+              onChange={(event) => update("category", event.target.value as Category)}
+            >
+              {CATEGORIES.map((category) => (
+                <option key={category} value={category}>
+                  {CATEGORY_LABELS[category]}
+                </option>
+              ))}
+            </select>
+          </Field>
 
-        <Field
-          id="event-image"
-          label="Image URL (optional)"
-          error={fieldErrors.imageUrl}
-        >
-          <input
-            id="event-image"
-            type="url"
-            className="field"
-            placeholder="https://…"
-            value={draft.imageUrl}
-            onChange={(event) => update("imageUrl", event.target.value)}
-          />
-        </Field>
-      </div>
+          <Field id="event-starts-at" label="Starts at (IST)" error={fieldErrors.startsAt}>
+            <input
+              id="event-starts-at"
+              type="datetime-local"
+              className="field"
+              required
+              value={draft.startsAt}
+              onChange={(event) => update("startsAt", event.target.value)}
+            />
+          </Field>
 
-      {error !== null && (
-        <p
-          role="alert"
-          className="rounded-[var(--radius-control)] bg-danger-soft px-3 py-2 text-[0.8125rem] leading-snug text-danger"
-        >
-          {error}
-        </p>
-      )}
+          <Field id="event-price" label="Price per ticket (₹)" error={fieldErrors.pricePaise}>
+            <input
+              id="event-price"
+              type="number"
+              className="field"
+              required
+              min="0"
+              step="0.01"
+              value={draft.price}
+              onChange={(event) => update("price", event.target.value)}
+            />
+          </Field>
 
-      {createdCode !== null && (
-        <p
-          role="status"
-          className="rounded-[var(--radius-control)] bg-success-soft px-3 py-2 text-[0.8125rem] font-medium text-success"
-        >
-          Event created. {createdCode}
-        </p>
-      )}
+          <Field id="event-seats" label="Seats total" error={fieldErrors.seatsTotal}>
+            <input
+              id="event-seats"
+              type="number"
+              className="field"
+              required
+              min="1"
+              step="1"
+              value={draft.seatsTotal}
+              onChange={(event) => update("seatsTotal", event.target.value)}
+            />
+          </Field>
 
-      <div className="flex items-center gap-3 pt-1">
-        <button type="submit" className="btn btn-primary min-h-[2.75rem] px-5" disabled={pending}>
-          {pending ? "Creating event…" : "Create event"}
-        </button>
-      </div>
-    </form>
+          <Field id="event-image" label="Image URL (optional)" error={fieldErrors.imageUrl}>
+            <input
+              id="event-image"
+              type="url"
+              className="field"
+              placeholder="https://…"
+              value={draft.imageUrl}
+              onChange={(event) => update("imageUrl", event.target.value)}
+            />
+          </Field>
+        </div>
+
+        {error !== null && (
+          <p
+            role="alert"
+            className="mt-4 rounded-[var(--radius-control)] bg-danger-soft px-3 py-2 text-[0.8125rem] leading-snug text-danger"
+          >
+            {error}
+          </p>
+        )}
+
+        {createdCode !== null && (
+          <p
+            role="status"
+            className="mt-4 rounded-[var(--radius-control)] bg-success-soft px-3 py-2 text-[0.8125rem] font-medium text-success"
+          >
+            Event created. {createdCode}
+          </p>
+        )}
+
+        <div className="create-foot">
+          <button type="submit" className="btn btn-primary min-h-[2.75rem] px-5" disabled={pending}>
+            {pending ? "Creating event…" : "Create event"}
+          </button>
+        </div>
+      </form>
+    </section>
   );
 }

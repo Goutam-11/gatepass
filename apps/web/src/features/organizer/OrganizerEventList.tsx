@@ -1,13 +1,16 @@
-import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { eventsApi } from "../../api/gateway";
-import type { EventDto } from "../../api/types";
-import { CheckIcon } from "../../components/icons";
+import { useEffect, useState, type CSSProperties } from "react";
+import {
+  CATEGORIES,
+  CATEGORY_LABELS,
+  type Category,
+  type EventDto,
+} from "../../api/types";
+import { CheckIcon, ChevronDownIcon, SearchIcon } from "../../components/icons";
 import { formatINR, formatIST } from "../../lib/format";
 import { AddSeatsDialog } from "./AddSeatsDialog";
 import { DeleteEventDialog } from "./DeleteEventDialog";
 import { EditEventDialog } from "./EditEventDialog";
-import { MY_EVENTS_QUERY_KEY } from "./queries";
+import { useMyEvents } from "./queries";
 
 /** At most one dialog is open; the kind decides which body renders. */
 type ConsoleDialog =
@@ -15,27 +18,73 @@ type ConsoleDialog =
   | { kind: "add-seats"; event: EventDto }
   | { kind: "delete"; event: EventDto };
 
-/** The API caps `pageSize` at 48, so one request is the whole personal list. */
-const PAGE_SIZE = 48;
-
 /** Three rows is enough to read as "content is coming" without a layout jump. */
 const SKELETON_ROWS = [0, 1, 2];
 
-/** §7.4's table, in one place so the header and the cells cannot disagree. */
-const COLUMNS = ["Code", "Name", "Date", "Seats", "Price", "Actions"] as const;
+/**
+ * §7.4's table, in one place so the header and the cells cannot disagree. The
+ * width hints keep the six columns legible inside the scroll card instead of
+ * letting a long code or venue starve the name column on a phone.
+ */
+const COLUMNS = [
+  { label: "Code", width: "w-[10.5rem]" },
+  { label: "Name", width: "w-[19rem]" },
+  { label: "Date", width: "w-[8rem]" },
+  { label: "Seats", width: "w-[12rem]" },
+  { label: "Price", width: "w-[6rem]" },
+  { label: "Actions", width: "w-[13rem]" },
+] as const;
+
+type CategoryFilter = Category | "all";
+type StatusFilter = "all" | "on-sale" | "sold-out";
+
+/** The whole filter state of the console bar: one object, one reset. */
+type ConsoleFilters = {
+  q: string;
+  category: CategoryFilter;
+  status: StatusFilter;
+};
+
+const NO_FILTERS: ConsoleFilters = { q: "", category: "all", status: "all" };
+
+/** `"  Neon "` → `"neon"`; an empty needle is "the search adds nothing". */
+function needleOf(q: string): string {
+  return q.trim().toLowerCase();
+}
+
+/**
+ * The frame's filter is client-side: the page is already the organizer's
+ * whole list (48 is the API's cap), so narrowing it must not cost a request
+ * per keystroke. Name and code are both searchable because the table shows
+ * both, and the venue is deliberately not — the placeholder promises two
+ * fields.
+ */
+function matchesFilters(event: EventDto, filters: ConsoleFilters): boolean {
+  const needle = needleOf(filters.q);
+  const matchesText =
+    needle === "" ||
+    event.name.toLowerCase().includes(needle) ||
+    event.code.toLowerCase().includes(needle);
+  const matchesCategory = filters.category === "all" || event.category === filters.category;
+  const matchesStatus =
+    filters.status === "all" ||
+    (filters.status === "sold-out"
+      ? event.seatsAvailable === 0
+      : event.seatsAvailable > 0);
+
+  return matchesText && matchesCategory && matchesStatus;
+}
 
 /**
  * `GET /api/events/mine` (PLAN §7.4): the caller's events, past included, as
- * the console table. Each row carries the three Phase 8 actions; the dialogs
- * they open live beside this list and only one can be open at a time.
+ * frame 04's filterable table. Each row carries the three Phase 8 actions; the
+ * dialogs they open live beside this list and only one can be open at a time.
  */
 export function OrganizerEventList() {
+  const query = useMyEvents();
   const [dialog, setDialog] = useState<ConsoleDialog | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
-  const query = useQuery({
-    queryKey: MY_EVENTS_QUERY_KEY,
-    queryFn: () => eventsApi.mine({ pageSize: PAGE_SIZE }),
-  });
+  const [filters, setFilters] = useState<ConsoleFilters>(NO_FILTERS);
 
   // A new action starts with a clean slate: the last write's confirmation must
   // not sit above a dialog the organizer is currently working in.
@@ -53,58 +102,32 @@ export function OrganizerEventList() {
     };
   }
 
+  const events = query.data?.data ?? [];
+  const visible = events.filter((event) => matchesFilters(event, filters));
+
   // The confirmation of a write sits above whichever state the list is in: a
   // delete can empty the list, and the organizer still needs to be told.
   const body = query.isPending ? (
     <LoadingRows />
   ) : query.isError ? (
-    <div className="card mt-3 flex flex-col items-center gap-3 px-6 py-10 text-center">
-      <p role="alert" className="card-title text-ink">
-        Something went wrong.
-      </p>
-      <p className="max-w-sm text-[0.8125rem] text-muted">
-        Your events didn&apos;t come back. Retrying is safe — nothing was changed.
-      </p>
-      <button type="button" className="btn btn-primary btn-sm" onClick={() => void query.refetch()}>
-        Retry
-      </button>
-    </div>
-  ) : query.data.data.length === 0 ? (
-    <div className="card mt-3 flex flex-col items-center gap-2 px-6 py-12 text-center">
-      <p className="card-title text-ink">No events yet.</p>
-      <p className="text-[0.8125rem] text-muted">
-        Publish your first event above — it appears here the moment it is created.
-      </p>
-    </div>
+    <ErrorCard onRetry={() => void query.refetch()} />
+  ) : events.length === 0 ? (
+    <NoEventsYet />
   ) : (
-    <div className="mt-3 overflow-x-auto rounded-card border border-line bg-surface">
-      <table className="w-full min-w-[54rem] text-left text-[0.8125rem]">
-        <thead className="border-b border-line bg-surface-2">
-          <tr>
-            {COLUMNS.map((column) => (
-              <th
-                key={column}
-                scope="col"
-                className="eyebrow whitespace-nowrap px-4 py-2.5 text-left"
-              >
-                {column}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {query.data.data.map((event) => (
-            <EventRow
-              key={event.id}
-              event={event}
-              onEdit={() => setDialog({ kind: "edit", event })}
-              onAddSeats={() => setDialog({ kind: "add-seats", event })}
-              onDelete={() => setDialog({ kind: "delete", event })}
-            />
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <>
+      <ConsoleBar filters={filters} onChange={setFilters} />
+
+      {visible.length === 0 ? (
+        <NoMatches onClear={() => setFilters(NO_FILTERS)} />
+      ) : (
+        <EventTable
+          events={visible}
+          onEdit={(event) => setDialog({ kind: "edit", event })}
+          onAddSeats={(event) => setDialog({ kind: "add-seats", event })}
+          onDelete={(event) => setDialog({ kind: "delete", event })}
+        />
+      )}
+    </>
   );
 
   return (
@@ -148,6 +171,112 @@ export function OrganizerEventList() {
   );
 }
 
+/** Frame 04's search-and-select strip: one text field, two narrowing selects. */
+function ConsoleBar({
+  filters,
+  onChange,
+}: {
+  filters: ConsoleFilters;
+  onChange: (filters: ConsoleFilters) => void;
+}) {
+  return (
+    <div className="console-bar items-center">
+      <label className="search">
+        <SearchIcon />
+        <input
+          type="search"
+          value={filters.q}
+          onChange={(event) => onChange({ ...filters, q: event.target.value })}
+          placeholder="Find an event by name or code…"
+          aria-label="Find an event"
+        />
+      </label>
+
+      <span className="relative inline-flex">
+        <select
+          aria-label="Filter by category"
+          className="chip chip-select appearance-none pr-7"
+          value={filters.category}
+          onChange={(event) =>
+            onChange({ ...filters, category: event.target.value as CategoryFilter })
+          }
+        >
+          <option value="all">All categories</option>
+          {CATEGORIES.map((category) => (
+            <option key={category} value={category}>
+              {CATEGORY_LABELS[category]}
+            </option>
+          ))}
+        </select>
+        <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-muted" />
+      </span>
+
+      <span className="relative inline-flex">
+        <select
+          aria-label="Filter by status"
+          className="chip chip-select appearance-none pr-7"
+          value={filters.status}
+          onChange={(event) =>
+            onChange({ ...filters, status: event.target.value as StatusFilter })
+          }
+        >
+          <option value="all">All statuses</option>
+          <option value="on-sale">On sale</option>
+          <option value="sold-out">Sold out</option>
+        </select>
+        <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-muted" />
+      </span>
+    </div>
+  );
+}
+
+function EventTable({
+  events,
+  onEdit,
+  onAddSeats,
+  onDelete,
+}: {
+  events: readonly EventDto[];
+  onEdit: (event: EventDto) => void;
+  onAddSeats: (event: EventDto) => void;
+  onDelete: (event: EventDto) => void;
+}) {
+  // The scroll container is this div itself: the table must stay scrollable
+  // inside the card without the page growing a second scrollbar.
+  return (
+    <div className="table-card overflow-x-auto">
+      <table className="ev-table min-w-[64rem]">
+        <caption className="sr-only">Your events</caption>
+        <thead>
+          <tr>
+            {COLUMNS.map((column) => (
+              <th key={column.label} scope="col" className={column.width}>
+                {column.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {events.map((event) => (
+            <EventRow
+              key={event.id}
+              event={event}
+              onEdit={() => onEdit(event)}
+              onAddSeats={() => onAddSeats(event)}
+              onDelete={() => onDelete(event)}
+            />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/**
+ * Frame 04's row. The date is two lines rather than one `·` stamp so the day
+ * column stays scannable, and the seat cell pairs the bar with the count and
+ * the event's on-sale state — the three readings of the same inventory.
+ */
 function EventRow({
   event,
   onEdit,
@@ -160,40 +289,56 @@ function EventRow({
   onDelete: () => void;
 }) {
   const soldOut = event.seatsAvailable === 0;
-  const fill = event.seatsTotal === 0 ? 0 : Math.round((event.seatsAvailable / event.seatsTotal) * 100);
+  const fill =
+    event.seatsTotal === 0 ? 0 : Math.round((event.seatsAvailable / event.seatsTotal) * 100);
+  // `formatIST` is the one formatter that owns the zone (D15); the two lines are
+  // its two halves, not a second formatter that could drift.
+  const [day, clock] = formatIST(event.startsAt).split(" · ");
 
   return (
-    <tr className="border-t border-line transition-colors first:border-t-0 hover:bg-surface-2/50">
-      <td className="whitespace-nowrap px-4 py-3">
-        <span className="rounded bg-surface-2 px-1.5 py-0.5 text-[0.6875rem] font-semibold tracking-[0.04em] text-ink-2 tabular">
+    <tr>
+      <td className="whitespace-nowrap">
+        <span className="inline-block rounded bg-surface-2 px-1.5 py-0.5 text-[0.6875rem] font-semibold tracking-[0.04em] text-ink-2 tabular">
           {event.code}
         </span>
       </td>
-      <td className="px-4 py-3 font-medium text-ink">{event.name}</td>
-      <td className="whitespace-nowrap px-4 py-3 text-muted tabular">
-        {formatIST(event.startsAt)}
-      </td>
-      <td className="whitespace-nowrap px-4 py-3">
-        <div className="flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="h-1 w-9 shrink-0 overflow-hidden rounded-full bg-line"
-          >
-            <span
-              className={`block h-full rounded-full ${soldOut ? "bg-danger" : "bg-teal"}`}
-              style={{ width: `${fill}%` }}
-            />
-          </span>
-          <span className={`tabular ${soldOut ? "font-semibold text-danger" : "text-muted"}`}>
-            {`seats ${event.seatsAvailable}/${event.seatsTotal}`}
+
+      <td>
+        <div className="ev-cell">
+          <span className="ev-thumb" data-cat={event.category} aria-hidden="true" />
+          <span>
+            <strong>{event.name}</strong>
+            <small>{`${event.code} · ${event.venue}`}</small>
           </span>
         </div>
       </td>
-      <td className="whitespace-nowrap px-4 py-3 text-muted tabular">
-        {formatINR(event.pricePaise)}
+
+      <td className="whitespace-nowrap">
+        <span className="block text-ink-2 tabular">{day ?? ""}</span>
+        <span className="block text-[0.6875rem] text-muted tabular">{clock ?? ""}</span>
       </td>
-      <td className="whitespace-nowrap px-4 py-3">
-        <div className="flex justify-end gap-1.5">
+
+      <td className="whitespace-nowrap">
+        <span
+          aria-hidden="true"
+          className={soldOut ? "seat-bar seat-bar-empty" : "seat-bar"}
+        >
+          <i style={{ "--fill": `${fill}%` } as CSSProperties} />
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className={soldOut ? "font-semibold text-danger tabular" : "text-muted tabular"}>
+            {`seats ${event.seatsAvailable}/${event.seatsTotal}`}
+          </span>
+          <span className={soldOut ? "pill pill-danger" : "pill pill-success"}>
+            {soldOut ? "Sold out" : "On sale"}
+          </span>
+        </span>
+      </td>
+
+      <td className="whitespace-nowrap text-muted tabular">{formatINR(event.pricePaise)}</td>
+
+      <td className="whitespace-nowrap">
+        <div className="row-actions">
           <button
             type="button"
             aria-label={`Edit ${event.code}`}
@@ -221,6 +366,44 @@ function EventRow({
         </div>
       </td>
     </tr>
+  );
+}
+
+function NoEventsYet() {
+  return (
+    <div className="card mt-3 flex flex-col items-center gap-2 px-6 py-12 text-center">
+      <p className="card-title text-ink">No events yet.</p>
+      <p className="max-w-sm text-[0.8125rem] text-muted">
+        Publish your first event below — it appears here the moment it is created.
+      </p>
+    </div>
+  );
+}
+
+function NoMatches({ onClear }: { onClear: () => void }) {
+  return (
+    <div className="card mt-3 flex flex-col items-center gap-3 px-6 py-12 text-center">
+      <p className="card-title text-ink">No events match those filters.</p>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={onClear}>
+        Clear filters
+      </button>
+    </div>
+  );
+}
+
+function ErrorCard({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="card mt-3 flex flex-col items-center gap-3 px-6 py-10 text-center">
+      <p role="alert" className="card-title text-ink">
+        Something went wrong.
+      </p>
+      <p className="max-w-sm text-[0.8125rem] text-muted">
+        Your events didn&apos;t come back. Retrying is safe — nothing was changed.
+      </p>
+      <button type="button" className="btn btn-primary btn-sm" onClick={onRetry}>
+        Retry
+      </button>
+    </div>
   );
 }
 

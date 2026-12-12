@@ -1,4 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
+import { eventsApi } from "../../api/gateway";
 
 /**
  * The two caches a create touches. They are named once so the form that
@@ -7,6 +9,21 @@ import type { QueryClient } from "@tanstack/react-query";
  */
 export const EVENTS_QUERY_KEY = ["events"] as const;
 export const MY_EVENTS_QUERY_KEY = ["my-events"] as const;
+
+/** The API caps `pageSize` at 48, so one request is the whole personal list. */
+export const MY_EVENTS_PAGE_SIZE = 48;
+
+/**
+ * Both halves of the console — the totals above and the table below — observe
+ * this one query. Same key, so React Query fetches once, and every write that
+ * invalidates the list refreshes the tiles in the same pass.
+ */
+export function useMyEvents() {
+  return useQuery({
+    queryKey: MY_EVENTS_QUERY_KEY,
+    queryFn: () => eventsApi.mine({ pageSize: MY_EVENTS_PAGE_SIZE }),
+  });
+}
 
 /**
  * Every write that changes a row's public face — create, edit, add seats,
