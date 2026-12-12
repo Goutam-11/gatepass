@@ -1736,7 +1736,8 @@
     grid-template-columns: minmax(0, 1fr) 18.75rem;
     gap: 1.25rem;
     align-items: start;
-    padding-bottom: 2.125rem;
+    /* The pagination bar under the calendar owns the gap to the grid. */
+    padding-bottom: 0;
   }
 
   .cal {
@@ -1852,13 +1853,17 @@
 
   .cal-chip b,
   .cal-chip em {
-    display: block;
     overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
   }
 
+  /* Two lines, then an ellipsis. A one-line clamp turned three ordinary show
+     names into "Founders Tabl…"; a cell is 111px at the calendar's narrowest
+     and two lines plus the clock still fit its 5.75rem height. */
   .cal-chip b {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
     font-size: 0.65625rem;
     font-weight: 600;
     line-height: 1.35;
@@ -1866,6 +1871,10 @@
   }
 
   .cal-chip em {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     font-style: normal;
     font-size: 0.59375rem;
     color: var(--color-muted);
