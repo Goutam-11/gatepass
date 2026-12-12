@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, useLocation } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventDto, EventFilters, Page, PageMeta } from "../../api/types";
 import { AuthProvider } from "../../auth/AuthContext";
@@ -72,7 +72,10 @@ function renderDashboard(entry = "/") {
       <AuthProvider>
         <MemoryRouter initialEntries={[entry]}>
           <LocationProbe />
-          <DashboardPage />
+          <Routes>
+            <Route path="/" element={<DashboardPage />} />
+            <Route path="*" element={<div>elsewhere</div>} />
+          </Routes>
         </MemoryRouter>
       </AuthProvider>
     </QueryClientProvider>,
@@ -117,5 +120,60 @@ describe("Dashboard — the URL is the source of truth for filters", () => {
     const filters = listMock.mock.calls[0]?.[0];
     expect(filters).toMatchObject({ page: 1, pageSize: 48 });
     expect(filters).not.toHaveProperty("category");
+  });
+});
+
+describe("Dashboard — event cards", () => {
+  it("renders the anatomy the spec pins: eyebrow, title, meta, price and seats", async () => {
+    renderDashboard();
+
+    expect(
+      await screen.findByRole("heading", { name: "Neon Nights: Synthwave Live" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("14 FEB · Jaipur")).toBeInTheDocument();
+    expect(
+      screen.getByText("14 Feb 2027 · 7:00 PM · Jawahar Kala Kendra, Jaipur"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("₹1,499")).toBeInTheDocument();
+    expect(screen.getByText("37 of 240 seats left")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Book tickets" })).toBeEnabled();
+  });
+
+  it("keeps a sold-out and a started event listed, each with a disabled reason", async () => {
+    listMock.mockResolvedValue(
+      makePage([
+        makeEvent({
+          id: "evt_sold_out",
+          name: "Founders Table 2027",
+          startsAt: "2027-03-02T04:00:00.000Z",
+          seatsAvailable: 0,
+        }),
+        makeEvent({
+          id: "evt_started",
+          name: "Yesterday Live",
+          startsAt: "2026-01-01T13:30:00.000Z",
+          seatsAvailable: 5,
+        }),
+      ]),
+    );
+
+    renderDashboard();
+
+    const soldOut = await screen.findByRole("button", { name: "Sold out" });
+    expect(soldOut).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Booking closed" })).toBeDisabled();
+    expect(screen.getByText("Founders Table 2027")).toBeInTheDocument();
+    expect(screen.getByText("Yesterday Live")).toBeInTheDocument();
+  });
+
+  it("sends a signed-out booker to login with the current path as returnTo", async () => {
+    const user = userEvent.setup();
+    renderDashboard("/?category=concert");
+
+    await user.click(await screen.findByRole("button", { name: "Book tickets" }));
+
+    await waitFor(() =>
+      expect(currentLocation()).toBe("/login?returnTo=%2F%3Fcategory%3Dconcert"),
+    );
   });
 });
