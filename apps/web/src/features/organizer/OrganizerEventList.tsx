@@ -13,6 +13,9 @@ const SKELETON_ROWS = [0, 1, 2];
 /** §7.4's table, in one place so the header and the cells cannot disagree. */
 const COLUMNS = ["Code", "Name", "Date", "Seats", "Price", "Actions"] as const;
 
+/** The three row actions share one shape; only the destructive one adds ink. */
+const ACTION = "btn border border-line px-3 py-1.5 hover:bg-canvas";
+
 /**
  * `GET /api/events/mine` (PLAN §7.4): the caller's events, past included, as
  * the console table. Each row carries the three Phase 8 actions; the dialogs
@@ -92,21 +95,21 @@ function EventRow({ event }: { event: EventDto }) {
           <button
             type="button"
             aria-label={`Edit ${event.code}`}
-            className="btn border border-line px-3 py-1.5 hover:bg-canvas"
+            className={ACTION}
           >
             Edit
           </button>
           <button
             type="button"
             aria-label={`Add seats ${event.code}`}
-            className="btn border border-line px-3 py-1.5 hover:bg-canvas"
+            className={ACTION}
           >
             Add seats
           </button>
           <button
             type="button"
             aria-label={`Delete ${event.code}`}
-            className="btn border border-line px-3 py-1.5 text-danger hover:bg-canvas"
+            className={`${ACTION} text-danger`}
           >
             Delete
           </button>
