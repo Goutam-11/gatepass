@@ -484,6 +484,23 @@ describe("PUT /api/events/:id", () => {
     });
   });
 
+  it("re-derives the city when the venue moves, and takes one when it is sent", async () => {
+    const moved = await call("PUT", `/api/events/${eventA.id}`, {
+      token: tokenOrganizerA,
+      body: { venue: "NSCI Dome, Mumbai" },
+    });
+
+    expect(moved.status).toBe(200);
+    expect(moved.body).toMatchObject({ venue: "NSCI Dome, Mumbai", city: "Mumbai" });
+
+    const named = await call("PUT", `/api/events/${eventA.id}`, {
+      token: tokenOrganizerA,
+      body: { venue: "Kamani Auditorium, Delhi", city: "New Delhi" },
+    });
+
+    expect(named.body).toMatchObject({ venue: "Kamani Auditorium, Delhi", city: "New Delhi" });
+  });
+
   it("answers 400 for an invalid partial body", async () => {
     const pastDate = await call("PUT", `/api/events/${eventA.id}`, {
       token: tokenOrganizerA,

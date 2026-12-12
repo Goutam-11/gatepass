@@ -156,6 +156,35 @@ describe("assertEventUpdate", () => {
     expect("seatsTotal" in patch).toBe(false);
   });
 
+  it("re-derives the city when the patch moves the venue and names no city", () => {
+    expect(assertEventUpdate({ venue: "NSCI Dome, Mumbai" }, NOW)).toEqual({
+      venue: "NSCI Dome, Mumbai",
+      city: "Mumbai",
+    });
+  });
+
+  it("uses the city a patch names, trimmed, even with a new venue", () => {
+    expect(assertEventUpdate({ venue: "NSCI Dome, Mumbai", city: " Thane " }, NOW)).toEqual({
+      venue: "NSCI Dome, Mumbai",
+      city: "Thane",
+    });
+  });
+
+  it("leaves the city alone when the patch does not touch the venue", () => {
+    const patch = assertEventUpdate({ name: "Kept" }, NOW);
+
+    expect(patch).toEqual({ name: "Kept" });
+    // Absent, not `undefined`: a partial update must not blank the column.
+    expect("city" in patch).toBe(false);
+  });
+
+  it("refuses a city that cannot fit the column, and ignores a blank one", () => {
+    expect(
+      domainErrorOf(() => assertEventUpdate({ city: "x".repeat(81) }, NOW)).fields,
+    ).toEqual({ city: "must be at most 80 characters" });
+    expect(assertEventUpdate({ city: "   ", name: "Kept" }, NOW)).toEqual({ name: "Kept" });
+  });
+
   it("normalises a supplied code", () => {
     expect(assertEventUpdate({ code: " gp-neon-2027 " }, NOW)).toEqual({ code: "GP-NEON-2027" });
   });

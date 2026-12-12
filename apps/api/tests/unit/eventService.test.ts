@@ -123,6 +123,22 @@ describe("updateEvent", () => {
     expect(events.updateCalls).toBe(1);
   });
 
+  it("moves the city with the venue when the patch names no city", async () => {
+    const { service, event } = seeded();
+
+    const updated = await service.update(ORGANIZER, event.id, { venue: "NSCI Dome, Mumbai" });
+
+    expect(updated).toMatchObject({ venue: "NSCI Dome, Mumbai", city: "Mumbai" });
+  });
+
+  it("keeps the city when a patch touches neither the venue nor the city", async () => {
+    const { service, event } = seeded();
+
+    const updated = await service.update(ORGANIZER, event.id, { name: "Neon Nights (Encore)" });
+
+    expect(updated.city).toBe("Jaipur");
+  });
+
   it("normalises a code the owner changes", async () => {
     const { service, event } = seeded();
 
