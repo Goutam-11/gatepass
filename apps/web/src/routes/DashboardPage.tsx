@@ -19,6 +19,7 @@ export function DashboardPage() {
     setVenueInput,
     applyFilter,
     applyPriceBand,
+    clearFilters,
   } = useDashboardFilters();
   const { session } = useAuth();
   const navigate = useNavigate();
@@ -62,9 +63,41 @@ export function DashboardPage() {
       />
 
       {eventsQuery.isPending ? (
-        <p className="mt-8 text-sm text-muted">Loading…</p>
+        <ul aria-hidden="true" className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }, (_, index) => (
+            <li
+              key={index}
+              data-testid="event-card-skeleton"
+              className="overflow-hidden rounded-card border border-line bg-surface"
+            >
+              <div className="aspect-video w-full bg-line/30" />
+              <div className="space-y-2 p-4">
+                <div className="h-3 w-24 rounded bg-line/30" />
+                <div className="h-4 w-3/4 rounded bg-line/30" />
+                <div className="h-3 w-full rounded bg-line/30" />
+                <div className="h-9 w-full rounded bg-line/30" />
+              </div>
+            </li>
+          ))}
+        </ul>
       ) : eventsQuery.isError ? (
-        <p className="mt-8 text-sm text-danger">Something went wrong.</p>
+        <div className="mt-8 rounded-card border border-line bg-surface p-10 text-center">
+          <p className="text-sm text-danger">We couldn't load events.</p>
+          <button
+            type="button"
+            onClick={() => void eventsQuery.refetch()}
+            className="btn mt-4 px-3 py-1.5"
+          >
+            Retry
+          </button>
+        </div>
+      ) : eventsQuery.data.data.length === 0 ? (
+        <div className="mt-8 rounded-card border border-line bg-surface p-10 text-center">
+          <p className="text-sm text-muted">No events match those filters.</p>
+          <button type="button" onClick={clearFilters} className="btn mt-4 px-3 py-1.5">
+            Clear filters
+          </button>
+        </div>
       ) : (
         <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {eventsQuery.data.data.map((event) => (

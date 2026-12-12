@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import type { FilterState, PriceBand } from "./filters";
-import { parseFilters, pricesForBand, toSearchParams } from "./filters";
+import { clearedFilters, parseFilters, pricesForBand, toSearchParams } from "./filters";
 
 const DEBOUNCE_MS = 300;
 
@@ -14,6 +14,7 @@ export type DashboardFilterControls = {
   setVenueInput(value: string): void;
   applyFilter(patch: Partial<FilterState>): void;
   applyPriceBand(band: PriceBand): void;
+  clearFilters(): void;
 };
 
 /**
@@ -69,6 +70,11 @@ export function useDashboardFilters(): DashboardFilterControls {
     applyFilter({ minPrice, maxPrice });
   }
 
+  /** The empty state's one action: every filter gone, back to the first page. */
+  function clearFilters(): void {
+    setSearchParams(toSearchParams(clearedFilters(filters)));
+  }
+
   return {
     filters,
     qInput,
@@ -77,5 +83,6 @@ export function useDashboardFilters(): DashboardFilterControls {
     setVenueInput,
     applyFilter,
     applyPriceBand,
+    clearFilters,
   };
 }
