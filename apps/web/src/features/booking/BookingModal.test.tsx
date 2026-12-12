@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
@@ -77,9 +77,12 @@ describe("BookingModal — the dialog shell", () => {
 
     const dialog = screen.getByRole("dialog", { name: "Neon Nights: Synthwave Live" });
     expect(dialog).toHaveAttribute("aria-modal", "true");
-    expect(
-      screen.getByText(`${formatIST(FUTURE)} · Jawahar Kala Kendra`),
-    ).toBeInTheDocument();
+
+    // The design pass sets the start as a <time> and the venue beside it, so the
+    // spec asserts the two facts rather than one sentence assembled from both.
+    const start = within(dialog).getByText(formatIST(FUTURE));
+    expect(start).toHaveAttribute("dateTime", FUTURE);
+    expect(within(dialog).getByText("Jawahar Kala Kendra")).toBeInTheDocument();
   });
 
   it("closes on the close button, on Escape, and on a backdrop press", async () => {
