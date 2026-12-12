@@ -22,7 +22,7 @@ for d in "$SRC"/*/; do
 done
 ```
 
-The export covers the **36** session directories that existed when it was taken on 2026-12-13: every session that built the product, the four subagent sessions the documentation pass opened (`api-docs`, `arch-docs`, `test-docs`, `prompts-export`, all parented by `session-aeb99c6f…`), and the documentation session itself. A live session keeps appending, so `session-aeb99c6f…` was exported last, after the other files; it is a snapshot as of that instant, and its tail ends just before the commit that adds this folder.
+The export covers the **36** session directories that existed when it was taken on 2026-12-13: every session that built the product, the four subagent sessions the documentation pass opened (`api-docs`, `arch-docs`, `test-docs`, `prompts-export`, all parented by `session-aeb99c6f…`), and the documentation session itself. A live session keeps appending, so `session-aeb99c6f…` was exported last, after the other files; that makes it a snapshot of a session that was still running, and its tail therefore stops a few commits short of `HEAD` — by construction, no export of a live session can contain the commit that writes it.
 
 ## Redactions
 
@@ -128,7 +128,7 @@ Every session ran in `cwd=/home/goutamsharma/personal-projects/incubyte-assignme
 | `5d818fcc-aa37-4ed3-8ac4-4704c5ac2f93.jsonl` | 2026-12-13 00:29 – 00:51 | subagent → aeb99c6f | **Submission — `docs/ARCHITECTURE.md` and `docs/DATA-MODEL.md`** — Traced `POST /api/events/:id/book` across all eighteen hops, quoted both CTEs and the CHECK/RESTRICT constraints byte for byte, read every table and index out of `schema.prisma`, and verified the delete behaviour in the migrations rather than assuming it. Also found the stale `httpServerHandler` name and the missing `vercel.ts`. | 0 |
 | `cf7614b7-47e8-46f7-9aa6-4522e5c176b7.jsonl` | 2026-12-13 00:29 – 00:38 | subagent → aeb99c6f | **Submission — `docs/TEST-REPORT.md`, `docs/TESTING.md`, `docs/OPERATIONS.md`** — Ran both suites, both `tsc --noEmit` checks, the production build, the health probe and the DB probe; recorded the real totals (633 = 375 + 258, 54 files) and then stated what those tests do **not** prove — no committed integration suite, no CI workflow, the literal 20-attempt booking budget untested. | 0 |
 | `dbebae36-0002-42be-aeba-115c9b5cdf79.jsonl` | 2026-12-13 00:29 – 00:40 | subagent → aeb99c6f | **Submission — this folder** — Decompressed every session with `zstdcat`, verified each line parses as JSON, diffed the exports against their sources, found and redacted exactly one live Neon password, and wrote the mapping in this file. | 0 |
-| `session-aeb99c6f-58c8-4a19-9e97-2d9cf1218901.jsonl` | 2026-12-13 00:26 – 00:56 | root | **Submission — documentation lead session** — Read `docs/HANDOFF.md`, fanned four agents across disjoint files, wrote the README, corrected `AGENTS.md`, and committed the package per artifact. Its own export is the last file written, so it ends just before the commit that adds `prompts/`. | 6 |
+| `session-aeb99c6f-58c8-4a19-9e97-2d9cf1218901.jsonl` | 2026-12-13 00:26 – 00:56 | root | **Submission — documentation lead session** — Read `docs/HANDOFF.md`, fanned four agents across disjoint files, wrote the README, corrected `AGENTS.md`, and committed the package per artifact. Its own export is the last file written, so it stops a few commits short of `HEAD`. | 6 |
 
 Window = first and last event timestamp in the file (IST). `subagent → xxxxxxxx` names the parent session by its first eight characters.
 
@@ -175,6 +175,6 @@ Shas recovered per session (from the `[main <sha>]` output of that session's com
 
 ## Notes
 
-- Files are append-only event logs: a live session's export ends wherever the harness was when it was copied. `session-aeb99c6f…` is such a snapshot.
+- Files are append-only event logs: a live session's export ends wherever the harness was when it was copied. `session-aeb99c6f…` is such a snapshot — its export predates the last few commits of its own session, which is inherent, not lost history.
 - Commit dates in `git log` are the dates the lead session committed; a session's window above is when its own events were recorded, which is why teammate sessions often show a window narrower than the phase they belong to.
 - Line 689/692 of `session-e32d9610…` is the only place a redaction was applied; diffing the file against a fresh `zstdcat` of its `.zstd` source shows exactly three `[REDACTED]` substitutions and nothing else.
