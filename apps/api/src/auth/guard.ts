@@ -1,4 +1,5 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
+import type { Actor } from "../lib/actor.js";
 import { DomainError } from "../lib/errors.js";
 import { verifyAccessToken, type AccessTokenClaims, type Role } from "../lib/tokens.js";
 
@@ -29,7 +30,7 @@ export function currentUser(req: Request): NonNullable<Request["user"]> {
 }
 
 /** The identity a domain service is allowed to trust: never the request body. */
-export function currentActor(req: Request): { id: string; role: Role } {
+export function currentActor(req: Request): Actor {
   const user = currentUser(req);
   return { id: user.id, role: user.role };
 }

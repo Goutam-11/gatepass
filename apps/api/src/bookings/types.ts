@@ -1,6 +1,8 @@
+import type { Actor } from "../lib/actor.js";
 import type { Clock } from "../lib/clock.js";
 import type { PageRequest, PageWindow } from "../lib/pagination.js";
-import type { Role } from "../lib/tokens.js";
+
+export type { Actor };
 
 export type BookingStatus = "confirmed" | "cancelled";
 
@@ -33,8 +35,6 @@ export type BookingPageResult = {
   data: BookingWithEvent[];
   meta: { page: number; pageSize: number; total: number };
 };
-
-export type Actor = { id: string; role: Role };
 
 /**
  * Every method either returns a row or null. A null is the statement saying "no

@@ -1,6 +1,6 @@
 import type { Category } from "../generated/prisma/enums.js";
+import type { Actor } from "../lib/actor.js";
 import type { Clock } from "../lib/clock.js";
-import type { Role } from "../lib/tokens.js";
 
 /** A row as the API returns it: dates stay `Date` until the JSON boundary. */
 export type EventRecord = {
@@ -67,7 +67,7 @@ export type EventMeta = { page: number; pageSize: number; total: number };
 
 export type EventPageResult = { data: EventRecord[]; meta: EventMeta };
 
-export type Actor = { id: string; role: Role };
+export type { Actor };
 
 /**
  * A lost race for the unique event-code index. Signalled by the repository, so
