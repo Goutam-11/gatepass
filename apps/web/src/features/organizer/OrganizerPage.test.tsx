@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../api/client";
 import { authApi, eventsApi } from "../../api/gateway";
 import type { AuthResponse, EventDto, Page, Role } from "../../api/types";
 import { AuthProvider } from "../../auth/AuthContext";
@@ -169,5 +170,47 @@ describe("OrganizerPage — a successful create", () => {
     // is that both caches are invalidated (no list query is mounted yet).
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["events"] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["my-events"] });
+  });
+});
+
+describe("OrganizerPage — a create the API refuses", () => {
+  it("names a taken event code instead of showing a generic failure", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.create).mockRejectedValue(
+      new ApiError(409, "EVENT_CODE_TAKEN", "That event code is already in use.", {
+        code: "is already taken",
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await fillCreateForm(user);
+    await user.click(screen.getByRole("button", { name: "Create event" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "That event code is already in use.",
+    );
+  });
+
+  it("shows a VALIDATION message and puts each field error under its field", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.create).mockRejectedValue(
+      new ApiError(400, "VALIDATION", "pricePaise must be at least 0.", {
+        pricePaise: "must be at least 0",
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await fillCreateForm(user);
+    await user.click(screen.getByRole("button", { name: "Create event" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "pricePaise must be at least 0.",
+    );
+    const priceField = screen
+      .getByLabelText("Price per ticket (₹)")
+      .closest("div") as HTMLElement;
+    expect(within(priceField).getByText("must be at least 0")).toBeInTheDocument();
   });
 });
