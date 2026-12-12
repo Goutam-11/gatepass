@@ -18,8 +18,8 @@ export function PaginationBar({
   onNext,
   onPageSizeChange,
 }: PaginationBarProps) {
-  const window = pageWindow(page, pageSize, total);
-  if (window === null) {
+  const bounds = pageWindow(page, pageSize, total);
+  if (bounds === null) {
     return null;
   }
 
@@ -31,7 +31,7 @@ export function PaginationBar({
       className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-muted"
     >
       <p>
-        Showing {window.from}–{window.to} of {total} bookings
+        Showing {bounds.from}–{bounds.to} of {total} bookings
       </p>
 
       <div className="flex items-center gap-2">
