@@ -15,15 +15,18 @@ export function isUniqueViolation(error: unknown): boolean {
 }
 
 /**
- * A refused delete of a parent row. Three codes mean it, and only one of them is
- * what production raises: the Neon HTTP driver passes the Postgres SQLSTATE up
- * as `23503`, Prisma documents `P2003` for a bad foreign key, and Prisma's
- * newer, more specific `P2014` ("would violate the required relation") is what
- * the deployed Worker actually reported — the same lesson as `23505` in Phase 4.
+ * A refused delete of a parent row. Four codes can mean it, and production uses
+ * the one nobody documents: `ON DELETE RESTRICT` raises Postgres SQLSTATE
+ * `23001` (restrict_violation), not `23503` (foreign_key_violation, which is
+ * what `NO ACTION` raises). Prisma's documented `P2003`, and its more specific
+ * `P2014` for a required relation, are accepted for the same structural reason
+ * `23505` is in `isUniqueViolation`: the code that arrives is a runtime fact,
+ * not a documentation one.
+ *
  * Used by the event delete: the `RESTRICT` booking key makes "still booked" an
  * error rather than a silent cascade.
  */
-const REFUSED_DELETE_CODES = new Set(["23503", "P2003", "P2014"]);
+const REFUSED_DELETE_CODES = new Set(["23001", "23503", "P2003", "P2014"]);
 
 export function isRefusedDelete(error: unknown): boolean {
   return hasCode(error, REFUSED_DELETE_CODES);
