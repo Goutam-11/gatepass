@@ -29,7 +29,7 @@ export function Pagination({
 
   return (
     <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-sm text-muted">
-      <p>{`Showing ${from}–${to} of ${total} events`}</p>
+      <p>{`Showing ${from}–${to} of ${total} ${total === 1 ? "event" : "events"}`}</p>
 
       <div className="flex items-center gap-2">
         <label className="flex items-center gap-1.5">

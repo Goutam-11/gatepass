@@ -31,7 +31,7 @@ export function PaginationBar({
       className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-muted"
     >
       <p>
-        Showing {bounds.from}–{bounds.to} of {total} bookings
+        Showing {bounds.from}–{bounds.to} of {total} {total === 1 ? "booking" : "bookings"}
       </p>
 
       <div className="flex items-center gap-2">
