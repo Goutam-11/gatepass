@@ -165,19 +165,43 @@ in the quilt strip.
 - **A blocked action looks blocked**: striped fill, dashed border, lock icon, the reason as the
   label. The Phase 8 QA note about the sold-out button reading as grey text is closed here.
 
+## Owner review round — four defects, all fixed test-first
+
+The owner's post-deploy review found four things the pass had missed. Each one is the kind a
+green unit suite does not catch on its own:
+
+1. **The search field reset itself mid-word.** The URL→input sync effect depended on the
+   *debounced* value, so the instant the debounce fired — before the URL write — it compared the
+   still-stale URL against the new value, decided they disagreed, and wrote the old value back
+   over the input. Letters appeared, vanished, reappeared; every oscillation was another fetch.
+   Fixed with a `written` ref: the URL may only overwrite an input when it disagrees with what
+   this hook last wrote (real Back/Forward, a shared link, Clear filters). Debounce 300 → 400 ms.
+2. **The grid flashed skeletons on every keystroke.** `placeholderData: keepPreviousData` now
+   keeps the previous page mounted (`aria-busy`, 60% opacity) while the next one loads; the
+   skeleton is only for a genuine first load.
+3. **Native date and price controls.** Chrome's grey calendar and the OS select menu opened over
+   cream tickets. Replaced with two themed components — `FilterMenu` (listbox, arrows/Enter/
+   Escape/click-outside, focus return) and `DateField` (month calendar with `‹ Month ›`, Monday
+   first, Clear) — and the organizer console adopted `FilterMenu` for its category and status
+   chips. The console spec had to change role (`combobox` → `button` + listbox) first.
+4. **The event page linked a map instead of showing one.** The decorative venue block became a
+   lazy Google Maps embed (`output=embed`, no key) with a “Maps loads from Google” caption and an
+   `Open in Maps` escape hatch, and the share row gained real Simple Icons marks for WhatsApp,
+   LinkedIn and X plus a copy-confirmation state.
+
 ## Verification
 
 | Gate | Result |
 | --- | --- |
-| `npm test -w @gatepass/web` | **160 passed** (14 files) |
+| `npm test -w @gatepass/web` | **185 passed** (17 files) |
 | `cd apps/api && npx vitest run` | **333 passed** (26 files) — includes the `GET /events/:id` specs, the malformed-id guard and the booking `category` specs |
 | `tsc --noEmit` (web + api) | clean |
 | `npm run build -w @gatepass/web` | 393.46 kB JS (115.66 kB gzip), 68.23 kB CSS (14.02 kB gzip), `hero.png` 455 kB |
-| Deploy | Worker `50215667-8ae7-4c28-aa89-3ef5ca19bc71` |
+| Deploy | Worker `3fe3eb03-54ce-467b-a029-28375fa8e541` |
 | Browser pass against the deployment (build `2a65c446`; the only later change is the malformed-id 404 guard, which alters no pixels) | `/`, `/?category=concert`, `/?q=zzzz-nothing`, `/events/<id>`, its booking success state, `/bookings` in calendar and list modes, `/organizer`, the edit dialog, `/login`, and at 390px the dashboard, the full-page menu and the event page — **zero page or console errors** |
-| Catalogue | six events before and after; every offerable event back at full seats (`240/240`, `500/500`, `180/180`, `300/300`, `400/400`) after the book-and-cancel; the cancelled booking stays visible in the calendar as a dashed chip |
+| Catalogue | six events before and after. Two of the pass's own bookings were cancelled and restored (a live probe: `300 → 299 → 300`). Neon Nights reads `236/240` because the owner made two confirmed bookings from the live site while reviewing — real user activity, left alone. |
 
-Screenshots: `docs/SCREENSHOTS/01…13` — dashboard, filtered, empty, event page, booking success,
+Screenshots: `docs/SCREENSHOTS/01…15` — dashboard, filtered, empty, event page, booking success,
 My bookings calendar, My bookings list, organizer console, edit dialog, login, mobile dashboard,
 mobile menu, mobile event page.
 
