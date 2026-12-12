@@ -17,6 +17,14 @@ describe("formatIST — D15, one helper for the whole client", () => {
   it("renders a short date for cancellation copy", () => {
     expect(formatShortDate("2026-12-12T08:32:58.311Z")).toBe("12 Dec");
   });
+
+  it("abbreviates every month to three letters, September included", () => {
+    // en-GB spells September "Sept"; the design pass uses a fixed three-letter
+    // month everywhere so dates line up in a dense card grid.
+    expect(formatIST("2027-09-15T13:30:00.000Z")).toBe("15 Sep 2027 · 7:00 PM");
+    expect(formatISTDay("2027-09-15T13:30:00.000Z")).toBe("15 SEP");
+    expect(formatShortDate("2026-09-12T08:32:58.311Z")).toBe("12 Sep");
+  });
 });
 
 describe("formatINR — D14, integer paise to en-IN rupees", () => {
