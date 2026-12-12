@@ -30,8 +30,8 @@ Self-hosted in `apps/web/public/fonts/` (OFL, committed):
 
 ## Confident / unsure
 
-Confident: the palette roles, the ticket card, the rail + logo-bottom-left shell,
-the type pairing, the quilt strip as a structural divider.
+Confident: the palette roles, the clip-path ticket card, the top-bar shell with a
+full-page mobile menu, the type pairing, the quilt strip as a structural divider.
 
 Unsure: whether the pink should lighten at large type sizes on cream (it passes
 AA at 19px+ but not at 12px), and whether the patchwork strip belongs on every

@@ -1,71 +1,29 @@
 {
-  "generated": "2026-12-12T11:55:18Z",
+  "generated": "2026-12-12T12:41:34Z",
   "sections": [
     {
       "id": "mockups",
       "label": "Mockups",
       "groups": [
         {
-          "slug": "overview",
+          "slug": "box-office",
           "files": [
             {
-              "label": "compare.html",
-              "path": "mockups/compare.html"
+              "label": "index.html",
+              "path": "mockups/box-office/index.html"
             },
             {
-              "label": "BRIEF.md",
-              "path": "mockups/BRIEF.md"
+              "label": "style.css",
+              "path": "mockups/box-office/style.css"
             }
           ]
         },
         {
-          "slug": "direction-a-boxoffice",
+          "slug": "assets",
           "files": [
             {
-              "label": "index.html",
-              "path": "mockups/direction-a-boxoffice/index.html"
-            },
-            {
-              "label": "style.css",
-              "path": "mockups/direction-a-boxoffice/style.css"
-            }
-          ]
-        },
-        {
-          "slug": "direction-b-glass",
-          "files": [
-            {
-              "label": "app.css",
-              "path": "mockups/direction-b-glass/app.css"
-            },
-            {
-              "label": "app.js",
-              "path": "mockups/direction-b-glass/app.js"
-            },
-            {
-              "label": "index.html",
-              "path": "mockups/direction-b-glass/index.html"
-            },
-            {
-              "label": "style.css",
-              "path": "mockups/direction-b-glass/style.css"
-            }
-          ]
-        },
-        {
-          "slug": "direction-c-quilt",
-          "files": [
-            {
-              "label": "app.js",
-              "path": "mockups/direction-c-quilt/app.js"
-            },
-            {
-              "label": "index.html",
-              "path": "mockups/direction-c-quilt/index.html"
-            },
-            {
-              "label": "style.css",
-              "path": "mockups/direction-c-quilt/style.css"
+              "label": "README.md",
+              "path": "assets/README.md"
             }
           ]
         }

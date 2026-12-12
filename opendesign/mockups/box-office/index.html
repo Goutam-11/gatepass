@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="en" data-accent="pink" data-density="comfortable" data-radius="soft" data-art="on">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gatepass — Box office</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <!-- ═══════════════════════ prototype chrome (not the product) ═══════════════════════ -->
+    <header class="docHead">
+      <div class="docTitle">
+        <p class="kicker">Gatepass · Phase 9 · one direction</p>
+        <h1>Box office</h1>
+        <p class="dek">
+          Top navigation, a hero that carries the season, ticket cards cut with
+          <code>clip-path</code>, and a footer that actually finishes the page.
+          Controls on the right mutate the real custom properties.
+        </p>
+      </div>
+
+      <div class="controls" role="group" aria-label="Live theme controls">
+        <div class="ctrl">
+          <span class="ctrlLabel">Accent</span>
+          <div class="seg">
+            <button type="button" data-set="accent" data-value="pink" aria-pressed="true">Pink</button>
+            <button type="button" data-set="accent" data-value="peri" aria-pressed="false">Peri</button>
+            <button type="button" data-set="accent" data-value="orange" aria-pressed="false">Orange</button>
+          </div>
+        </div>
+        <div class="ctrl">
+          <span class="ctrlLabel">Density</span>
+          <div class="seg">
+            <button type="button" data-set="density" data-value="comfortable" aria-pressed="true">Comfortable</button>
+            <button type="button" data-set="density" data-value="compact" aria-pressed="false">Compact</button>
+          </div>
+        </div>
+        <div class="ctrl">
+          <span class="ctrlLabel">Corners</span>
+          <div class="seg">
+            <button type="button" data-set="radius" data-value="soft" aria-pressed="true">Soft</button>
+            <button type="button" data-set="radius" data-value="sharp" aria-pressed="false">Sharp</button>
+          </div>
+        </div>
+        <div class="ctrl">
+          <span class="ctrlLabel">Hero art</span>
+          <div class="seg">
+            <button type="button" data-set="art" data-value="on" aria-pressed="true">On</button>
+            <button type="button" data-set="art" data-value="off" aria-pressed="false">Off</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ═════════════════════════════ 01 · desktop ═════════════════════════════ -->
+    <section class="frameWrap">
+      <p class="frameLabel"><span>01</span> Desktop · 1280px · top bar, hero, ticket grid, full footer</p>
+
+      <div class="frame frame--desk">
+        <div class="app">
+          <!-- ── top navigation ── -->
+          <header class="topbar">
+            <div class="topbarInner">
+              <p class="statusChip">
+                <span class="pulse" aria-hidden="true"></span>
+                Jaipur · 6 events on sale
+              </p>
+
+              <nav class="navPill" aria-label="Main">
+                <a class="brand" href="#" aria-label="Gatepass home">
+                  <svg class="mark" viewBox="0 0 28 28" aria-hidden="true">
+                    <path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h17A2.5 2.5 0 0 1 25 8.5v2a2 2 0 0 0 0 7v2a2.5 2.5 0 0 1-2.5 2.5h-17A2.5 2.5 0 0 1 3 19.5v-2a2 2 0 0 0 0-7Z" />
+                    <path class="perf" d="M18 6v3M18 13v2M18 19v3" />
+                  </svg>
+                  <span class="script">gatepass</span>
+                </a>
+
+                <span class="navDivider" aria-hidden="true"></span>
+
+                <div class="navLinks">
+                  <a href="#" aria-current="page">Events</a>
+                  <a href="#">My bookings</a>
+                  <a href="#">Organizer</a>
+                </div>
+              </nav>
+
+              <button class="accountChip" type="button">
+                <span class="avatar" aria-hidden="true">OG</span>
+                <span class="accountText">
+                  <strong>Goutam</strong>
+                  <small>organizer</small>
+                </span>
+                <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" /></svg>
+              </button>
+            </div>
+          </header>
+
+          <!-- ── hero ── -->
+          <section class="hero">
+            <div class="heroGrid">
+              <div class="heroCopy">
+                <p class="eyebrow">Jaipur · Feb–Apr 2027 · all times IST</p>
+                <h2 class="heroTitle">
+                  Six nights out.<br />
+                  One pass in your <em>pocket</em>.
+                </h2>
+                <p class="heroDek">
+                  Synthwave at Jawahar Kala Kendra, kathak under the Albert Hall
+                  arches, the derby at Sawai Mansingh — booked in three taps,
+                  cancelled without a phone call.
+                </p>
+
+                <div class="heroActions">
+                  <button class="btn solid" type="button">
+                    Browse events
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" /></svg>
+                  </button>
+                  <button class="btn ghost" type="button">How booking works</button>
+                </div>
+
+                <dl class="heroStats">
+                  <div><dt>6</dt><dd>events on sale</dd></div>
+                  <div><dt>1</dt><dd>sold out</dd></div>
+                  <div><dt>₹599+</dt><dd>from, all fees in</dd></div>
+                </dl>
+              </div>
+
+              <figure class="heroArt" aria-hidden="true">
+                <!-- Drop the generated overlay at ../../assets/hero-overlay.png -->
+                <img
+                  src="../../assets/hero-overlay.png"
+                  alt=""
+                  onerror="this.removeAttribute('src'); this.classList.add('is-missing')"
+                />
+                <div class="heroArtPh">
+                  <span>HERO OVERLAY ASSET</span>
+                  <small>assets/hero-overlay.png</small>
+                </div>
+                <figcaption class="heroArtNote">season card · 2027</figcaption>
+              </figure>
+            </div>
+          </section>
+
+          <!-- ── filters ── -->
+          <section class="toolbar" aria-label="Filters">
+            <label class="search">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+              <input type="search" placeholder="Search events, venues…" aria-label="Search events, venues" />
+              <kbd>⌘K</kbd>
+            </label>
+
+            <div class="chips" role="group" aria-label="Category">
+              <button class="chip isOn" type="button" aria-pressed="true">All</button>
+              <button class="chip" type="button" aria-pressed="false">Concert <i class="dot concert"></i></button>
+              <button class="chip" type="button" aria-pressed="false">Conference <i class="dot conference"></i></button>
+              <button class="chip" type="button" aria-pressed="false">Sports <i class="dot sports"></i></button>
+              <button class="chip" type="button" aria-pressed="false">Theatre <i class="dot theatre"></i></button>
+              <button class="chip" type="button" aria-pressed="false">Other <i class="dot other"></i></button>
+              <button class="chip select" type="button">From <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" /></svg></button>
+              <button class="chip select" type="button">Any price <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" /></svg></button>
+            </div>
+          </section>
+
+          <!-- ── grid ── -->
+          <ul class="grid">
+            <li>
+              <article class="ticket">
+                <div class="art" data-cat="concert">
+                  <span class="dateStamp"><b>14</b><small>FEB</small></span>
+                  <span class="catTag">Concert</span>
+                </div>
+                <div class="ticketBody">
+                  <h3>Neon Nights: Synthwave Live</h3>
+                  <p class="meta">Jawahar Kala Kendra, Jaipur</p>
+                  <p class="meta">14 Feb 2027 · 7:00 PM</p>
+                </div>
+                <div class="perfLine" aria-hidden="true"></div>
+                <div class="ticketFoot">
+                  <div>
+                    <strong class="price">₹1,499</strong>
+                    <span class="scarcity">240 of 240 seats left</span>
+                  </div>
+                  <button class="btn solid sm" type="button">Book tickets</button>
+                </div>
+              </article>
+            </li>
+
+            <li>
+              <article class="ticket isOff">
+                <div class="art" data-cat="conference">
+                  <span class="dateStamp"><b>02</b><small>MAR</small></span>
+                  <span class="stamp">Sold out</span>
+                </div>
+                <div class="ticketBody">
+                  <h3>Founders Table 2027</h3>
+                  <p class="meta">Jaipur Convention Centre, Sitapura</p>
+                  <p class="meta">2 Mar 2027 · 10:00 AM</p>
+                </div>
+                <div class="perfLine" aria-hidden="true"></div>
+                <div class="ticketFoot">
+                  <div>
+                    <strong class="price">₹4,999</strong>
+                    <span class="scarcity isZero">0 of 120 seats left</span>
+                  </div>
+                  <button class="btn off sm" type="button" disabled>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+                    Sold out
+                  </button>
+                </div>
+              </article>
+            </li>
+
+            <li>
+              <article class="ticket">
+                <div class="art" data-cat="sports">
+                  <span class="dateStamp"><b>14</b><small>MAR</small></span>
+                  <span class="catTag">Sports</span>
+                </div>
+                <div class="ticketBody">
+                  <h3>Rajasthan Derby</h3>
+                  <p class="meta">Sawai Mansingh Stadium, Jaipur</p>
+                  <p class="meta">14 Mar 2027 · 4:00 PM</p>
+                </div>
+                <div class="perfLine" aria-hidden="true"></div>
+                <div class="ticketFoot">
+                  <div>
+                    <strong class="price">₹899</strong>
+                    <span class="scarcity">500 of 500 seats left</span>
+                  </div>
+                  <button class="btn solid sm" type="button">Book tickets</button>
+                </div>
+              </article>
+            </li>
+
+            <li>
+              <article class="ticket">
+                <div class="art" data-cat="theatre">
+                  <span class="dateStamp"><b>27</b><small>MAR</small></span>
+                  <span class="catTag">Theatre</span>
+                </div>
+                <div class="ticketBody">
+                  <h3>Rangoli: A Kathak Evening</h3>
+                  <p class="meta">Albert Hall Museum, Jaipur</p>
+                  <p class="meta">27 Mar 2027 · 7:30 PM</p>
+                </div>
+                <div class="perfLine" aria-hidden="true"></div>
+                <div class="ticketFoot">
+                  <div>
+                    <strong class="price">₹749</strong>
+                    <span class="scarcity">180 of 180 seats left</span>
+                  </div>
+                  <button class="btn solid sm" type="button">Book tickets</button>
+                </div>
+              </article>
+            </li>
+
+            <li>
+              <article class="ticket">
+                <div class="art" data-cat="conference">
+                  <span class="dateStamp"><b>10</b><small>APR</small></span>
+                  <span class="catTag">Conference</span>
+                </div>
+                <div class="ticketBody">
+                  <h3>Pink City Lit Fest</h3>
+                  <p class="meta">Hotel Clarks Amer, Jaipur</p>
+                  <p class="meta">10 Apr 2027 · 11:00 AM</p>
+                </div>
+                <div class="perfLine" aria-hidden="true"></div>
+                <div class="ticketFoot">
+                  <div>
+                    <strong class="price">₹2,499</strong>
+                    <span class="scarcity">300 of 300 seats left</span>
+                  </div>
+                  <button class="btn solid sm" type="button">Book tickets</button>
+                </div>
+              </article>
+            </li>
+
+            <li>
+              <article class="ticket">
+                <div class="art" data-cat="other">
+                  <span class="dateStamp"><b>24</b><small>APR</small></span>
+                  <span class="catTag">Other</span>
+                </div>
+                <div class="ticketBody">
+                  <h3>Jaipur Food Carnival</h3>
+                  <p class="meta">Narain Niwas Palace, Jaipur</p>
+                  <p class="meta">24 Apr 2027 · 6:00 PM</p>
+                </div>
+                <div class="perfLine" aria-hidden="true"></div>
+                <div class="ticketFoot">
+                  <div>
+                    <strong class="price">₹599</strong>
+                    <span class="scarcity">400 of 400 seats left</span>
+                  </div>
+                  <button class="btn solid sm" type="button">Book tickets</button>
+                </div>
+              </article>
+            </li>
+          </ul>
+
+          <div class="pager">
+            <p class="pagerCount">Showing <b>1–6</b> of <b>6</b> events</p>
+            <label class="pagerSize">Page size
+              <span class="selectMini">12 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" /></svg></span>
+            </label>
+            <div class="pagerNav">
+              <button class="iconBtn" type="button" aria-label="Previous page" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6" /></svg>
+              </button>
+              <span class="pageNow">Page 1 of 1</span>
+              <button class="iconBtn" type="button" aria-label="Next page" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6" /></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- ── complete footer ── -->
+          <footer class="siteFoot">
+            <div class="quiltStrip" aria-hidden="true"></div>
+
+            <div class="footMain">
+              <div class="footBrand">
+                <a class="brand" href="#">
+                  <svg class="mark" viewBox="0 0 28 28" aria-hidden="true">
+                    <path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h17A2.5 2.5 0 0 1 25 8.5v2a2 2 0 0 0 0 7v2a2.5 2.5 0 0 1-2.5 2.5h-17A2.5 2.5 0 0 1 3 19.5v-2a2 2 0 0 0 0-7Z" />
+                    <path class="perf" d="M18 6v3M18 13v2M18 19v3" />
+                  </svg>
+                  <span class="script">gatepass</span>
+                </a>
+                <p class="footBlurb">
+                  Event ticketing for Jaipur. Seats are held the moment you confirm,
+                  released the moment you cancel. Every price is INR, all fees in.
+                </p>
+
+                <address class="footAddress">
+                  Jawahar Lal Nehru Marg<br />
+                  Jaipur, Rajasthan 302017<br />
+                  <a href="mailto:hello@gatepass.in">hello@gatepass.in</a><br />
+                  <a href="tel:+911412200000">+91 141 220 0000</a>
+                </address>
+
+                <div class="socials" aria-label="Social">
+                  <a href="#" aria-label="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="5" /><circle cx="12" cy="12" r="3.6" /><circle cx="17" cy="7" r="1" fill="currentColor" stroke="none" /></svg></a>
+                  <a href="#" aria-label="X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" /></svg></a>
+                  <a href="#" aria-label="LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8 11v5M8 8v.5M12 16v-3a2 2 0 0 1 4 0v3" /></svg></a>
+                  <a href="#" aria-label="Dribbble"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M5 9c5 2 9 2 14-1M7 19c2-5 5-8 11-8" /></svg></a>
+                </div>
+              </div>
+
+              <nav class="footCol" aria-label="Discover">
+                <h3>Discover</h3>
+                <a href="#">All events</a>
+                <a href="#">Concerts</a>
+                <a href="#">Conferences</a>
+                <a href="#">Sports</a>
+                <a href="#">Theatre</a>
+                <a href="#">Food &amp; other</a>
+              </nav>
+
+              <nav class="footCol" aria-label="Your account">
+                <h3>Your account</h3>
+                <a href="#">My bookings</a>
+                <a href="#">Sign in</a>
+                <a href="#">Create account</a>
+                <a href="#">Become an organizer</a>
+                <a href="#">Organizer console</a>
+              </nav>
+
+              <nav class="footCol" aria-label="Gatepass">
+                <h3>Gatepass</h3>
+                <a href="#">About</a>
+                <a href="#">How booking works</a>
+                <a href="#">Refunds &amp; cancellations</a>
+                <a href="#">Contact</a>
+                <a href="#">Press kit</a>
+                <a href="#">Careers</a>
+              </nav>
+
+              <div class="footNews">
+                <h3>Jaipur, weekly</h3>
+                <p>Six events, one email, Thursday morning. No resale spam.</p>
+                <form class="newsForm" onsubmit="return false">
+                  <label class="srOnly" for="nl-email">Email address</label>
+                  <input id="nl-email" type="email" placeholder="you@example.com" />
+                  <button class="btn solid sm" type="submit">Sign up</button>
+                </form>
+                <p class="footSmall">By signing up you agree to the privacy note below.</p>
+              </div>
+            </div>
+
+            <div class="footLegal">
+              <p>© 2027 Gatepass Studios · All rights reserved</p>
+              <p class="footLegalLinks">
+                <a href="#">Privacy</a>
+                <a href="#">Terms</a>
+                <a href="#">Cancellation policy</a>
+                <a href="#">Accessibility</a>
+              </p>
+              <p class="footPay">
+                <span>UPI</span><span>VISA</span><span>Mastercard</span><span>RuPay</span>
+              </p>
+            </div>
+
+            <div class="footBand">
+              <span>Made in Jaipur</span>
+              <span>₹ INR · prices include all fees</span>
+              <span>All times IST (UTC+5:30)</span>
+            </div>
+          </footer>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═════════════════════════════ 02 · mobile ═════════════════════════════ -->
+    <section class="frameWrap">
+      <p class="frameLabel"><span>02</span> Mobile · 390px · bar + full-page menu</p>
+
+      <div class="phones">
+        <div class="phone">
+          <header class="mobBar">
+            <a class="brand" href="#">
+              <svg class="mark" viewBox="0 0 28 28" aria-hidden="true">
+                <path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h17A2.5 2.5 0 0 1 25 8.5v2a2 2 0 0 0 0 7v2a2.5 2.5 0 0 1-2.5 2.5h-17A2.5 2.5 0 0 1 3 19.5v-2a2 2 0 0 0 0-7Z" />
+              </svg>
+              <span class="script">gatepass</span>
+            </a>
+            <button class="menuBtn" type="button">
+              <span class="burger" aria-hidden="true"><i></i><i></i></span>
+              Menu
+            </button>
+          </header>
+
+          <div class="phoneBody">
+            <div class="hero hero--mob">
+              <p class="eyebrow">Jaipur · all times IST</p>
+              <h2 class="heroTitle">Six nights out.<br />One pass.</h2>
+              <p class="heroDek">Synthwave, kathak, the derby — booked in three taps.</p>
+              <button class="btn solid" type="button">Browse events</button>
+            </div>
+
+            <label class="search">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+              <input type="search" placeholder="Search events, venues…" aria-label="Search events, venues" />
+            </label>
+
+            <div class="chips scroll">
+              <button class="chip isOn" type="button" aria-pressed="true">All</button>
+              <button class="chip" type="button">Concert</button>
+              <button class="chip" type="button">Conference</button>
+              <button class="chip" type="button">Sports</button>
+              <button class="chip" type="button">Theatre</button>
+            </div>
+
+            <article class="ticket">
+              <div class="art" data-cat="concert">
+                <span class="dateStamp"><b>14</b><small>FEB</small></span>
+              </div>
+              <div class="ticketBody">
+                <h3>Neon Nights: Synthwave Live</h3>
+                <p class="meta">Jawahar Kala Kendra · 7:00 PM</p>
+              </div>
+              <div class="perfLine" aria-hidden="true"></div>
+              <div class="ticketFoot">
+                <div>
+                  <strong class="price">₹1,499</strong>
+                  <span class="scarcity">240 seats left</span>
+                </div>
+                <button class="btn solid sm" type="button">Book</button>
+              </div>
+            </article>
+
+            <article class="ticket isOff">
+              <div class="art" data-cat="conference">
+                <span class="dateStamp"><b>02</b><small>MAR</small></span>
+                <span class="stamp">Sold out</span>
+              </div>
+              <div class="ticketBody">
+                <h3>Founders Table 2027</h3>
+                <p class="meta">Jaipur Convention Centre · 10:00 AM</p>
+              </div>
+              <div class="perfLine" aria-hidden="true"></div>
+              <div class="ticketFoot">
+                <div>
+                  <strong class="price">₹4,999</strong>
+                  <span class="scarcity isZero">0 seats left</span>
+                </div>
+                <button class="btn off sm" type="button" disabled>Sold out</button>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- menu open -->
+        <div class="phone phone--menu">
+          <div class="mobMenu">
+            <div class="mobMenuHead">
+              <a class="brand" href="#">
+                <svg class="mark" viewBox="0 0 28 28" aria-hidden="true">
+                  <path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h17A2.5 2.5 0 0 1 25 8.5v2a2 2 0 0 0 0 7v2a2.5 2.5 0 0 1-2.5 2.5h-17A2.5 2.5 0 0 1 3 19.5v-2a2 2 0 0 0 0-7Z" />
+                </svg>
+                <span class="script">gatepass</span>
+              </a>
+              <button class="menuBtn isOpen" type="button" aria-expanded="true">
+                <span class="burger" aria-hidden="true"><i></i><i></i></span>
+                Close
+              </button>
+            </div>
+
+            <nav class="mobMenuLinks" aria-label="Main">
+              <a href="#" aria-current="page"><span class="num">01</span> Events <em>6 on sale</em></a>
+              <a href="#"><span class="num">02</span> My bookings</a>
+              <a href="#"><span class="num">03</span> Organizer <em>ORG</em></a>
+            </nav>
+
+            <div class="mobMenuFoot">
+              <button class="accountChip wide" type="button">
+                <span class="avatar" aria-hidden="true">OG</span>
+                <span class="accountText">
+                  <strong>Goutam</strong>
+                  <small>organizer@gatepass.dev</small>
+                </span>
+              </button>
+
+              <div class="socials">
+                <a href="#" aria-label="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="5" /><circle cx="12" cy="12" r="3.6" /></svg></a>
+                <a href="#" aria-label="X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" /></svg></a>
+                <a href="#" aria-label="LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8 11v5M8 8v.5M12 16v-3a2 2 0 0 1 4 0v3" /></svg></a>
+              </div>
+
+              <p class="mobMenuNote">Jaipur · all times IST · ₹ INR, all fees in</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═════════════════════════════ 03 · booking modal ═════════════════════════════ -->
+    <section class="frameWrap">
+      <p class="frameLabel"><span>03</span> Booking modal · in flight, 2 tickets</p>
+      <div class="frame frame--modal">
+        <div class="modalStage">
+          <div class="modalGlow" aria-hidden="true"></div>
+          <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+            <div class="dialogHead">
+              <div>
+                <p class="eyebrow">Concert · Jaipur</p>
+                <h3 id="dlgTitle">Neon Nights: Synthwave Live</h3>
+                <p class="meta">14 Feb 2027 · 7:00 PM · Jawahar Kala Kendra</p>
+              </div>
+              <button class="iconBtn close" type="button" aria-label="Close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+              </button>
+            </div>
+
+            <div class="stepper">
+              <span class="stepperLabel">Tickets</span>
+              <div class="stepperCtrl">
+                <button class="stepBtn" type="button" aria-label="Decrease tickets">−</button>
+                <output class="stepValue">2</output>
+                <button class="stepBtn" type="button" aria-label="Increase tickets">+</button>
+              </div>
+            </div>
+            <p class="meta stepperNote">₹1,499 each · up to 10 per booking</p>
+
+            <div class="dialogRule" aria-hidden="true"></div>
+
+            <dl class="summary">
+              <div><dt>Total</dt><dd class="total">₹2,998</dd></div>
+              <div class="sub"><dt>240 seats left</dt><dd>incl. all fees</dd></div>
+            </dl>
+
+            <button class="btn solid full" type="button">Confirm booking</button>
+            <p class="finePrint">You'll get a pass in My bookings. Cancel any time before the event starts.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═════════════════════════════ 04 · rows ═════════════════════════════ -->
+    <section class="frameWrap">
+      <p class="frameLabel"><span>04</span> My bookings row · organizer table row</p>
+      <div class="frame frame--rows">
+        <div class="rowsCol">
+          <p class="rowsLabel">My bookings</p>
+          <article class="bookRow">
+            <div class="bookArt" data-cat="concert" aria-hidden="true"></div>
+            <div class="bookMain">
+              <p class="eyebrow">GP-NEON-NIGHTS</p>
+              <h4>Neon Nights: Synthwave Live</h4>
+              <p class="meta">14 Feb 2027 · 7:00 PM · Jawahar Kala Kendra</p>
+            </div>
+            <div class="bookFacts">
+              <span class="pill isOk">Confirmed</span>
+              <strong>2 tickets</strong>
+              <span class="meta">₹2,998</span>
+            </div>
+            <button class="btn ghost sm" type="button">Cancel</button>
+          </article>
+          <article class="bookRow isDim">
+            <div class="bookArt" data-cat="sports" aria-hidden="true"></div>
+            <div class="bookMain">
+              <p class="eyebrow">GP-RAJASTHAN-DERBY</p>
+              <h4>Rajasthan Derby</h4>
+              <p class="meta">14 Mar 2027 · 4:00 PM · Sawai Mansingh Stadium</p>
+            </div>
+            <div class="bookFacts">
+              <span class="pill isMuted">Cancelled</span>
+              <strong>1 ticket</strong>
+              <span class="meta">₹899</span>
+            </div>
+            <span class="meta cancelledOn">Cancelled on 12 Dec</span>
+          </article>
+        </div>
+
+        <div class="rowsCol">
+          <p class="rowsLabel">Organizer console</p>
+          <div class="table">
+            <div class="thead"><span>Code</span><span>Event</span><span>Date</span><span>Seats</span><span>Actions</span></div>
+            <div class="trow">
+              <span class="code">GP-NEON-NIGHTS</span>
+              <span class="tname">Neon Nights: Synthwave Live</span>
+              <span class="meta">14 Feb 2027</span>
+              <span class="seats"><i style="--fill: 100%"></i>240/240</span>
+              <span class="tactions">
+                <button class="btn tiny" type="button">Edit</button>
+                <button class="btn tiny" type="button">Add seats</button>
+                <button class="btn tiny danger" type="button">Delete</button>
+              </span>
+            </div>
+            <div class="trow">
+              <span class="code">GP-FOUNDERS-TABLE</span>
+              <span class="tname">Founders Table 2027</span>
+              <span class="meta">2 Mar 2027</span>
+              <span class="seats isZero"><i style="--fill: 0%"></i>0/120</span>
+              <span class="tactions">
+                <button class="btn tiny" type="button">Edit</button>
+                <button class="btn tiny" type="button">Add seats</button>
+                <button class="btn tiny danger" type="button">Delete</button>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="docFoot">
+      <p>
+        One direction only. The hero artwork is a drop-in asset —
+        <code>assets/hero-overlay.png</code> — see the prompt in the chat.
+      </p>
+    </footer>
+
+    <script>
+      const root = document.documentElement;
+      document.querySelectorAll(".seg button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const key = btn.dataset.set;
+          root.dataset[key] = btn.dataset.value;
+          document
+            .querySelectorAll(`.seg button[data-set="${key}"]`)
+            .forEach((sibling) => sibling.setAttribute("aria-pressed", String(sibling === btn)));
+        });
+      });
+    </script>
+  </body>
+</html>
