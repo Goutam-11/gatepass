@@ -1,6 +1,7 @@
 import type { Category } from "../generated/prisma/enums.js";
 import { DomainError } from "../lib/errors.js";
 import { normalizeEventCode } from "../lib/eventCode.js";
+import { MAX_TICKETS_PER_BOOKING } from "../lib/tickets.js";
 import { parsePageRequest } from "../lib/pagination.js";
 import type { EventDraft, EventFilter, EventPatch, PageRequest } from "./types.js";
 
@@ -17,6 +18,14 @@ const MAX_IMAGE_URL_LENGTH = 2048;
  * 500 on a public endpoint.
  */
 const MAX_INT4 = 2_147_483_647;
+
+/**
+ * `bookings.total_paise` is INTEGER and one request may take ten tickets, so a
+ * price above int4 max / 10 makes a legal purchase overflow inside Postgres —
+ * a 500 on an event the API itself accepted. The ceiling is derived from the
+ * schema rather than chosen.
+ */
+const MAX_PRICE_PAISE = Math.floor(MAX_INT4 / MAX_TICKETS_PER_BOOKING);
 
 /**
  * One call may add at most ten thousand seats: enough for any real venue, and
@@ -177,7 +186,13 @@ function requiredSeatCount(value: unknown): number {
 }
 
 function requiredPaise(value: unknown, field: string): number {
-  return boundedInteger(value, field, 0, "must be a whole number of paise, zero or more");
+  const paise = boundedInteger(value, field, 0, "must be a whole number of paise, zero or more");
+
+  if (paise > MAX_PRICE_PAISE) {
+    throw invalid(field, `must be at most ${MAX_PRICE_PAISE}`);
+  }
+
+  return paise;
 }
 
 function futureInstant(value: unknown, now: Date): Date {
