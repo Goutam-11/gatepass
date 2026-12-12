@@ -1,6 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { eventsApi } from "../../api/gateway";
-import { CATEGORIES, CATEGORY_LABELS, type Category } from "../../api/types";
+import {
+  CATEGORIES,
+  CATEGORY_LABELS,
+  type Category,
+  type EventCreateInput,
+} from "../../api/types";
 import { istLocalToUtc } from "./istDateTime";
 
 type Draft = {
@@ -28,9 +33,26 @@ const EMPTY_DRAFT: Draft = {
 };
 
 /**
- * The only write path in the Phase 7 organizer slice. Two conversions happen
- * exactly once, here, so nothing downstream sees rupees or a zoneless clock:
- * rupees → integer paise (D13) and IST wall clock → ISO-8601 UTC (D15).
+ * The two conversions the wire contract requires, kept pure so the form's
+ * submit handler reads as the request it builds: rupees → integer paise (D13)
+ * and IST wall clock → ISO-8601 UTC (D15). The API normalises the code itself.
+ */
+export function toCreateInput(draft: Draft): EventCreateInput {
+  return {
+    code: draft.code.trim(),
+    name: draft.name.trim(),
+    venue: draft.venue.trim(),
+    category: draft.category,
+    startsAt: istLocalToUtc(draft.startsAt),
+    pricePaise: Math.round(Number(draft.price) * 100),
+    seatsTotal: Number(draft.seatsTotal),
+    imageUrl: draft.imageUrl.trim() || null,
+  };
+}
+
+/**
+ * The only write path in the Phase 7 organizer slice. Edit, add seats and
+ * delete are Phase 8, so nothing here mutates an existing event.
  */
 export function CreateEventForm() {
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
@@ -47,16 +69,7 @@ export function CreateEventForm() {
     setError(null);
 
     try {
-      await eventsApi.create({
-        code: draft.code.trim(),
-        name: draft.name.trim(),
-        venue: draft.venue.trim(),
-        category: draft.category,
-        startsAt: istLocalToUtc(draft.startsAt),
-        pricePaise: Math.round(Number(draft.price) * 100),
-        seatsTotal: Number(draft.seatsTotal),
-        imageUrl: draft.imageUrl.trim() || null,
-      });
+      await eventsApi.create(toCreateInput(draft));
     } catch {
       setError("Something went wrong. Try again.");
     } finally {
@@ -67,10 +80,7 @@ export function CreateEventForm() {
   return (
     <form className="mt-4 space-y-4" onSubmit={(event) => void onSubmit(event)}>
       <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor="event-code" className="mb-1 block text-sm font-medium">
-            Code
-          </label>
+        <EventField id="event-code" label="Code" hint="4–32 chars: A–Z, 0–9, -">
           <input
             id="event-code"
             className="field"
@@ -79,13 +89,9 @@ export function CreateEventForm() {
             value={draft.code}
             onChange={(event) => update("code", event.target.value)}
           />
-          <p className="mt-1 text-xs text-muted">4–32 chars: A–Z, 0–9, -</p>
-        </div>
+        </EventField>
 
-        <div>
-          <label htmlFor="event-name" className="mb-1 block text-sm font-medium">
-            Name
-          </label>
+        <EventField id="event-name" label="Name">
           <input
             id="event-name"
             className="field"
@@ -93,12 +99,9 @@ export function CreateEventForm() {
             value={draft.name}
             onChange={(event) => update("name", event.target.value)}
           />
-        </div>
+        </EventField>
 
-        <div>
-          <label htmlFor="event-venue" className="mb-1 block text-sm font-medium">
-            Venue
-          </label>
+        <EventField id="event-venue" label="Venue">
           <input
             id="event-venue"
             className="field"
@@ -106,12 +109,9 @@ export function CreateEventForm() {
             value={draft.venue}
             onChange={(event) => update("venue", event.target.value)}
           />
-        </div>
+        </EventField>
 
-        <div>
-          <label htmlFor="event-category" className="mb-1 block text-sm font-medium">
-            Category
-          </label>
+        <EventField id="event-category" label="Category">
           <select
             id="event-category"
             className="field"
@@ -124,12 +124,9 @@ export function CreateEventForm() {
               </option>
             ))}
           </select>
-        </div>
+        </EventField>
 
-        <div>
-          <label htmlFor="event-starts-at" className="mb-1 block text-sm font-medium">
-            Starts at (IST)
-          </label>
+        <EventField id="event-starts-at" label="Starts at (IST)">
           <input
             id="event-starts-at"
             type="datetime-local"
@@ -138,12 +135,9 @@ export function CreateEventForm() {
             value={draft.startsAt}
             onChange={(event) => update("startsAt", event.target.value)}
           />
-        </div>
+        </EventField>
 
-        <div>
-          <label htmlFor="event-price" className="mb-1 block text-sm font-medium">
-            Price per ticket (₹)
-          </label>
+        <EventField id="event-price" label="Price per ticket (₹)">
           <input
             id="event-price"
             type="number"
@@ -154,12 +148,9 @@ export function CreateEventForm() {
             value={draft.price}
             onChange={(event) => update("price", event.target.value)}
           />
-        </div>
+        </EventField>
 
-        <div>
-          <label htmlFor="event-seats" className="mb-1 block text-sm font-medium">
-            Seats total
-          </label>
+        <EventField id="event-seats" label="Seats total">
           <input
             id="event-seats"
             type="number"
@@ -170,12 +161,9 @@ export function CreateEventForm() {
             value={draft.seatsTotal}
             onChange={(event) => update("seatsTotal", event.target.value)}
           />
-        </div>
+        </EventField>
 
-        <div>
-          <label htmlFor="event-image" className="mb-1 block text-sm font-medium">
-            Image URL (optional)
-          </label>
+        <EventField id="event-image" label="Image URL (optional)">
           <input
             id="event-image"
             type="url"
@@ -184,7 +172,7 @@ export function CreateEventForm() {
             value={draft.imageUrl}
             onChange={(event) => update("imageUrl", event.target.value)}
           />
-        </div>
+        </EventField>
       </div>
 
       {error !== null && (
@@ -201,5 +189,28 @@ export function CreateEventForm() {
         {pending ? "Creating event…" : "Create event"}
       </button>
     </form>
+  );
+}
+
+/** One label/hint/control stack, so eight fields cannot drift apart visually. */
+function EventField({
+  id,
+  label,
+  hint,
+  children,
+}: {
+  id: string;
+  label: string;
+  hint?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1 block text-sm font-medium">
+        {label}
+      </label>
+      {children}
+      {hint !== undefined && <p className="mt-1 text-xs text-muted">{hint}</p>}
+    </div>
   );
 }
