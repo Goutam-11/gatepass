@@ -1,9 +1,8 @@
-import { useState } from "react";
 import { Link } from "react-router";
 import type { BookingEvent, BookingWithEvent } from "../../api/types";
 import { ChevronRightIcon, PinIcon } from "../../components/icons";
 import { formatINR, formatShortDate } from "../../lib/format";
-import { placeholderClass } from "../../lib/placeholder";
+import { BookingArtwork } from "./BookingArtwork";
 import { bookingReference } from "./bookingReference";
 import { cancelState, ticketCopy } from "./bookingState";
 import { clockOf, dotClass } from "./calendar";
@@ -57,7 +56,11 @@ function SelectedBooking({ booking, onRequestCancel }: SelectedBookingProps) {
       </p>
 
       <article className="side-card">
-        <PanelArt event={event} />
+        {event === null ? (
+          <div aria-hidden="true" className="art-other aspect-video w-full" />
+        ) : (
+          <BookingArtwork event={event} className="aspect-video w-full" />
+        )}
 
         <div className="side-body">
           <StatusPill status={booking.status} />
@@ -129,36 +132,6 @@ function SelectedBooking({ booking, onRequestCancel }: SelectedBookingProps) {
         </div>
       </article>
     </>
-  );
-}
-
-/**
- * The panel's artwork: the event photograph when there is one, otherwise the
- * same deterministic category stand-in the dashboard uses, so a broken or
- * missing URL never shows a broken-image icon in the card.
- */
-function PanelArt({ event }: { event: BookingEvent | null }) {
-  const [broken, setBroken] = useState(false);
-  const showImage = event?.imageUrl !== null && event?.imageUrl !== undefined && !broken;
-
-  return (
-    <div className="relative aspect-video w-full overflow-hidden bg-surface-2">
-      {showImage && event !== null ? (
-        <img
-          src={event.imageUrl ?? ""}
-          alt=""
-          onError={() => setBroken(true)}
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-      ) : (
-        <div
-          aria-hidden="true"
-          className={`absolute inset-0 ${
-            event === null ? "art-other" : placeholderClass(event.category)
-          }`}
-        />
-      )}
-    </div>
   );
 }
 

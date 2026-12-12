@@ -1,4 +1,5 @@
 import { CATEGORY_LABELS, type BookingWithEvent } from "../../api/types";
+import { BookingArtwork } from "./BookingArtwork";
 import {
   bookingsByDay,
   bookingsInMonth,
@@ -123,8 +124,11 @@ function BookingChip({ booking, selected, onSelect }: BookingChipProps) {
       aria-label={chipName(booking)}
       onClick={() => onSelect(booking.id)}
     >
-      <b>{event.name}</b>
-      <em>{clockOf(event.startsAt)}</em>
+      <BookingArtwork event={event} className="cal-chip-art" />
+      <span className="cal-chip-text">
+        <b>{event.name}</b>
+        <em>{clockOf(event.startsAt)}</em>
+      </span>
     </button>
   );
 }
