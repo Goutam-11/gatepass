@@ -3,12 +3,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api/client";
 import { eventsApi } from "../../api/gateway";
 import {
-  CATEGORIES,
-  CATEGORY_LABELS,
   type Category,
   type EventDto,
   type EventUpdateInput,
 } from "../../api/types";
+import { DateTimeField } from "../../components/DateTimeField";
+import { SelectField } from "../../components/SelectField";
 import {
   GENERIC_FAILURE,
   isNotFound,
@@ -18,6 +18,7 @@ import {
 import { DialogShell } from "./DialogShell";
 import { Field } from "./Field";
 import { istLocalToUtc, utcToIstLocal } from "./istDateTime";
+import { CATEGORY_CHOICES } from "./options";
 import { invalidateEventLists } from "./queries";
 
 type EditDraft = {
@@ -25,7 +26,7 @@ type EditDraft = {
   name: string;
   venue: string;
   category: Category;
-  /** `datetime-local`, i.e. wall-clock time in IST with no offset. */
+  /** The IST wall clock the picker writes, e.g. `2027-05-14T19:00`. */
   startsAt: string;
   /** Rupees as typed; converted to integer paise on submit. */
   price: string;
@@ -76,8 +77,8 @@ export function toUpdateInput(draft: EditDraft): EditPayload {
  * The PATCH a save actually sends: only the fields whose value differs from
  * the row. Two reasons it matters. An unchanged past `startsAt` would be
  * rejected by the API's future check (a name-only edit of a started event must
- * still work), and an instant the datetime-local control only knows to the
- * minute must not be "corrected" by a no-op save.
+ * still work), and an instant the picker only knows to the minute must not be
+ * "corrected" by a no-op save.
  */
 export function toUpdatePatch(event: EventDto, draft: EditDraft): EventUpdateInput {
   const desired = toUpdateInput(draft);
@@ -197,28 +198,21 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
           </Field>
 
           <Field id="edit-category" label="Category" error={fieldErrors.category}>
-            <select
+            <SelectField
               id="edit-category"
-              className="field"
+              label="Category"
               value={draft.category}
-              onChange={(changeEvent) => update("category", changeEvent.target.value as Category)}
-            >
-              {CATEGORIES.map((category) => (
-                <option key={category} value={category}>
-                  {CATEGORY_LABELS[category]}
-                </option>
-              ))}
-            </select>
+              options={CATEGORY_CHOICES}
+              onChange={(category) => update("category", category as Category)}
+            />
           </Field>
 
           <Field id="edit-starts-at" label="Starts at (IST)" error={fieldErrors.startsAt}>
-            <input
+            <DateTimeField
               id="edit-starts-at"
-              type="datetime-local"
-              className="field"
-              required
+              label="Starts at (IST)"
               value={draft.startsAt}
-              onChange={(changeEvent) => update("startsAt", changeEvent.target.value)}
+              onChange={(startsAt) => update("startsAt", startsAt)}
             />
           </Field>
 

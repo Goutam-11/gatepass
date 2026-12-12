@@ -5,19 +5,10 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
-import {
-  addMonths,
-  buildMonthGrid,
-  monthLabel,
-  monthOf,
-  todayKey,
-  todayMonth,
-  WEEKDAYS,
-  type CalendarCell,
-  type Month,
-} from "../features/bookings/calendar";
+import { monthOf, todayMonth, type Month } from "../features/bookings/calendar";
 import { formatShortDate } from "../lib/format";
-import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "./icons";
+import { ChevronDownIcon } from "./icons";
+import { MonthCalendar } from "./MonthCalendar";
 
 export type DateFieldProps = {
   /** Visible chip text, e.g. "From". */
@@ -38,17 +29,6 @@ function monthOfValue(value: string): Month {
 /** The value as the chip reads it: `From · 14 Feb`. */
 function chipText(label: string, value: string): string {
   return value === "" ? label : `${label} · ${formatShortDate(`${value}T00:00:00.000Z`)}`;
-}
-
-function dayClass(cell: CalendarCell, selected: boolean): string {
-  if (selected) {
-    return "grid size-8 place-items-center rounded-[0.4375rem] bg-ink text-[0.72rem] font-semibold text-canvas tabular";
-  }
-  if (!cell.inMonth) {
-    return "grid size-8 place-items-center rounded-[0.4375rem] text-[0.72rem] text-muted/45 tabular hover:bg-surface-2";
-  }
-
-  return "grid size-8 place-items-center rounded-[0.4375rem] text-[0.72rem] text-ink tabular hover:bg-surface-2";
 }
 
 /**
@@ -116,8 +96,6 @@ export function DateField({ label, ariaLabel = label, value, onChange }: DateFie
     }
   }
 
-  const cells = buildMonthGrid(month, todayKey());
-
   return (
     <div ref={rootRef} className="relative inline-flex">
       <button
@@ -150,56 +128,12 @@ export function DateField({ label, ariaLabel = label, value, onChange }: DateFie
           onKeyDown={handleKeyDown}
           className="absolute top-[calc(100%+0.375rem)] left-0 z-40 w-[17.5rem] max-w-[calc(100vw-2rem)] rounded-[var(--radius-card)] border border-line bg-surface p-3 shadow-lift sm:left-auto sm:right-0"
         >
-          <div className="month-nav flex w-full justify-between" role="group" aria-label="Month">
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="Previous month"
-              onClick={() => setMonth((current) => addMonths(current, -1))}
-            >
-              <ChevronLeftIcon className="size-4" />
-            </button>
-
-            <span aria-live="polite">{monthLabel(month)}</span>
-
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="Next month"
-              onClick={() => setMonth((current) => addMonths(current, 1))}
-            >
-              <ChevronRightIcon className="size-4" />
-            </button>
-          </div>
-
-          <div
-            data-testid="datefield-weekdays"
-            aria-hidden="true"
-            className="mt-2 grid grid-cols-7 gap-1"
-          >
-            {WEEKDAYS.map((weekday) => (
-              <span
-                key={weekday}
-                className="py-1 text-center text-[0.59375rem] font-bold tracking-[0.14em] text-muted uppercase"
-              >
-                {weekday}
-              </span>
-            ))}
-          </div>
-
-          <div data-testid="datefield-grid" className="grid grid-cols-7 gap-1">
-            {cells.map((cell) => (
-              <button
-                key={cell.key}
-                type="button"
-                aria-pressed={cell.key === value}
-                onClick={() => choose(cell.key)}
-                className={dayClass(cell, cell.key === value)}
-              >
-                {cell.day}
-              </button>
-            ))}
-          </div>
+          <MonthCalendar
+            value={value}
+            month={month}
+            onMonthChange={setMonth}
+            onPick={choose}
+          />
 
           <div className="mt-2 border-t border-line pt-2 text-right">
             <button type="button" className="btn btn-quiet btn-xs" onClick={clear}>

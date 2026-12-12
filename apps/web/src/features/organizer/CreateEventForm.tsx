@@ -2,15 +2,12 @@ import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api/client";
 import { eventsApi } from "../../api/gateway";
-import {
-  CATEGORIES,
-  CATEGORY_LABELS,
-  type Category,
-  type EventCreateInput,
-  type EventDto,
-} from "../../api/types";
+import { type Category, type EventCreateInput, type EventDto } from "../../api/types";
+import { DateTimeField } from "../../components/DateTimeField";
+import { SelectField } from "../../components/SelectField";
 import { Field } from "./Field";
 import { istLocalToUtc } from "./istDateTime";
+import { CATEGORY_CHOICES } from "./options";
 import { invalidateEventLists } from "./queries";
 
 type Draft = {
@@ -18,7 +15,7 @@ type Draft = {
   name: string;
   venue: string;
   category: Category;
-  /** `datetime-local`, i.e. wall-clock time in IST with no offset. */
+  /** The IST wall clock the picker writes, e.g. `2027-05-14T19:00`. */
   startsAt: string;
   /** Rupees as typed; converted to integer paise on submit. */
   price: string;
@@ -48,7 +45,9 @@ export function toCreateInput(draft: Draft): EventCreateInput {
     name: draft.name.trim(),
     venue: draft.venue.trim(),
     category: draft.category,
-    startsAt: istLocalToUtc(draft.startsAt),
+    // An empty start stays empty: the API's VALIDATION reply lands under the
+    // field, where the browser's "please fill out this field" used to.
+    startsAt: draft.startsAt === "" ? "" : istLocalToUtc(draft.startsAt),
     pricePaise: Math.round(Number(draft.price) * 100),
     seatsTotal: Number(draft.seatsTotal),
     imageUrl: draft.imageUrl.trim() || null,
@@ -166,28 +165,21 @@ export function CreateEventForm() {
           </Field>
 
           <Field id="event-category" label="Category" error={fieldErrors.category}>
-            <select
+            <SelectField
               id="event-category"
-              className="field"
+              label="Category"
               value={draft.category}
-              onChange={(event) => update("category", event.target.value as Category)}
-            >
-              {CATEGORIES.map((category) => (
-                <option key={category} value={category}>
-                  {CATEGORY_LABELS[category]}
-                </option>
-              ))}
-            </select>
+              options={CATEGORY_CHOICES}
+              onChange={(category) => update("category", category as Category)}
+            />
           </Field>
 
           <Field id="event-starts-at" label="Starts at (IST)" error={fieldErrors.startsAt}>
-            <input
+            <DateTimeField
               id="event-starts-at"
-              type="datetime-local"
-              className="field"
-              required
+              label="Starts at (IST)"
               value={draft.startsAt}
-              onChange={(event) => update("startsAt", event.target.value)}
+              onChange={(startsAt) => update("startsAt", startsAt)}
             />
           </Field>
 

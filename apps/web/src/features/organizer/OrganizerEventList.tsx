@@ -1,16 +1,12 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import {
-  CATEGORIES,
-  CATEGORY_LABELS,
-  type Category,
-  type EventDto,
-} from "../../api/types";
+import type { Category, EventDto } from "../../api/types";
 import { FilterMenu, type FilterMenuOption } from "../../components/FilterMenu";
 import { CheckIcon, SearchIcon } from "../../components/icons";
 import { formatINR, formatIST } from "../../lib/format";
 import { AddSeatsDialog } from "./AddSeatsDialog";
 import { DeleteEventDialog } from "./DeleteEventDialog";
 import { EditEventDialog } from "./EditEventDialog";
+import { CATEGORY_FILTER_OPTIONS } from "./options";
 import { useMyEvents } from "./queries";
 
 /** At most one dialog is open; the kind decides which body renders. */
@@ -53,11 +49,6 @@ const NO_FILTERS: ConsoleFilters = { q: "", category: "all", status: "all" };
  * filter's own vocabulary cannot drift apart. `all` never crosses the wire —
  * filtering is local — it only means "this chip adds nothing".
  */
-const CATEGORY_OPTIONS: readonly FilterMenuOption[] = [
-  { value: "all", label: "All categories" },
-  ...CATEGORIES.map((category) => ({ value: category, label: CATEGORY_LABELS[category] })),
-];
-
 const STATUS_OPTIONS: readonly FilterMenuOption[] = [
   { value: "all", label: "All statuses" },
   { value: "on-sale", label: "On sale" },
@@ -212,7 +203,7 @@ function ConsoleBar({
       <FilterMenu
         label="Filter by category"
         value={filters.category}
-        options={CATEGORY_OPTIONS}
+        options={CATEGORY_FILTER_OPTIONS}
         onChange={(value) => onChange({ ...filters, category: value as CategoryFilter })}
       />
 
