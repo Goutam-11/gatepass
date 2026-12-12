@@ -120,18 +120,25 @@ beforeEach(() => {
 
 describe("BookingsPage — §7.3, one chip per booking and the selected panel", () => {
   it("puts the chip on the event's IST day and repeats the booking in the panel", async () => {
-    mine.mockResolvedValue(pageOf([makeBooking()]));
+    const booking = makeBooking({ id: "3f8a8f85-1b2c-4d5e-8f90-123456789abc" });
+    mine.mockResolvedValue(pageOf([booking]));
 
     renderPage();
 
-    const chip = await screen.findByRole("button", { name: chipName(makeBooking()) });
+    const chip = await screen.findByRole("button", { name: chipName(booking) });
     // The accent is the event's own category, straight off the wire.
     expect(chip).toHaveAttribute("data-cat", "concert");
     // The first booking of the shown month is selected, so the chip reads pressed.
     expect(chip).toHaveAttribute("aria-pressed", "true");
 
     const side = panel();
+    // Two codes, labelled for what they are: the event's ticket code is shared
+    // by every booker; the booking's own reference comes from its id.
+    expect(within(side).getByText("Event code")).toBeInTheDocument();
     expect(within(side).getByText("GP-NEON")).toBeInTheDocument();
+    expect(within(side).getByText("Booking")).toBeInTheDocument();
+    const reference = within(side).getByText("#3F8A8F85");
+    expect(reference).toHaveAttribute("title", "Booking reference");
     expect(within(side).getByText("Jawahar Kala Kendra")).toBeInTheDocument();
     expect(within(side).getByText("2 tickets")).toBeInTheDocument();
     expect(within(side).getByText(formatINR(299_800))).toBeInTheDocument();
@@ -462,7 +469,7 @@ describe("BookingsPage — §7.3, Cancel only when the booking is still cancelab
 });
 
 describe("BookingsPage — §5.8/§7.3, cancelling a booking", () => {
-  it("cancels the selected booking from the panel, locks its button and refetches", async () => {
+  it("asks first, then cancels the selected booking and refetches", async () => {
     const user = userEvent.setup();
     let resolveCancel: (booking: BookingWithEvent) => void = () => undefined;
     cancel.mockReturnValue(
@@ -483,18 +490,76 @@ describe("BookingsPage — §5.8/§7.3, cancelling a booking", () => {
 
     await user.click(await screen.findByRole("button", { name: "Cancel" }));
 
+    // Opening the confirmation has cancelled nothing.
+    expect(cancel).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("dialog", { name: "Cancel this booking?" });
+    expect(within(dialog).getByText("Neon Nights: Synthwave Live")).toBeInTheDocument();
+    expect(within(dialog).getByText(`2 tickets · ${formatINR(299_800)}`)).toBeInTheDocument();
+    const keep = within(dialog).getByRole("button", { name: "Keep booking" });
+    expect(keep).toHaveFocus();
+
+    await user.click(within(dialog).getByRole("button", { name: "Cancel booking" }));
+
     expect(cancel).toHaveBeenCalledWith("bkg_upcoming");
-    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Cancel booking" })).toBeDisabled();
+    expect(keep).toBeDisabled();
+    // The dialog reports the outcome; it does not vanish mid-request.
+    expect(screen.getByRole("dialog", { name: "Cancel this booking?" })).toBeInTheDocument();
 
     resolveCancel(makeBooking({ status: "cancelled", cancelledAt: "2026-12-12T06:30:00.000Z" }));
 
     expect(await screen.findByText("Cancelled on 12 Dec")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(mine).toHaveBeenCalledTimes(2);
     // A cancel restores seats; the organizer console's counters must not lag.
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["my-events"] });
   });
 
-  it("still cancels a row in list view", async () => {
+  it("closes on Keep booking without cancelling, and returns focus to the opener", async () => {
+    const user = userEvent.setup();
+    mine.mockResolvedValue(pageOf([makeBooking()]));
+
+    renderPage();
+    const opener = await screen.findByRole("button", { name: "Cancel" });
+    await user.click(opener);
+
+    const dialog = screen.getByRole("dialog", { name: "Cancel this booking?" });
+    await user.click(within(dialog).getByRole("button", { name: "Keep booking" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(cancel).not.toHaveBeenCalled();
+    expect(opener).toHaveFocus();
+    expect(within(panel()).getByText("Neon Nights: Synthwave Live")).toBeInTheDocument();
+  });
+
+  it("closes on Escape, on Close and on the backdrop without cancelling", async () => {
+    const user = userEvent.setup();
+    mine.mockResolvedValue(pageOf([makeBooking()]));
+
+    renderPage();
+    await screen.findByRole("button", { name: chipName(makeBooking()) });
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("dialog", { name: "Cancel this booking?" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    const closedByButton = screen.getByRole("dialog", { name: "Cancel this booking?" });
+    await user.click(within(closedByButton).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    const closedByBackdrop = screen.getByRole("dialog", { name: "Cancel this booking?" });
+    const backdrop = closedByBackdrop.parentElement;
+    expect(backdrop).not.toBeNull();
+    await user.click(backdrop as HTMLElement);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    expect(cancel).not.toHaveBeenCalled();
+  });
+
+  it("opens the same confirmation from a row in list view and cancels that booking", async () => {
     const user = userEvent.setup();
     cancel.mockResolvedValue(
       makeBooking({ status: "cancelled", cancelledAt: "2026-12-12T06:30:00.000Z" }),
@@ -507,11 +572,15 @@ describe("BookingsPage — §5.8/§7.3, cancelling a booking", () => {
 
     const row = screen.getByTestId("booking-row");
     await user.click(within(row).getByRole("button", { name: "Cancel" }));
+    expect(cancel).not.toHaveBeenCalled();
+
+    const dialog = await screen.findByRole("dialog", { name: "Cancel this booking?" });
+    await user.click(within(dialog).getByRole("button", { name: "Cancel booking" }));
 
     expect(cancel).toHaveBeenCalledWith("bkg_upcoming");
   });
 
-  it("says the booking can no longer be cancelled, in our words, and refetches", async () => {
+  it("keeps the dialog open and says the booking can no longer be cancelled", async () => {
     const user = userEvent.setup();
     cancel.mockRejectedValue(
       new ApiError(409, "NOT_CANCELLABLE", "booking 3f2a is already cancelled"),
@@ -519,17 +588,19 @@ describe("BookingsPage — §5.8/§7.3, cancelling a booking", () => {
     mine.mockResolvedValue(pageOf([makeBooking()]));
 
     renderPage();
-
     await user.click(await screen.findByRole("button", { name: "Cancel" }));
 
-    expect(
-      await screen.findByText("This booking can no longer be cancelled."),
-    ).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: "Cancel this booking?" });
+    await user.click(within(dialog).getByRole("button", { name: "Cancel booking" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "This booking can no longer be cancelled.",
+    );
+    expect(screen.getByRole("dialog", { name: "Cancel this booking?" })).toBeInTheDocument();
     expect(screen.queryByText("booking 3f2a is already cancelled")).not.toBeInTheDocument();
     await waitFor(() => expect(mine).toHaveBeenCalledTimes(2));
-    expect(
-      within(panel()).getByRole("heading", { name: "Neon Nights: Synthwave Live" }),
-    ).toBeInTheDocument();
+    // A failure unlocks the way out again.
+    expect(screen.getByRole("button", { name: "Close" })).toBeEnabled();
   });
 
   it("never shows the server's message for an unexpected failure", async () => {
@@ -540,14 +611,16 @@ describe("BookingsPage — §5.8/§7.3, cancelling a booking", () => {
     mine.mockResolvedValue(pageOf([makeBooking()]));
 
     renderPage();
-
     await user.click(await screen.findByRole("button", { name: "Cancel" }));
 
-    expect(await screen.findByText("Something went wrong. Try again.")).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: "Cancel this booking?" });
+    await user.click(within(dialog).getByRole("button", { name: "Cancel booking" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "Something went wrong. Try again.",
+    );
     expect(screen.queryByText(/ECONNREFUSED/)).not.toBeInTheDocument();
-    expect(
-      within(panel()).getByRole("heading", { name: "Neon Nights: Synthwave Live" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Cancel this booking?" })).toBeInTheDocument();
   });
 });
 
