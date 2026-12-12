@@ -123,7 +123,7 @@ export function CreateEventForm() {
   return (
     <section id="new-event" className="create-card">
       <header>
-        <h3>New event</h3>
+        <h2 className="section-title">New event</h2>
         <p className="text-[0.75rem] text-muted">Goes on sale the moment you publish it.</p>
       </header>
 
