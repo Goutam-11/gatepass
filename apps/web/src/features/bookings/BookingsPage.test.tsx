@@ -226,3 +226,42 @@ describe("BookingsPage — §5.8/§7.3, cancelling a booking", () => {
     expect(screen.getByText("Neon Nights: Synthwave Live")).toBeInTheDocument();
   });
 });
+
+describe("BookingsPage — §7.5, the states that are easy to forget", () => {
+  it("shows four skeleton rows while loading, not a spinner", async () => {
+    mine.mockReturnValue(new Promise(() => undefined));
+
+    renderPage();
+
+    await waitFor(() =>
+      expect(screen.getAllByTestId("booking-skeleton")).toHaveLength(4),
+    );
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("says there are no bookings yet and links back to the events", async () => {
+    mine.mockResolvedValue(pageOf([]));
+
+    renderPage();
+
+    expect(await screen.findByText("No bookings yet.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Browse events" })).toHaveAttribute("href", "/");
+  });
+
+  it("reports a failed list with our copy and a Retry that refetches", async () => {
+    const user = userEvent.setup();
+    mine
+      .mockRejectedValueOnce(new Error("connect ECONNREFUSED"))
+      .mockResolvedValueOnce(pageOf([makeBooking()]));
+
+    renderPage();
+
+    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
+    expect(screen.queryByText(/ECONNREFUSED/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(await screen.findByText("Neon Nights: Synthwave Live")).toBeInTheDocument();
+    expect(mine).toHaveBeenCalledTimes(2);
+  });
+});
