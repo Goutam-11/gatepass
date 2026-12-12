@@ -149,3 +149,23 @@ describe("BookingModal — the ticket stepper", () => {
     expect(increase).toBeDisabled();
   });
 });
+
+describe("BookingModal — the paise total", () => {
+  it("shows the price each and the seats left", () => {
+    renderModal();
+
+    expect(screen.getByText(`${formatINR(149_900)} each`)).toBeInTheDocument();
+    expect(screen.getByText("37 seats left")).toBeInTheDocument();
+  });
+
+  it("totals the tickets live as the stepper moves", async () => {
+    const user = userEvent.setup();
+    renderModal();
+
+    expect(screen.getByText(`Total ${formatINR(149_900)}`)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Increase tickets" }));
+
+    expect(screen.getByText(`Total ${formatINR(299_800)}`)).toBeInTheDocument();
+  });
+});
