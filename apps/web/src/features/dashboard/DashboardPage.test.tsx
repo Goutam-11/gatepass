@@ -432,7 +432,9 @@ describe("Dashboard — pagination (D28)", () => {
     expect(await screen.findByText("Showing 25–30 of 30 events")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
 
-    await user.selectOptions(screen.getByLabelText("Page size"), "48");
+    // The page-size control is a themed listbox now, not a native select.
+    await user.click(screen.getByRole("button", { name: "Page size" }));
+    await user.click(screen.getByRole("option", { name: "48" }));
 
     await waitFor(() => expect(currentLocation()).toBe("/?q=neon&pageSize=48"));
     await waitFor(() =>
