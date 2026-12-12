@@ -32,7 +32,7 @@ export function createEventService({ events, clock }: EventServiceDeps): EventSe
 
       const updated = await persistEvent(() => events.update(event.id, patch));
       if (updated === null) {
-        throw new DomainError("NOT_FOUND", "No such event.", 404);
+        throw noSuchEvent();
       }
 
       return updated;
@@ -77,7 +77,7 @@ export function createEventService({ events, clock }: EventServiceDeps): EventSe
 
       const updated = await events.addSeats(event.id, seats);
       if (updated === null) {
-        throw new DomainError("NOT_FOUND", "No such event.", 404);
+        throw noSuchEvent();
       }
 
       return updated;
@@ -99,7 +99,7 @@ async function requireMutableEvent(
   const event = await events.findById(id);
 
   if (event === null) {
-    throw new DomainError("NOT_FOUND", "No such event.", 404);
+    throw noSuchEvent();
   }
 
   if (actor.role !== "ADMIN" && event.organizerId !== actor.id) {
@@ -107,6 +107,11 @@ async function requireMutableEvent(
   }
 
   return event;
+}
+
+/** The same 404 from every place an event can turn out to be gone. */
+function noSuchEvent(): DomainError {
+  return new DomainError("NOT_FOUND", "No such event.", 404);
 }
 
 /**
