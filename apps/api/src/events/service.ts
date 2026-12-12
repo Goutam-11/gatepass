@@ -124,12 +124,20 @@ export function createEventService({ events, clock }: EventServiceDeps): EventSe
  * first so "does not exist" (404) is distinguishable from "not yours" (403);
  * ownership is settled before the request body is read, so a stranger cannot
  * probe the schema with invalid payloads.
+ *
+ * The id's shape is settled before the store for the same reason it is on the
+ * by-id read: a non-uuid would reach Postgres as a `uuid` parameter and the
+ * driver would raise a cast error, turning "no such event" into a 500.
  */
 async function requireMutableEvent(
   events: EventRepository,
   actor: Actor,
   id: string,
 ): Promise<EventRecord> {
+  if (!isUuid(id)) {
+    throw noSuchEvent();
+  }
+
   const event = await events.findById(id);
 
   if (event === null) {
