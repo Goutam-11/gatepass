@@ -157,7 +157,32 @@ in the quilt strip.
 
 ## Verification
 
-_This section is filled by the captain's final gate run and is deliberately last._
+| Gate | Result |
+| --- | --- |
+| `npm test -w @gatepass/web` | **160 passed** (14 files) |
+| `cd apps/api && npx vitest run` | **331 passed** (26 files) — includes the nine new `GET /events/:id` specs and the booking `category` specs |
+| `tsc --noEmit` (web + api) | clean |
+| `npm run build -w @gatepass/web` | 393.46 kB JS (115.66 kB gzip), 68.23 kB CSS (14.02 kB gzip), `hero.png` 455 kB |
+| Deploy | Worker `2a65c446-a83a-450e-8a42-d503aa0ae775` |
+| Browser pass against the deployment | `/`, `/?category=concert`, `/?q=zzzz-nothing`, `/events/<id>`, its booking success state, `/bookings` in calendar and list modes, `/organizer`, the edit dialog, `/login`, and at 390px the dashboard, the full-page menu and the event page — **zero page or console errors** |
+| Catalogue | six events before and after; every offerable event back at full seats (`240/240`, `500/500`, `180/180`, `300/300`, `400/400`) after the book-and-cancel; the cancelled booking stays visible in the calendar as a dashed chip |
+
+Screenshots: `docs/SCREENSHOTS/01…13` — dashboard, filtered, empty, event page, booking success,
+My bookings calendar, My bookings list, organizer console, edit dialog, login, mobile dashboard,
+mobile menu, mobile event page.
+
+Commits: `196e795` · `407753d` (months) · `3e5eb10` · `d45e84f` (focus trap) · `348cd23` ·
+`fdc1658` (rail-era shell, superseded) · `e231e93` · `96233d2` · `7afddf1` · `d3d6f6c` ·
+`df7f97e` · `e3e298d` · `9fb3143` · `bed5dff` (prototype rounds) · `73ba5dd` (rail-era docs,
+superseded) · `99e0449` · `9a90f6b` · `85ba785` (endpoint) · `48ba00e` · `00d8ef6` · `4860278`
+(shell) · `ad8865a` · `f4064f3` · `720a373` (dashboard) · `4f2d721` · `a5a27d4` · `710804e` ·
+`760a2cd` (event page) · `a794c50` · `94fa4a9` (calendar) · `ea5ab3c` · `35234c0` · `be77ec1`
+(console) · `b9754a6` · `6fbeaf5` · `34129f7` · `7fdcba9` · `7726cb1` (category + clamp) ·
+plus the hero, docs and screenshot commits that close the phase.
+
+Superseded commits are called out rather than rewritten: the rail shell and its docs were real
+work, committed honestly, and then replaced when the owner changed direction. History is not
+squashed to look tidy.
 
 ## What the next session should not redo
 

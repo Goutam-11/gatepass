@@ -7,26 +7,25 @@ Everything below is what a fresh agent needs. `AGENTS.md` at the repo root is th
 | Item | Value |
 | --- | --- |
 | Repo | `~/personal-projects/incubyte-assignment/gatepass` → `github.com/Goutam-11/gatepass` (public, `main` clean and pushed) |
-| Deployed app | `https://gatepass.goutamkumar-sharmq.workers.dev` — Worker version `6ec1d5a0-be06-4501-9613-737f4de0980e`, one host serves SPA + `/api/*` |
-| Tests | **449 passing** — 323 API (26 files) + 126 web (12 files); both `tsc --noEmit` clean |
-| Build | web JS 362.85 kB (gzip 108.75), CSS 42.71 kB (gzip 9.15); fonts 184 kB self-hosted; Worker 5.27 MB / 1615 kB gzip |
+| Deployed app | `https://gatepass.goutamkumar-sharmq.workers.dev` — Worker version `2a65c446-a83a-450e-8a42-d503aa0ae775`, one host serves SPA + `/api/*` |
+| Tests | **491 passing** — 331 API (26 files) + 160 web (14 files); both `tsc --noEmit` clean |
+| Build | web JS 393.46 kB (gzip 115.66), CSS 68.23 kB (gzip 14.02); fonts 184 kB self-hosted, hero art 455 kB; Worker 5.3 MB / 1616 kB gzip |
 | Done | Phases 0–9: foundation, spike, domain, schema, auth, rate limiting, events, bookings, SPA core, organizer console, **design pass** |
 | Next | **Phase 10 — the finish artifacts**: README (setup + AI usage), test report, `prompts/` audit, CI integration tests. Ask before starting |
-| Live catalogue | **exactly six seeded events, one cancelled booking.** `GP-FOUNDERS-TABLE` is deliberately sold out (0/120), all six have `imageUrl`s and Jaipur venues, and every offerable event is back at full seats (the design-pass browser run booked two and cancelled them). `npm run seed` is idempotent; `npm run seed:reset` is destructive and only on the owner's say-so |
-| Design state | **`DESIGN.md` exists and is the contract**; `apps/web/src/styles.css` is its only implementation. No raw `slate-*`/`rose-*`/`emerald-*`/`bg-white` remains in the booking or dialog chrome. Tokens, prototypes and the rejected directions live in `opendesign/` |
+| Live catalogue | **exactly six seeded events, two cancelled bookings.** `GP-FOUNDERS-TABLE` is deliberately sold out (0/120), all six have `imageUrl`s and Jaipur venues, and every offerable event is back at full seats (both browser runs booked and cancelled). The cancelled bookings are what makes the calendar screenshot show a confirmed and a cancelled chip. `npm run seed` is idempotent; `npm run seed:reset` is destructive and only on the owner's say-so |
+| Design state | **`DESIGN.md` exists and is the contract**; `apps/web/src/styles.css` is its only implementation. No raw `slate-*`/`rose-*`/`emerald-*`/`bg-white` anywhere in the UI. The approved prototype lives in `opendesign/mockups/box-office/` and is the reference for any new screen |
 | Demo accounts | `organizer@gatepass.dev` / `Gatepass#2027` (owns all six events) and `admin@gatepass.dev` / `Gatepass#2027`. A USER view needs a fresh registration (5/min/IP) |
 
 Everything is functional: router/auth shell, dashboard with URL-synced filters and pagination, booking modal, My bookings with cancel, organizer console with edit/add-seats/delete, shared pagination, all loading/empty/error/403/404/409 states — now in the “box office” visual language.
 
 ## What Phase 9 actually shipped
 
-- **Three prototypes, one chosen.** `opendesign/mockups/` holds directions A (box office), B (glass at dusk) and C (quilt poster), each with live accent/density/radius/nav controls, plus `compare.html` and the shared `BRIEF.md`. A shipped. The reasoning is in `decisions/phase-9-design.md`.
-- **`opendesign/design-systems/gatepass/`** — raw + semantic tokens, the `SKILL.md` rules, the ticket mark. Portable and auto-discoverable.
-- **`DESIGN.md`** — palette roles, type scale, spacing, radii, component states, motion, accessibility commitments.
-- **Fonts** — Bricolage Grotesque, Instrument Sans and Kaushan Script, self-hosted as latin + latin-ext woff2 pairs in `apps/web/public/fonts/` and preloaded from `index.html`. The **latin-ext subset is what carries `₹`** (U+20B9); do not “clean up” those files.
-- **Shell** — 248px rail, wordmark pinned bottom-left, quilt stripe on the rail edge, avatar/session menu, teal footer band, floating bottom nav under 1024px.
-- **a11y closed** — `useFocusTrap` (focus in, Tab wrap, focus return, preferred initial target), `aria-invalid` + `aria-describedby` wired by `Field`, visible focus ring, blocked actions that read as blocked, `prefers-reduced-motion` guard.
-- **Screenshots** — `docs/SCREENSHOTS/` (01–12: dashboard, filtered, empty, modal, success, bookings, cancelled booking, console, edit dialog, login, mobile dashboard, mobile console), captured **against the deployment** with zero console errors.
+- **One direction, iterated over three owner rounds.** `opendesign/mockups/box-office/` is the approved prototype (top bar, hero, clip-path ticket cards, event page, calendar, full footer) with live accent/density/corner controls. Directions B and C were built and dropped; the reasoning is in `decisions/phase-9-design.md`.
+- **`apps/web/src/styles.css` is the token layer**: top bar, hero, clip-path ticket, footer, calendar, event page, console primitives — plus the `@theme` colours, type, radii, shadows and easing every page consumes.
+- **The flows the owner changed**: booking moved from a modal onto **`/events/:id`**, and My bookings opens as a **calendar** with a list toggle. The dashboard card's sleeve and CTA both link to the event page.
+- **Two additive API changes**, both authorised: `GET /api/events/:id` (D32) and `category` on the bookings' event block (so the calendar legend describes real data). No existing route, status or error code moved.
+- **a11y**: `useFocusTrap` (focus in, Tab wrap, return, preferred target), `aria-invalid`/`aria-describedby` wired by `Field`, a full-page menu with `aria-expanded` + scroll lock + focus return, visible focus rings, `prefers-reduced-motion` guard.
+- **Screenshots** — `docs/SCREENSHOTS/01–13`, captured against the deployment with zero console errors.
 
 ## Non-negotiables (unchanged)
 
