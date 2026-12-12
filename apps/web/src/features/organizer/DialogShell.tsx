@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
+import { useDismissOnEscape } from "../../lib/useDialogDismiss";
 
 export type DialogShellProps = {
   /** The dialog's heading; it is also the accessible name (aria-labelledby). */
@@ -18,13 +19,22 @@ export function DialogShell({ title, initialFocusRef, onClose, children }: Dialo
   const headingId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
 
+  useDismissOnEscape(onClose);
+
   useEffect(() => {
     const target = initialFocusRef?.current ?? dialogRef.current;
     target?.focus();
   }, [initialFocusRef]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+      onMouseDown={(mouseEvent) => {
+        if (mouseEvent.target === mouseEvent.currentTarget) {
+          onClose();
+        }
+      }}
+    >
       <div
         ref={dialogRef}
         role="dialog"
@@ -33,12 +43,23 @@ export function DialogShell({ title, initialFocusRef, onClose, children }: Dialo
         tabIndex={-1}
         className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl outline-none"
       >
-        <h2
-          id={headingId}
-          className="text-lg font-semibold tracking-tight text-slate-900"
-        >
-          {title}
-        </h2>
+        <header className="flex items-start justify-between gap-4">
+          <h2
+            id={headingId}
+            className="text-lg font-semibold tracking-tight text-slate-900"
+          >
+            {title}
+          </h2>
+
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={onClose}
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+          >
+            <span aria-hidden="true">✕</span>
+          </button>
+        </header>
 
         {children}
       </div>

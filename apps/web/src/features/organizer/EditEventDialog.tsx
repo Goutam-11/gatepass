@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { ApiError } from "../../api/client";
 import { eventsApi } from "../../api/gateway";
 import {
   CATEGORIES,
@@ -54,6 +55,36 @@ export function toUpdateInput(draft: EditDraft): EventUpdateInput {
   };
 }
 
+type EditFailure = { message: string; fields: Record<string, string> };
+
+/**
+ * The API speaks four refusals an organizer can act on. Only a 400 VALIDATION
+ * carries copy written for this very form, so only that one's message and
+ * fields are shown verbatim; every other failure is ours, because a 500's text
+ * can name internals.
+ */
+export function describeEditFailure(failure: unknown): EditFailure {
+  if (failure instanceof ApiError) {
+    if (failure.code === "EVENT_CODE_TAKEN") {
+      return { message: "That event code is already in use.", fields: {} };
+    }
+
+    if (failure.status === 400 && failure.code === "VALIDATION") {
+      return { message: failure.message, fields: failure.fields ?? {} };
+    }
+
+    if (failure.status === 403) {
+      return { message: "You don't manage this event.", fields: {} };
+    }
+
+    if (failure.status === 404) {
+      return { message: "This event no longer exists.", fields: {} };
+    }
+  }
+
+  return { message: "Something went wrong. Try again.", fields: {} };
+}
+
 export type EditEventDialogProps = {
   event: EventDto;
   onClose: () => void;
@@ -70,6 +101,8 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<EditDraft>(() => draftFrom(event));
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [pending, setPending] = useState(false);
   const firstFieldRef = useRef<HTMLInputElement>(null);
 
   function update<K extends keyof EditDraft>(key: K, value: EditDraft[K]): void {
@@ -79,6 +112,8 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
   async function onSubmit(submitEvent: FormEvent<HTMLFormElement>): Promise<void> {
     submitEvent.preventDefault();
     setError(null);
+    setFieldErrors({});
+    setPending(true);
 
     try {
       const updated = await eventsApi.update(event.id, toUpdateInput(draft));
@@ -86,8 +121,19 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
       // The row is in both the organizer's list and the public catalogue.
       await invalidateEventLists(queryClient);
       onUpdated(updated.code);
-    } catch {
-      setError("Something went wrong. Try again.");
+    } catch (failure) {
+      const described = describeEditFailure(failure);
+
+      // A vanished event cannot be edited again; the list behind the dialog
+      // must stop offering it.
+      if (failure instanceof ApiError && failure.status === 404) {
+        await invalidateEventLists(queryClient);
+      }
+
+      setError(described.message);
+      setFieldErrors(described.fields);
+    } finally {
+      setPending(false);
     }
   }
 
@@ -95,7 +141,7 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
     <DialogShell title="Edit event" initialFocusRef={firstFieldRef} onClose={onClose}>
       <form className="mt-6 space-y-4" onSubmit={(submitEvent) => void onSubmit(submitEvent)}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <EditField id="edit-code" label="Code">
+          <EditField id="edit-code" label="Code" error={fieldErrors.code}>
             <input
               ref={firstFieldRef}
               id="edit-code"
@@ -107,7 +153,7 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
             />
           </EditField>
 
-          <EditField id="edit-name" label="Name">
+          <EditField id="edit-name" label="Name" error={fieldErrors.name}>
             <input
               id="edit-name"
               className="field"
@@ -117,7 +163,7 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
             />
           </EditField>
 
-          <EditField id="edit-venue" label="Venue">
+          <EditField id="edit-venue" label="Venue" error={fieldErrors.venue}>
             <input
               id="edit-venue"
               className="field"
@@ -127,7 +173,7 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
             />
           </EditField>
 
-          <EditField id="edit-category" label="Category">
+          <EditField id="edit-category" label="Category" error={fieldErrors.category}>
             <select
               id="edit-category"
               className="field"
@@ -142,7 +188,7 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
             </select>
           </EditField>
 
-          <EditField id="edit-starts-at" label="Starts at (IST)">
+          <EditField id="edit-starts-at" label="Starts at (IST)" error={fieldErrors.startsAt}>
             <input
               id="edit-starts-at"
               type="datetime-local"
@@ -153,7 +199,7 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
             />
           </EditField>
 
-          <EditField id="edit-price" label="Price per ticket (₹)">
+          <EditField id="edit-price" label="Price per ticket (₹)" error={fieldErrors.pricePaise}>
             <input
               id="edit-price"
               type="number"
@@ -166,7 +212,7 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
             />
           </EditField>
 
-          <EditField id="edit-image" label="Image URL (optional)">
+          <EditField id="edit-image" label="Image URL (optional)" error={fieldErrors.imageUrl}>
             <input
               id="edit-image"
               type="url"
@@ -187,6 +233,7 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
         <button
           type="submit"
           className="btn bg-accent px-4 py-2.5 text-surface hover:bg-accent-strong"
+          disabled={pending}
         >
           Save changes
         </button>
@@ -198,10 +245,12 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
 function EditField({
   id,
   label,
+  error,
   children,
 }: {
   id: string;
   label: string;
+  error?: string | undefined;
   children: ReactNode;
 }) {
   return (
@@ -210,6 +259,7 @@ function EditField({
         {label}
       </label>
       {children}
+      {error !== undefined && <p className="mt-1 text-xs text-danger">{error}</p>}
     </div>
   );
 }
