@@ -447,6 +447,26 @@ function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
   return { promise, resolve };
 }
 
+describe("OrganizerPage — console feedback", () => {
+  it("does not leave an old confirmation over a new action", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(makeEvent()));
+    vi.mocked(eventsApi.update).mockResolvedValue(makeEvent({ name: "Neon Nights!" }));
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await openEdit(user);
+    await user.type(within(dialog).getByLabelText("Name"), "!");
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText("Event updated. NEON-2027")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Add seats NEON-2027" }));
+    await screen.findByRole("dialog");
+
+    expect(screen.queryByText("Event updated. NEON-2027")).not.toBeInTheDocument();
+  });
+});
+
 describe("OrganizerPage — dismissing the edit dialog", () => {
   it("closes on Escape", async () => {
     writeSession("ORGANIZER");
