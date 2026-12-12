@@ -11,17 +11,11 @@ import type {
 
 export const authApi = {
   register(email: string, password: string): Promise<AuthResponse> {
-    return apiRequest<AuthResponse>("/api/auth/register", {
-      method: "POST",
-      body: JSON.stringify({ email, password }),
-    });
+    return sendJson<AuthResponse>("/api/auth/register", "POST", { email, password });
   },
 
   login(email: string, password: string): Promise<AuthResponse> {
-    return apiRequest<AuthResponse>("/api/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ email, password }),
-    });
+    return sendJson<AuthResponse>("/api/auth/login", "POST", { email, password });
   },
 
   /** D10: idempotent promotion; the response carries a fresh token because the role claim changed. */
@@ -40,39 +34,32 @@ export const eventsApi = {
   },
 
   create(input: EventCreateInput): Promise<EventDto> {
-    return apiRequest<EventDto>("/api/events", {
-      method: "POST",
-      body: JSON.stringify(input),
-    });
+    return sendJson<EventDto>("/api/events", "POST", input);
   },
 
   book(eventId: string, tickets: number): Promise<BookingDto> {
-    return apiRequest<BookingDto>(`${eventUrl(eventId)}/book`, {
-      method: "POST",
-      body: JSON.stringify({ tickets }),
-    });
+    return sendJson<BookingDto>(`${eventUrl(eventId)}/book`, "POST", { tickets });
   },
 
   /** PUT is PATCH-shaped: only the keys present are sent and written. */
   update(eventId: string, patch: EventUpdateInput): Promise<EventDto> {
-    return apiRequest<EventDto>(eventUrl(eventId), {
-      method: "PUT",
-      body: JSON.stringify(patch),
-    });
+    return sendJson<EventDto>(eventUrl(eventId), "PUT", patch);
   },
 
   /** The one door for inventory growth; `seatsTotal` cannot ride on PUT. */
   addSeats(eventId: string, seats: number): Promise<EventDto> {
-    return apiRequest<EventDto>(`${eventUrl(eventId)}/add-seats`, {
-      method: "POST",
-      body: JSON.stringify({ seats }),
-    });
+    return sendJson<EventDto>(`${eventUrl(eventId)}/add-seats`, "POST", { seats });
   },
 
   remove(eventId: string): Promise<void> {
     return apiRequest<void>(eventUrl(eventId), { method: "DELETE" });
   },
 };
+
+/** One JSON write path: the Content-Type and the body encoding cannot drift. */
+function sendJson<T>(path: string, method: "POST" | "PUT", body: unknown): Promise<T> {
+  return apiRequest<T>(path, { method, body: JSON.stringify(body) });
+}
 
 /** One encoder for every event-scoped URL, so an id can never be half-escaped. */
 function eventUrl(eventId: string): string {
