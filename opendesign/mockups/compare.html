@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gatepass — Phase 9 directions</title>
+    <link rel="icon" href="data:," />
+    <style>
+      @font-face {
+        font-family: "Instrument Sans";
+        src: url("../fonts/instrument-latin.woff2") format("woff2");
+        font-weight: 400 700;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "Bricolage Grotesque";
+        src: url("../fonts/bricolage-latin.woff2") format("woff2");
+        font-weight: 200 800;
+        font-display: swap;
+      }
+      :root {
+        --cream: #f7f1e5;
+        --surface: #fffcf6;
+        --ink: #16211f;
+        --ink-2: #43514c;
+        --line: #e2d7c4;
+        --pink: #d63b78;
+        --teal: #1d4744;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 32px;
+        background: #ece9e0;
+        color: var(--ink);
+        font-family: "Instrument Sans", system-ui, sans-serif;
+      }
+      header { max-width: 1500px; margin: 0 auto 24px; }
+      h1 {
+        font-family: "Bricolage Grotesque", sans-serif;
+        font-size: 34px;
+        font-weight: 500;
+        letter-spacing: -0.035em;
+        margin: 0 0 6px;
+      }
+      p { margin: 0; color: var(--ink-2); font-size: 14px; max-width: 90ch; line-height: 1.6; }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 20px;
+        max-width: 1500px;
+        margin: 0 auto;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .card h2 {
+        font-family: "Bricolage Grotesque", sans-serif;
+        font-size: 18px;
+        letter-spacing: -0.02em;
+        margin: 0;
+        padding: 14px 16px 2px;
+      }
+      .card small { padding: 0 16px 12px; color: #6e7c74; font-size: 12px; line-height: 1.45; display: block; }
+      .frame { position: relative; height: 460px; border-top: 1px solid var(--line); background: var(--cream); }
+      .frame iframe {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 1400px;
+        height: 2200px;
+        border: 0;
+        transform: scale(0.2536);
+        transform-origin: 0 0;
+      }
+      .card a.open {
+        display: block;
+        text-align: center;
+        padding: 10px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--cream);
+        background: var(--teal);
+        text-decoration: none;
+      }
+      .recommended { outline: 2px solid var(--pink); outline-offset: -2px; }
+      .tag {
+        display: inline-block;
+        margin-left: 8px;
+        font-size: 10px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        background: #fbe1ea;
+        color: var(--ink);
+        border-radius: 999px;
+        padding: 2px 7px;
+        vertical-align: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Gatepass — three directions for Phase 9</h1>
+      <p>
+        Same content, same shell requirements (left rail with the wordmark bottom-left on
+        desktop, floating bottom nav on phones), three different visual worlds. Click a frame
+        to open the full prototype; each one has a control bar that changes accent, density and
+        radius live. Direction A is the one implemented in the app.
+      </p>
+    </header>
+
+    <div class="grid">
+      <div class="card recommended">
+        <h2>Direction A — Box office <span class="tag">implemented</span></h2>
+        <small>Printed-ticket feel: cream paper, teal ink, a hot-pink stamp, perforated stubs.</small>
+        <div class="frame">
+          <iframe src="direction-a-boxoffice/index.html" title="Direction A" loading="lazy"></iframe>
+        </div>
+        <a class="open" href="direction-a-boxoffice/index.html">Open full prototype</a>
+      </div>
+
+      <div class="card">
+        <h2>Direction B — Glass at dusk</h2>
+        <small>Frosted layers over a periwinkle dusk gradient; soft, moody, more consumer-app.</small>
+        <div class="frame">
+          <iframe src="direction-b-glass/index.html" title="Direction B" loading="lazy"></iframe>
+        </div>
+        <a class="open" href="direction-b-glass/index.html">Open full prototype</a>
+      </div>
+
+      <div class="card">
+        <h2>Direction C — Quilt poster</h2>
+        <small>Craft-brutalist blocks, ink borders, patchwork artwork, oversized type.</small>
+        <div class="frame">
+          <iframe src="direction-c-quilt/index.html" title="Direction C" loading="lazy"></iframe>
+        </div>
+        <a class="open" href="direction-c-quilt/index.html">Open full prototype</a>
+      </div>
+    </div>
+  </body>
+</html>

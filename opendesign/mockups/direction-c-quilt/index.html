@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en" data-accent="pink" data-density="comfortable" data-radius="sharp" data-nav="rail" data-motion="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Gatepass — Direction C · Quilt poster</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body id="top">
+
+<svg class="sprite" aria-hidden="true" focusable="false" width="0" height="0">
+  <defs>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.4" y1="15.4" x2="20.5" y2="20.5"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.4 7-11.2A7 7 0 0 0 5 9.8C5 14.6 12 21 12 21Z"/><circle cx="12" cy="9.6" r="2.6"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="15" rx="1"/><line x1="3.5" y1="10.5" x2="20.5" y2="10.5"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/></symbol>
+    <symbol id="i-ticket" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="1"/><path d="M9 7v10"/><path d="M15 7v10" stroke-dasharray="2 2.4"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5"/><rect x="13.5" y="4" width="6.5" height="6.5"/><rect x="4" y="13.5" width="6.5" height="6.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><line x1="4" y1="20" x2="20" y2="20"/><line x1="7" y1="20" x2="7" y2="12"/><line x1="12" y1="20" x2="12" y2="6"/><line x1="17" y1="20" x2="17" y2="9"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><polyline points="14.5 5 7.5 12 14.5 19"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><polyline points="9.5 5 16.5 12 9.5 19"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><line x1="3" y1="7" x2="21" y2="7"/><line x1="3" y1="17" x2="21" y2="17"/><circle cx="9" cy="7" r="2.2"/><circle cx="15" cy="17" r="2.2"/></symbol>
+    <symbol id="i-door" viewBox="0 0 24 24"><path d="M14 4h6v16h-6"/><line x1="3" y1="12" x2="15" y2="12"/><polyline points="11 8 15 12 11 16"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><polyline points="4 12.5 9.5 18 20 6.5"/></symbol>
+  </defs>
+</svg>
+
+<header class="board-head">
+  <div class="board-head__main">
+    <p class="eyebrow">Gatepass · Phase 9 · design direction</p>
+    <h1 class="board-head__title">Quilt poster<span class="board-head__dot">.</span></h1>
+    <p class="board-head__sub">Flat craft-modernism: ink hairlines on cream, patchwork blocks carrying the structure, display type doing the shouting. Every block below is CSS.</p>
+  </div>
+  <div class="board-head__side">
+    <p class="mono">C / 04 frames</p>
+    <ul class="legend">
+      <li><span class="sw sw--pink"></span>Accent</li>
+      <li><span class="sw sw--peri"></span>Band</li>
+      <li><span class="sw sw--teal"></span>Structure</li>
+      <li><span class="sw sw--lime"></span>Quilt</li>
+    </ul>
+    <p class="board-head__hint">Controls sit bottom-right · board scrolls sideways →</p>
+  </div>
+</header>
+<div class="quilt-strip strip--board" aria-hidden="true"></div>
+
+<main class="board" id="frames">
+
+  <!-- ══ 01 · desktop dashboard ══════════════════════════════════════════ -->
+  <figure class="frame frame--desktop" id="frame-desktop" aria-labelledby="cap-1">
+    <figcaption class="frame__cap" id="cap-1">
+      <span>01 · Desktop dashboard</span>
+      <span class="frame__dim">1280 px</span>
+    </figcaption>
+
+    <div class="stage stage--desk">
+      <div class="app app--desk">
+
+        <aside class="rail" aria-label="Sidebar">
+          <div class="rail__top">
+            <p class="eyebrow rail__label">Gatepass · Jaipur</p>
+            <nav class="rail__nav" aria-label="Primary">
+              <a class="rail__item is-active" href="#frame-desktop" aria-current="page">
+                <svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg>
+                <span>Events</span>
+                <span class="rail__num mono">06</span>
+              </a>
+              <a class="rail__item" href="#rows">
+                <svg class="ico" aria-hidden="true"><use href="#i-ticket"/></svg>
+                <span>My bookings</span>
+              </a>
+              <a class="rail__item" href="#rows">
+                <svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg>
+                <span>Organizer</span>
+              </a>
+            </nav>
+            <div class="rail__swatch">
+              <div class="rail__quilt" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <p class="mono">patchwork no. 04</p>
+              <p class="meta">Six blocks, six events — one block per category, stitched with ink.</p>
+            </div>
+          </div>
+          <div class="rail__bottom">
+            <div class="session">
+              <span class="avatar" aria-hidden="true">SR</span>
+              <span class="session__id">
+                <strong>Sanjana Rathore</strong>
+                <span class="meta">Organizer</span>
+              </span>
+              <button class="iconbtn" aria-label="Sign out">
+                <svg class="ico" aria-hidden="true"><use href="#i-door"/></svg>
+              </button>
+            </div>
+            <a class="wordmark" href="#top" aria-label="Gatepass home">
+              <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+              <span class="wordmark__text">gatepass</span>
+            </a>
+          </div>
+        </aside>
+
+        <div class="shell">
+
+          <header class="pagehead">
+            <div class="pagehead__top">
+              <span class="pagehead__brand" aria-hidden="true">
+                <span class="mark mark--sm"><i></i><i></i><i></i><i></i></span>
+                <span class="wordmark__text wordmark__text--sm">gatepass</span>
+              </span>
+              <p class="eyebrow">Season one · Feb — Apr 2027</p>
+            </div>
+            <div class="pagehead__row">
+              <div class="pagehead__lead">
+                <h2 class="pagehead__title">Events in Jaipur</h2>
+                <p class="pagehead__sub">Six events, six venues, all times IST. Block prints by category.</p>
+              </div>
+              <div class="pagehead__actions">
+                <div class="statcard">
+                  <span class="statcard__bar" aria-hidden="true"></span>
+                  <p class="eyebrow">Bookings open</p>
+                  <p class="statcard__num">04<span class="statcard__of">/06</span></p>
+                  <p class="meta">Two closed: one sold out</p>
+                </div>
+                <button class="btn btn--ink" type="button">View bookings</button>
+              </div>
+            </div>
+          </header>
+
+          <div class="quilt-strip strip--head" aria-hidden="true"></div>
+
+          <section class="filters" aria-label="Search and filter events">
+            <label class="search" for="q-desk">
+              <svg class="ico" aria-hidden="true"><use href="#i-search"/></svg>
+              <input id="q-desk" type="search" placeholder="Search events, venues…" autocomplete="off">
+            </label>
+            <div class="chips" role="group" aria-label="Filter by category">
+              <button class="chip is-on" type="button" aria-pressed="true">All</button>
+              <button class="chip" type="button" aria-pressed="false">Concert</button>
+              <button class="chip" type="button" aria-pressed="false">Conference</button>
+              <button class="chip" type="button" aria-pressed="false">Sports</button>
+              <button class="chip" type="button" aria-pressed="false">Theatre</button>
+              <button class="chip" type="button" aria-pressed="false">Other</button>
+            </div>
+            <button class="btn btn--ghost btn--filters" type="button">
+              <svg class="ico" aria-hidden="true"><use href="#i-sliders"/></svg>
+              Filters
+            </button>
+          </section>
+
+          <section class="grid" aria-label="Six events">
+
+            <article class="card">
+              <div class="card__art art--q1" aria-hidden="true">
+                <span class="art__tag mono">Q01</span>
+                <span class="art__cat">Concert</span>
+              </div>
+              <div class="card__body">
+                <p class="card__kicker"><span class="eyebrow eyebrow--accent">Concert</span><span class="mono">14 Feb</span></p>
+                <h3 class="card__title">Neon Nights: Synthwave Live</h3>
+                <p class="meta"><svg class="ico ico--sm" aria-hidden="true"><use href="#i-pin"/></svg>Jawahar Kala Kendra, Jaipur</p>
+                <p class="meta"><svg class="ico ico--sm" aria-hidden="true"><use href="#i-cal"/></svg>14 Feb 2027 · 7:00 PM</p>
+                <div class="card__foot">
+                  <p class="price"><span class="price__num">₹1,499</span><span class="price__meta">240 seats</span></p>
+                  <button class="btn btn--accent" type="button">Book tickets</button>
+                </div>
+              </div>
+            </article>
+
+            <article class="card card--out">
+              <div class="card__art art--q2" aria-hidden="true">
+                <span class="art__tag mono">Q02</span>
+                <span class="art__cat">Conference</span>
+                <span class="stamp">Sold out</span>
+              </div>
+              <div class="card__body">
+                <p class="card__kicker"><span class="eyebrow eyebrow--accent">Conference</span><span class="mono">2 Mar</span></p>
+                <h3 class="card__title">Founders Table 2027</h3>
+                <p class="meta"><svg class="ico ico--sm" aria-hidden="true"><use href="#i-pin"/></svg>Jaipur Convention Centre, Sitapura</p>
+                <p class="meta"><svg class="ico ico--sm" aria-hidden="true"><use href="#i-cal"/></svg>2 Mar 2027 · 10:00 AM</p>
+                <div class="card__foot">
+                  <p class="price"><span class="price__num">₹4,999</span><span class="price__meta">240 seats</span></p>
+                  <button class="btn btn--dead" type="button" disabled>Sold out</button>
+                </div>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="card__art art--q3" aria-hidden="true">
+                <span class="art__tag mono">Q03</span>
+                <span class="art__cat">Sports</span>
+              </div>
+              <div class="card__body">
+                <p class="card__kicker"><span class="eyebrow eyebrow--accent">Sports</span><span class="mono">14 Mar</span></p>
+                <h3 class="card__title">Rajasthan Derby</h3>
+                <p class="meta"><svg class="ico ico--sm" aria-hidden="true"><use href="#i-pin"/></svg>Sawai Mansingh Stadium, Jaipur</p>
+                <p class="meta"><svg class="ico ico--sm" aria-hidden="true"><use href="#i-cal"/></svg>14 Mar 2027 · 4:00 PM</p>
+                <div class="card__foot">
+                  <p class="price"><span class="price__num">₹899</span><span class="price__meta">500 seats</span></p>
+                  <button class="btn btn--accent" type="button">Book tickets</button>
+                </div>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="card__art art--q4" aria-hidden="true">
+                <span class="art__tag mono">Q04</span>
+                <span class="art__cat">Theatre</span>
+              </div>
+              <div class="card__body">
+                <p class="card__kicker"><span class="eyebrow eyebrow--accent">Theatre</span><span class="mono">27 Mar</span></p>
+                <h3 class="card__title">Rangoli: A Kathak Evening</h3>
+                <p class="meta"><svg class="ico ico--sm" aria-hidden="true"><use href="#i-pin"/></svg>Albert Hall Museum, Jaipur</p>
+                <p class="meta"><svg class="ico ico--sm" aria-hidden="true"><use href="#i-cal"/></svg>27 Mar 2027 · 7:30 PM</p>
+                <div class="card__foot">
+                  <p class="price"><span class="price__num">₹749</span><span class="price__meta">180 seats</span></p>
+                  <button class="btn btn--accent" type="button">Book tickets</button>
+                </div>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="card__art art--q5" aria-hidden="true">
+                <span class="art__tag mono">Q05</span>
+                <span class="art__cat">Conference</span>
+              </div>
+              <div class="card__body">
+                <p class="card__kicker"><span class="eyebrow eyebrow--accent">Conference</span><span class="mono">10 Apr</span></p>
+                <h3 class="card__title">Pink City Lit Fest</h3>
+                <p class="meta"><svg class="ico ico--sm" aria-hidden="true"><use href="#i-pin"/></svg>Hotel Clarks Amer, Jaipur</p>
+                <p class="meta"><svg class="ico ico--sm" aria-hidden="true"><use href="#i-cal"/></svg>10 Apr 2027 · 11:00 AM</p>
+                <div class="card__foot">
+                  <p class="price"><span class="price__num">₹2,499</span><span class="price__meta">300 seats</span></p>
+                  <button class="btn btn--accent" type="button">Book tickets</button>
+                </div>
+              </div>
+            </article>
+
+            <article class="card card--closed">
+              <div class="card__art art--q6" aria-hidden="true">
+                <span class="art__tag mono">Q06</span>
+                <span class="art__cat">Other</span>
+                <span class="stamp stamp--closed">Sales closed</span>
+              </div>
+              <div class="card__body">
+                <p class="card__kicker"><span class="eyebrow eyebrow--accent">Other</span><span class="mono">24 Apr</span></p>
+                <h3 class="card__title">Jaipur Food Carnival</h3>
+                <p class="meta"><svg class="ico ico--sm" aria-hidden="true"><use href="#i-pin"/></svg>Narain Niwas Palace, Jaipur</p>
+                <p class="meta"><svg class="ico ico--sm" aria-hidden="true"><use href="#i-cal"/></svg>24 Apr 2027 · 6:00 PM</p>
+                <div class="card__foot">
+                  <p class="price"><span class="price__num">₹599</span><span class="price__meta">400 seats</span></p>
+                  <button class="btn btn--dead" type="button" disabled>Booking closed</button>
+                </div>
+              </div>
+            </article>
+
+          </section>
+
+          <div class="pager">
+            <p class="pager__count">Showing 1–6 of 6 events</p>
+            <div class="pager__right">
+              <label class="pagesize" for="ps-desk">
+                <span>Page size</span>
+                <span class="selectwrap">
+                  <select id="ps-desk">
+                    <option selected>6</option>
+                    <option>12</option>
+                    <option>24</option>
+                  </select>
+                  <svg class="ico ico--sm" aria-hidden="true"><use href="#i-right"/></svg>
+                </span>
+              </label>
+              <div class="arrows">
+                <button class="iconbtn iconbtn--bordered" type="button" aria-label="Previous page" disabled>
+                  <svg class="ico" aria-hidden="true"><use href="#i-left"/></svg>
+                </button>
+                <button class="iconbtn iconbtn--bordered" type="button" aria-label="Next page" disabled>
+                  <svg class="ico" aria-hidden="true"><use href="#i-right"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="quilt-strip strip--foot" aria-hidden="true"></div>
+
+          <footer class="footband">
+            <div class="footband__left">
+              <span class="mark mark--sm" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+              <p>Gatepass · Jaipur · all times IST</p>
+            </div>
+            <p class="mono footband__right">INR · UPI · cards</p>
+          </footer>
+
+        </div>
+      </div>
+
+      <nav class="pillnav deskpill" aria-label="Primary (floating desktop)">
+        <a class="pillnav__item is-active" href="#frame-desktop" aria-current="page">
+          <svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg><span>Events</span>
+        </a>
+        <a class="pillnav__item" href="#rows">
+          <svg class="ico" aria-hidden="true"><use href="#i-ticket"/></svg><span>My bookings</span>
+        </a>
+        <a class="pillnav__item" href="#rows">
+          <svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg><span>Organizer</span>
+        </a>
+      </nav>
+    </div>
+  </figure>
+
+  <!-- ══ 02 · mobile dashboard ═══════════════════════════════════════════ -->
+  <figure class="frame frame--mobile" id="frame-mobile" aria-labelledby="cap-2">
+    <figcaption class="frame__cap" id="cap-2">
+      <span>02 · Mobile dashboard</span>
+      <span class="frame__dim">390 px</span>
+    </figcaption>
+
+    <div class="stage stage--mob">
+      <div class="mob">
+
+        <header class="mob__top">
+          <div>
+            <p class="eyebrow">Gatepass</p>
+            <h2 class="mob__title">Events</h2>
+          </div>
+          <button class="avatar avatar--btn" type="button" aria-label="Account: Sanjana Rathore">SR</button>
+        </header>
+
+        <div class="mob__band">
+          <p class="eyebrow">Season one · Jaipur</p>
+          <h3 class="mob__head">Events in Jaipur</h3>
+          <p class="mob__sub">Six events · all times IST</p>
+        </div>
+        <div class="quilt-strip strip--head strip--mob" aria-hidden="true"></div>
+
+        <div class="mob__body">
+          <label class="search search--mob" for="q-mob">
+            <svg class="ico" aria-hidden="true"><use href="#i-search"/></svg>
+            <input id="q-mob" type="search" placeholder="Search events, venues…" autocomplete="off">
+          </label>
+
+          <div class="chips chips--mob" role="group" aria-label="Filter by category">
+            <button class="chip is-on" type="button" aria-pressed="true">All</button>
+            <button class="chip" type="button" aria-pressed="false">Concert</button>
+            <button class="chip" type="button" aria-pressed="false">Conference</button>
+            <button class="chip" type="button" aria-pressed="false">Sports</button>
+          </div>
+
+          <article class="mcard">
+            <div class="mcard__art art--q1" aria-hidden="true">
+              <span class="art__tag mono">Q01</span>
+            </div>
+            <div class="mcard__body">
+              <p class="card__kicker"><span class="eyebrow eyebrow--accent">Concert</span><span class="mono">14 Feb</span></p>
+              <h3 class="mcard__title">Neon Nights: Synthwave Live</h3>
+              <p class="meta"><svg class="ico ico--sm" aria-hidden="true"><use href="#i-pin"/></svg>Jawahar Kala Kendra · 7:00 PM</p>
+              <div class="mcard__foot">
+                <p class="price"><span class="price__num">₹1,499</span><span class="price__meta">240 seats</span></p>
+                <button class="btn btn--accent" type="button">Book tickets</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="mcard mcard--out">
+            <div class="mcard__art art--q2" aria-hidden="true">
+              <span class="art__tag mono">Q02</span>
+              <span class="stamp">Sold out</span>
+            </div>
+            <div class="mcard__body">
+              <p class="card__kicker"><span class="eyebrow eyebrow--accent">Conference</span><span class="mono">2 Mar</span></p>
+              <h3 class="mcard__title">Founders Table 2027</h3>
+              <p class="meta"><svg class="ico ico--sm" aria-hidden="true"><use href="#i-pin"/></svg>Jaipur Convention Centre · 10:00 AM</p>
+              <div class="mcard__foot">
+                <p class="price"><span class="price__num">₹4,999</span><span class="price__meta">240 seats</span></p>
+                <button class="btn btn--dead" type="button" disabled>Sold out</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="mcard">
+            <div class="mcard__art art--q3" aria-hidden="true">
+              <span class="art__tag mono">Q03</span>
+            </div>
+            <div class="mcard__body">
+              <p class="card__kicker"><span class="eyebrow eyebrow--accent">Sports</span><span class="mono">14 Mar</span></p>
+              <h3 class="mcard__title">Rajasthan Derby</h3>
+              <p class="meta"><svg class="ico ico--sm" aria-hidden="true"><use href="#i-pin"/></svg>Sawai Mansingh Stadium · 4:00 PM</p>
+            </div>
+          </article>
+        </div>
+
+        <nav class="pillnav pillnav--mob" aria-label="Primary (mobile)">
+          <a class="pillnav__item is-active" href="#frame-mobile" aria-current="page">
+            <svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg><span>Events</span>
+          </a>
+          <a class="pillnav__item" href="#rows">
+            <svg class="ico" aria-hidden="true"><use href="#i-ticket"/></svg><span>My bookings</span>
+          </a>
+          <a class="pillnav__item" href="#rows">
+            <svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg><span>Organizer</span>
+          </a>
+        </nav>
+
+      </div>
+    </div>
+  </figure>
+
+  <!-- ══ 03 · booking modal ══════════════════════════════════════════════ -->
+  <figure class="frame frame--modal" id="frame-modal" aria-labelledby="cap-3">
+    <figcaption class="frame__cap" id="cap-3">
+      <span>03 · Booking modal — 2 tickets</span>
+      <span class="frame__dim">Confirm booking → tear</span>
+    </figcaption>
+
+    <div class="stage stage--modal">
+
+      <div class="ghost" aria-hidden="true">
+        <div class="ghost__rail">
+          <span class="ghost__block" style="height:44px"></span>
+          <span class="ghost__block" style="height:44px"></span>
+          <span class="ghost__block" style="height:44px"></span>
+        </div>
+        <div class="ghost__main">
+          <div class="ghost__band"><span class="ghost__line" style="width:46%;height:44px"></span><span class="ghost__line" style="width:24%;height:12px"></span><span class="ghost__stat"></span></div>
+          <div class="ghost__strip"></div>
+          <div class="ghost__filters"><span class="ghost__line" style="width:260px;height:38px"></span><span class="ghost__line" style="width:120px;height:38px"></span><span class="ghost__line" style="width:90px;height:38px"></span></div>
+          <div class="ghost__cards"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+      </div>
+      <div class="scrim"></div>
+
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+
+        <div class="dialog__form" id="dlg-form">
+          <div class="quilt-strip strip--head strip--dlg" aria-hidden="true"></div>
+          <div class="dialog__head">
+            <div>
+              <p class="eyebrow">Concert · 14 Feb 2027 · 7:00 PM IST</p>
+              <h2 class="dialog__title" id="dlg-title">Neon Nights: Synthwave Live</h2>
+              <p class="meta"><svg class="ico ico--sm" aria-hidden="true"><use href="#i-pin"/></svg>Jawahar Kala Kendra, Jaipur</p>
+            </div>
+            <button class="iconbtn iconbtn--bordered" type="button" id="dlg-close" aria-label="Close booking dialog">
+              <svg class="ico" aria-hidden="true"><use href="#i-close"/></svg>
+            </button>
+          </div>
+
+          <div class="dialog__body">
+            <div class="qty">
+              <span class="eyebrow">Tickets</span>
+              <div class="stepper" role="group" aria-label="Ticket quantity">
+                <button class="stepper__btn" type="button" data-step="-1" aria-label="Remove one ticket">
+                  <svg class="ico" aria-hidden="true"><use href="#i-minus"/></svg>
+                </button>
+                <output class="stepper__val" id="qty" aria-live="polite">2</output>
+                <button class="stepper__btn" type="button" data-step="1" aria-label="Add one ticket">
+                  <svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>
+                </button>
+              </div>
+            </div>
+            <p class="meta qty__note">₹1,499 each · max 6 per booking</p>
+
+            <div class="ledger">
+              <div class="ledger__row">
+                <span>Tickets</span>
+                <span class="ledger__val mono"><span id="qty-a">2</span> × ₹1,499</span>
+              </div>
+              <div class="ledger__row">
+                <span>Booking fee</span>
+                <span class="ledger__val mono">₹0</span>
+              </div>
+              <div class="ledger__row ledger__row--total">
+                <span>Total</span>
+                <span class="ledger__val" id="total">₹2,998</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="dialog__foot">
+            <p class="dialog__note mono" id="dlg-note">2 tickets · ₹2,998</p>
+            <div class="dialog__actions">
+              <button class="btn btn--ghost" type="button" id="dlg-cancel">Cancel</button>
+              <button class="btn btn--accent" type="button" id="confirm">Confirm booking</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="success" id="success" role="status" aria-live="polite" hidden>
+          <div class="quilt-strip strip--foot strip--dlg" aria-hidden="true"></div>
+          <div class="stub">
+            <div class="stub__main">
+              <p class="eyebrow">Booked · GP-7F2Q4K</p>
+              <h2 class="stub__title" id="ok-title" tabindex="-1">Neon Nights: Synthwave Live</h2>
+              <p class="meta">14 Feb 2027 · 7:00 PM · Jawahar Kala Kendra</p>
+              <div class="stub__meta">
+                <span class="mono"><span id="ok-qty">2</span> tickets</span>
+                <span class="mono" id="ok-total">₹2,998</span>
+              </div>
+            </div>
+            <div class="stub__perf" aria-hidden="true">
+              <span class="stub__notch"></span>
+              <span class="stub__tear"></span>
+              <span class="stub__notch"></span>
+            </div>
+            <div class="stub__stub">
+              <div>
+                <p class="mono">GATE · 7:00 PM</p>
+                <p class="stub__code">GP-7F2Q4K</p>
+              </div>
+              <div class="stub__actions">
+                <button class="btn btn--ink btn--sm" type="button">View bookings</button>
+                <button class="btn btn--ghost btn--sm" type="button" data-reset>Book more</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </figure>
+
+  <!-- ══ 04 · my-booking row + organizer row ═════════════════════════════ -->
+  <figure class="frame frame--rows" id="rows" aria-labelledby="cap-4">
+    <figcaption class="frame__cap" id="cap-4">
+      <span>04 · Ticket row + organizer row</span>
+      <span class="frame__dim">components</span>
+    </figcaption>
+
+    <div class="stage stage--rows">
+      <div class="rows">
+
+        <div class="panel">
+          <div class="panel__head">
+            <p class="eyebrow">My bookings · row</p>
+            <span class="mono">GP-7F2Q4K</span>
+          </div>
+          <div class="brow">
+            <div class="thumb thumb--concert" aria-hidden="true"></div>
+            <div class="brow__id">
+              <h3 class="brow__title">Neon Nights: Synthwave Live</h3>
+              <p class="meta">14 Feb 2027 · 7:00 PM · Jawahar Kala Kendra</p>
+              <p class="code mono">GP-7F2Q4K</p>
+            </div>
+            <div class="brow__cell"><span class="meta">Tickets</span><span class="num">2</span></div>
+            <div class="brow__cell"><span class="meta">Paid</span><span class="num">₹2,998</span></div>
+            <div class="brow__cell"><span class="meta">Status</span><span class="pill pill--ok">Confirmed</span></div>
+            <button class="btn btn--danger" type="button">Cancel</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel__head">
+            <p class="eyebrow">Organizer · table row</p>
+            <span class="mono">console</span>
+          </div>
+          <table class="otable">
+            <thead>
+              <tr>
+                <th scope="col">Event</th>
+                <th scope="col">Date</th>
+                <th scope="col">Price</th>
+                <th scope="col">Seats</th>
+                <th scope="col">Status</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row" class="otable__event"><span class="dot dot--orange" aria-hidden="true"></span>Rangoli: A Kathak Evening</th>
+                <td class="mono">27 Mar 2027</td>
+                <td class="num">₹749</td>
+                <td class="num">180</td>
+                <td><span class="pill pill--live">On sale</span></td>
+                <td><button class="btn btn--ghost btn--sm" type="button">Edit</button></td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="notice">
+            <span class="notice__mark" aria-hidden="true">!</span>
+            <p>You don't manage this event.</p>
+            <button class="btn btn--ghost btn--sm" type="button">Back to My events</button>
+          </div>
+        </div>
+
+        <div class="panel panel--empty">
+          <div class="panel__head">
+            <p class="eyebrow">Empty result · state</p>
+            <span class="mono">0 of 6</span>
+          </div>
+          <div class="empty">
+            <div class="empty__art" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <div class="empty__copy">
+              <p class="empty__text">No events match those filters.</p>
+              <p class="meta">Try another category or reset the search.</p>
+            </div>
+            <button class="btn btn--ghost" type="button">Clear filters</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </figure>
+
+</main>
+
+<aside class="controls" aria-label="Design controls">
+  <div class="controls__head">
+    <p class="eyebrow">Live controls</p>
+    <button class="controls__reset" type="button" data-reset-controls>Reset</button>
+  </div>
+
+  <div class="controls__group">
+    <p class="controls__label">Accent</p>
+    <div class="seg" role="group" aria-label="Accent colour">
+      <button class="seg__btn" type="button" data-set="accent" data-value="pink" aria-pressed="true"><span class="sw sw--pink" aria-hidden="true"></span>Pink</button>
+      <button class="seg__btn" type="button" data-set="accent" data-value="periwinkle" aria-pressed="false"><span class="sw sw--peri" aria-hidden="true"></span>Peri</button>
+      <button class="seg__btn" type="button" data-set="accent" data-value="orange" aria-pressed="false"><span class="sw sw--orange" aria-hidden="true"></span>Orange</button>
+    </div>
+  </div>
+
+  <div class="controls__group">
+    <p class="controls__label">Density</p>
+    <div class="seg" role="group" aria-label="Density">
+      <button class="seg__btn" type="button" data-set="density" data-value="comfortable" aria-pressed="true">Comfortable</button>
+      <button class="seg__btn" type="button" data-set="density" data-value="compact" aria-pressed="false">Compact</button>
+    </div>
+  </div>
+
+  <div class="controls__group">
+    <p class="controls__label">Radius</p>
+    <div class="seg" role="group" aria-label="Corner radius">
+      <button class="seg__btn" type="button" data-set="radius" data-value="sharp" aria-pressed="true">Sharp</button>
+      <button class="seg__btn" type="button" data-set="radius" data-value="soft" aria-pressed="false">Soft</button>
+    </div>
+  </div>
+
+  <div class="controls__group">
+    <p class="controls__label">Nav · desktop</p>
+    <div class="seg" role="group" aria-label="Desktop navigation layout">
+      <button class="seg__btn" type="button" data-set="nav" data-value="rail" aria-pressed="true">Rail</button>
+      <button class="seg__btn" type="button" data-set="nav" data-value="floating" aria-pressed="false">Floating</button>
+    </div>
+  </div>
+
+  <div class="controls__group controls__group--inline">
+    <p class="controls__label">Motion</p>
+    <button class="switch" type="button" data-motion-toggle aria-pressed="true"><span class="switch__dot" aria-hidden="true"></span><span class="switch__text">On</span></button>
+  </div>
+</aside>
+
+<script src="app.js"></script>
+</body>
+</html>

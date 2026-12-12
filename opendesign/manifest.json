@@ -1,0 +1,102 @@
+{
+  "generated": "2026-12-12T11:55:18Z",
+  "sections": [
+    {
+      "id": "mockups",
+      "label": "Mockups",
+      "groups": [
+        {
+          "slug": "overview",
+          "files": [
+            {
+              "label": "compare.html",
+              "path": "mockups/compare.html"
+            },
+            {
+              "label": "BRIEF.md",
+              "path": "mockups/BRIEF.md"
+            }
+          ]
+        },
+        {
+          "slug": "direction-a-boxoffice",
+          "files": [
+            {
+              "label": "index.html",
+              "path": "mockups/direction-a-boxoffice/index.html"
+            },
+            {
+              "label": "style.css",
+              "path": "mockups/direction-a-boxoffice/style.css"
+            }
+          ]
+        },
+        {
+          "slug": "direction-b-glass",
+          "files": [
+            {
+              "label": "app.css",
+              "path": "mockups/direction-b-glass/app.css"
+            },
+            {
+              "label": "app.js",
+              "path": "mockups/direction-b-glass/app.js"
+            },
+            {
+              "label": "index.html",
+              "path": "mockups/direction-b-glass/index.html"
+            },
+            {
+              "label": "style.css",
+              "path": "mockups/direction-b-glass/style.css"
+            }
+          ]
+        },
+        {
+          "slug": "direction-c-quilt",
+          "files": [
+            {
+              "label": "app.js",
+              "path": "mockups/direction-c-quilt/app.js"
+            },
+            {
+              "label": "index.html",
+              "path": "mockups/direction-c-quilt/index.html"
+            },
+            {
+              "label": "style.css",
+              "path": "mockups/direction-c-quilt/style.css"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "design-systems",
+      "label": "Design Systems",
+      "groups": [
+        {
+          "slug": "gatepass",
+          "files": [
+            {
+              "label": "README.md",
+              "path": "design-systems/gatepass/README.md"
+            },
+            {
+              "label": "SKILL.md",
+              "path": "design-systems/gatepass/SKILL.md"
+            },
+            {
+              "label": "gatepass-mark.svg",
+              "path": "design-systems/gatepass/assets/logos/gatepass-mark.svg"
+            },
+            {
+              "label": "colors_and_type.css",
+              "path": "design-systems/gatepass/tokens/colors_and_type.css"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
