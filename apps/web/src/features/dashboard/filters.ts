@@ -8,7 +8,6 @@ import { CATEGORIES } from "../../api/types";
  */
 export const DEFAULT_PAGE_SIZE = 12;
 export const MAX_PAGE_SIZE = 48;
-export const PAGE_SIZE_OPTIONS = [12, 24, 48] as const;
 
 export const PRICE_BANDS = [
   { value: "any", label: "Any price" },
