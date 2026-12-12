@@ -181,6 +181,34 @@ describe("deleteEvent", () => {
   });
 });
 
+describe("deleteEvent — the event has bookings", () => {
+  it("answers 409 EVENT_HAS_BOOKINGS instead of destroying them", async () => {
+    const { events, service, event } = seeded();
+    events.remove = () => Promise.resolve(false);
+
+    await expect(rejection(service.remove(ORGANIZER, event.id))).resolves.toMatchObject({
+      code: "EVENT_HAS_BOOKINGS",
+      status: 409,
+    });
+  });
+
+  it("treats a row that vanished during the delete as already gone", async () => {
+    const { events, service, event } = seeded();
+    events.remove = () => Promise.resolve(false);
+    events.findById = () => Promise.resolve(null);
+
+    await expect(service.remove(ORGANIZER, event.id)).resolves.toBeUndefined();
+  });
+
+  it("still deletes an event nobody booked", async () => {
+    const { events, service, event } = seeded();
+
+    await service.remove(ORGANIZER, event.id);
+
+    expect(events.rows).toHaveLength(0);
+  });
+});
+
 describe("event ownership (IDOR)", () => {
   it("refuses organizer B on organizer A's event with 403 and writes nothing", async () => {
     const { events, service, event } = seeded();

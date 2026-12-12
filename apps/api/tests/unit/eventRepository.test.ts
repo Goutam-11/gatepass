@@ -186,3 +186,38 @@ describe("createEventRepository().page", () => {
     expect(calls[0]?.orderBy).toEqual([{ startsAt: "asc" }, { id: "asc" }]);
   });
 });
+
+describe("createEventRepository().remove", () => {
+  function prismaDeleting(count: number): {
+    prisma: PrismaHandle;
+    calls: { where: unknown }[];
+  } {
+    const calls: { where: unknown }[] = [];
+
+    const prisma = {
+      event: {
+        deleteMany: (args: { where: unknown }) => {
+          calls.push(args);
+          return Promise.resolve({ count });
+        },
+      },
+    } as unknown as PrismaHandle;
+
+    return { prisma, calls };
+  }
+
+  it("deletes only when no booking references the event", async () => {
+    const { prisma, calls } = prismaDeleting(1);
+
+    const removed = await createEventRepository(prisma).remove("event-1");
+
+    expect(removed).toBe(true);
+    expect(calls[0]?.where).toEqual({ id: "event-1", bookings: { none: {} } });
+  });
+
+  it("reports that nothing was deleted when a booking exists", async () => {
+    const { prisma } = prismaDeleting(0);
+
+    await expect(createEventRepository(prisma).remove("event-1")).resolves.toBe(false);
+  });
+});
