@@ -3,6 +3,16 @@
  * Gatepass D19 seed — the demo catalogue: one admin, one organizer, six future
  * events. Run from the repo root with `node scripts/seed.mjs`.
  *
+ * TWO MODES
+ *   `npm run seed`        upserts the two users and the six events (safe to run
+ *                         any number of times; it deletes nothing).
+ *   `npm run seed:reset`  first deletes EVERY booking and EVERY event on the
+ *                         target database, then seeds. This is the deliberate
+ *                         way to replace an accumulated ad-hoc catalogue — the
+ *                         API cannot do it, because D31 refuses to delete an
+ *                         event that has ever been booked. Destructive and
+ *                         irreversible, which is why it is a separate script.
+ *
  * IDEMPOTENT BY CONSTRUCTION
  *   - Users are upserted on `users.email` (UNIQUE). A rerun refreshes the
  *     password hash and the role, so a row that already existed with another
@@ -35,6 +45,7 @@
 import { pbkdf2Sync, randomBytes } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
 
+const RESET = process.argv.includes("--reset");
 const DEFAULT_PASSWORD = "Gatepass#2027";
 const ITERATIONS = 100_000;
 const SALT_BYTES = 16;
@@ -375,6 +386,26 @@ async function main() {
   console.log("Gatepass seed (D19)");
   console.log(`now: ${now.toISOString()} (${formatIst(now)})`);
   console.log("");
+
+  if (RESET) {
+    // D31 makes a booked event undeletable, so bookings go first and the events
+    // follow. The seed users survive; only the catalogue is replaced.
+    const [before] = await sql.query(
+      `SELECT (SELECT count(*)::int FROM events) AS events,
+              (SELECT count(*)::int FROM bookings) AS bookings`,
+    );
+    console.log(
+      `reset: deleting ${before.events} events and ${before.bookings} bookings (destructive, --reset)`,
+    );
+    await sql.query(`DELETE FROM bookings`);
+    await sql.query(`DELETE FROM events`);
+    const [after] = await sql.query(
+      `SELECT (SELECT count(*)::int FROM events) AS events,
+              (SELECT count(*)::int FROM bookings) AS bookings`,
+    );
+    console.log(`reset: now ${after.events} events and ${after.bookings} bookings`);
+    console.log("");
+  }
 
   // Upsert users first: the organizer's id is the events' foreign key.
   const users = new Map();
