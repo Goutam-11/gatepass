@@ -26,24 +26,40 @@ export function BecomeOrganizer() {
   }
 
   return (
-    <section className="mx-auto max-w-md rounded-card border border-line bg-surface p-6 text-center shadow-sm">
-      <h1 className="text-2xl font-semibold tracking-tight">Become an organizer</h1>
-      <p className="mt-2 text-sm text-muted">Publish your own events on Gatepass.</p>
+    <section className="mx-auto max-w-lg">
+      <div className="card overflow-hidden">
+        <div aria-hidden="true" className="quilt-strip" />
 
-      {error !== null && (
-        <p role="alert" className="mt-4 text-sm text-danger">
-          {error}
-        </p>
-      )}
+        <div className="flex flex-col items-center gap-3 px-7 py-12 text-center">
+          <p className="eyebrow">One-way switch</p>
+          <h1 className="display-lg">Become an organizer</h1>
+          <p className="max-w-sm text-[0.875rem] leading-relaxed text-muted">
+            Publish your own events on Gatepass.
+          </p>
 
-      <button
-        type="button"
-        className="btn mt-6 bg-accent px-4 py-2.5 text-surface hover:bg-accent-strong"
-        disabled={pending}
-        onClick={() => void promote()}
-      >
-        {pending ? "Becoming an organizer…" : "Become an organizer"}
-      </button>
+          {error !== null && (
+            <p
+              role="alert"
+              className="mt-1 w-full rounded-[var(--radius-control)] bg-danger-soft px-3 py-2 text-[0.8125rem] text-danger"
+            >
+              {error}
+            </p>
+          )}
+
+          <button
+            type="button"
+            className="btn btn-primary mt-3 min-h-[2.75rem] px-6"
+            disabled={pending}
+            onClick={() => void promote()}
+          >
+            {pending ? "Becoming an organizer…" : "Become an organizer"}
+          </button>
+
+          <p className="mt-1 max-w-xs text-[0.75rem] leading-relaxed text-muted">
+            Your account keeps its bookings. The role cannot be switched back.
+          </p>
+        </div>
+      </div>
     </section>
   );
 }

@@ -248,18 +248,23 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
         </div>
 
         {error !== null && (
-          <p role="alert" className="text-sm text-danger">
+          <p
+            role="alert"
+            className="rounded-[var(--radius-control)] bg-danger-soft px-3 py-2 text-[0.8125rem] leading-snug text-danger"
+          >
             {error}
           </p>
         )}
 
-        <button
-          type="submit"
-          className="btn bg-accent px-4 py-2.5 text-surface hover:bg-accent-strong"
-          disabled={pending || !hasChanges}
-        >
-          Save changes
-        </button>
+        <div className="flex items-center justify-end gap-2 pt-1">
+          <button
+            type="submit"
+            className="btn btn-primary min-h-[2.75rem] px-5"
+            disabled={pending || !hasChanges}
+          >
+            Save changes
+          </button>
+        </div>
       </form>
     </DialogShell>
   );

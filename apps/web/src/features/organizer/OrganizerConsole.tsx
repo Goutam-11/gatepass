@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { PlusIcon } from "../../components/icons";
 import { CreateEventForm } from "./CreateEventForm";
 import { OrganizerEventList } from "./OrganizerEventList";
 
@@ -9,24 +10,30 @@ import { OrganizerEventList } from "./OrganizerEventList";
  */
 export function OrganizerConsole() {
   return (
-    <section className="space-y-8">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Organizer</h1>
-        <a
-          href="#new-event"
-          className="btn border border-line px-3 py-1.5 hover:bg-canvas"
-        >
+    <section>
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="eyebrow">Manage</p>
+          <h1 className="display-lg mt-2">Organizer console</h1>
+        </div>
+
+        <a href="#new-event" className="btn btn-primary">
+          <PlusIcon className="size-4" />
           New event
         </a>
       </header>
 
-      <ConsoleSection id="new-event" title="New event">
-        <CreateEventForm />
-      </ConsoleSection>
+      <div className="mt-7">
+        <ConsoleSection id="new-event" title="New event">
+          <CreateEventForm />
+        </ConsoleSection>
+      </div>
 
-      <ConsoleSection title="Your events">
-        <OrganizerEventList />
-      </ConsoleSection>
+      <div className="mt-9">
+        <ConsoleSection title="Your events">
+          <OrganizerEventList />
+        </ConsoleSection>
+      </div>
     </section>
   );
 }
@@ -41,8 +48,10 @@ function ConsoleSection({
   children: ReactNode;
 }) {
   return (
-    <section id={id}>
-      <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+    <section id={id} className="scroll-mt-6">
+      <h2 className="font-display text-[1.125rem] font-semibold tracking-[-0.02em] text-ink">
+        {title}
+      </h2>
       {children}
     </section>
   );

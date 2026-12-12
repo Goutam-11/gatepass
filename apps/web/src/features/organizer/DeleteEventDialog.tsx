@@ -58,23 +58,26 @@ export function DeleteEventDialog({ event, onClose, onDeleted }: DeleteEventDial
 
   return (
     <DialogShell title="Delete event" initialFocusRef={keepRef} onClose={onClose} busy={pending}>
-      <p className="mt-4 text-sm text-muted">
+      <p className="mt-4 text-[0.875rem] leading-relaxed text-ink-2">
         Delete {event.name}? This cannot be undone.
       </p>
 
       {error !== null && (
-        <p role="alert" className="mt-4 text-sm text-danger">
+        <p
+          role="alert"
+          className="mt-4 rounded-[var(--radius-control)] bg-danger-soft px-3 py-2 text-[0.8125rem] leading-snug text-danger"
+        >
           {error}
         </p>
       )}
 
-      <div className="mt-6 flex flex-wrap gap-3">
+      <div className="mt-6 flex flex-wrap gap-2">
         <button
           ref={keepRef}
           type="button"
           onClick={onClose}
           disabled={pending}
-          className="btn border border-line px-3 py-2 hover:bg-canvas"
+          className="btn btn-ghost"
         >
           Keep event
         </button>
@@ -83,7 +86,7 @@ export function DeleteEventDialog({ event, onClose, onDeleted }: DeleteEventDial
           type="button"
           onClick={() => void handleDelete()}
           disabled={pending}
-          className="btn bg-danger px-3 py-2 text-surface hover:bg-danger/90"
+          className="btn btn-danger"
         >
           Delete event
         </button>
