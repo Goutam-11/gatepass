@@ -8,6 +8,7 @@ import {
   type EventCreateInput,
 } from "../../api/types";
 import { istLocalToUtc } from "./istDateTime";
+import { EVENTS_QUERY_KEY, MY_EVENTS_QUERY_KEY } from "./queries";
 
 type Draft = {
   code: string;
@@ -80,8 +81,8 @@ export function CreateEventForm() {
       // The new row belongs both to the organizer's own list and to the public
       // catalogue, so neither cache may keep serving the pre-create answer.
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["events"] }),
-        queryClient.invalidateQueries({ queryKey: ["my-events"] }),
+        queryClient.invalidateQueries({ queryKey: EVENTS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: MY_EVENTS_QUERY_KEY }),
       ]);
     } catch {
       setError("Something went wrong. Try again.");
