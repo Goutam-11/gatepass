@@ -72,6 +72,7 @@ function makeExisting(overrides: Partial<BookingWithEvent> = {}): BookingWithEve
       code: "GP-NEON",
       name: "Neon Nights: Synthwave Live",
       venue: "Jawahar Kala Kendra",
+      category: "concert",
       startsAt: FUTURE,
       imageUrl: null,
     },
@@ -202,6 +203,24 @@ describe("BookingPanel — the visitor's existing bookings", () => {
 
     await waitFor(() => expect(mineMock).toHaveBeenCalled());
     expect(screen.queryByText(/You already have/)).not.toBeInTheDocument();
+  });
+
+  it("renders the panel immediately and nothing while the read is in flight", () => {
+    mineMock.mockReturnValue(new Promise<Page<BookingWithEvent>>(() => {}));
+    renderPanel();
+
+    expect(screen.getByRole("button", { name: "Confirm booking" })).toBeEnabled();
+    expect(screen.getByRole("status")).toHaveTextContent(/^1$/);
+    expect(screen.queryByText(/You already have/)).not.toBeInTheDocument();
+  });
+
+  it("hides the line when the bookings read fails", async () => {
+    mineMock.mockRejectedValue(new Error("boom"));
+    renderPanel();
+
+    await waitFor(() => expect(mineMock).toHaveBeenCalled());
+    expect(screen.queryByText(/You already have/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm booking" })).toBeEnabled();
   });
 
   it("asks for nothing and shows nothing while signed out", () => {

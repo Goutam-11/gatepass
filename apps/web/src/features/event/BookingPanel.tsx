@@ -6,6 +6,7 @@ import { eventsApi } from "../../api/gateway";
 import type { BookingDto, EventDto } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { CheckIcon, LockIcon, MinusIcon, PlusIcon } from "../../components/icons";
+import { ExistingBookings } from "./ExistingBookings";
 import { formatINR, isStarted } from "../../lib/format";
 
 /** The API's per-request cap (PLAN §3.4): one booking is never more than ten seats. */
@@ -87,6 +88,8 @@ export function BookingPanel({ event, book }: BookingPanelProps) {
               {`${event.seatsAvailable} of ${event.seatsTotal} seats left · all fees in`}
             </p>
           </div>
+
+          <ExistingBookings eventId={event.id} />
 
           <div className="book-row">
             <span className="stepper-label">Tickets</span>
