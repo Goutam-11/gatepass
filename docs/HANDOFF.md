@@ -1,62 +1,143 @@
 # Handoff — start here in a new session
 
-Everything below is what a fresh agent needs. `AGENTS.md` at the repo root is the durable version; this file is the *current* state and the next task. Phase 9 (the design pass) is complete; **the next task is the finish artifacts** — the human decides when to start them.
+`AGENTS.md` at the repo root is the durable rulebook; this file is the *current* state and the
+next task. **The build is done. The next task is the submission package**: a production-facing
+README, the `docs/` set it maps to, the raw `prompts/` session exports, and a test report.
 
 ## State at handoff
 
 | Item | Value |
 | --- | --- |
 | Repo | `~/personal-projects/incubyte-assignment/gatepass` → `github.com/Goutam-11/gatepass` (public, `main` clean and pushed) |
-| Deployed app | `https://gatepass.goutamkumar-sharmq.workers.dev` — Worker version `428bb2f8-d2dd-44b8-be46-30ee25a66201`, one host serves SPA + `/api/*` |
+| Deployed app | `https://gatepass.goutamkumar-sharmq.workers.dev` — Worker version `428bb2f8-d2dd-44b8-be46-30ee25a66201`, one host serves the SPA + `/api/*` |
 | Tests | **633 passing** — 375 API (29 files) + 258 web (25 files); both `tsc --noEmit` clean |
-| Build | web JS 393.46 kB (gzip 115.66), CSS 68.23 kB (gzip 14.02); fonts 184 kB self-hosted, hero art 455 kB; Worker 5.3 MB / 1616 kB gzip |
-| Done | Phases 0–9: foundation, spike, domain, schema, auth, rate limiting, events, bookings, SPA core, organizer console, **design pass** |
-| Next | **Phase 10 — the finish artifacts**: README (setup + AI usage), test report, `prompts/` audit, CI integration tests. Ask before starting |
-| Live catalogue | **exactly nine seeded events across four cities (Jaipur ×6, Mumbai, Bengaluru, New Delhi), two cancelled bookings.** `GP-FOUNDERS-TABLE` is deliberately sold out (0/120), all nine have `imageUrl`s, and every offerable event is back at full seats (both browser runs booked and cancelled); `GP-NEON-NIGHTS` 237/240 and `GP-RAJASTHAN-DERBY` 499/500 keep the seats earlier demos left, because the seed never rewrites inventory. The three other cities give the hero's city rotation real inventory behind every name it types. The cancelled bookings are what makes the calendar screenshot show a confirmed and a cancelled chip. `npm run seed` is idempotent; `npm run seed:reset` is destructive and only on the owner's say-so |
-| Design state | **`DESIGN.md` exists and is the contract**; `apps/web/src/styles.css` is its only implementation. No raw `slate-*`/`rose-*`/`emerald-*`/`bg-white` anywhere in the UI. The approved prototype lives in `opendesign/mockups/box-office/` and is the reference for any new screen |
-| Demo accounts | `organizer@gatepass.dev` / `Gatepass#2027` (owns all nine events, across four cities) and `admin@gatepass.dev` / `Gatepass#2027`. A USER view needs a fresh registration (5/min/IP) |
+| Build | web JS ~415 kB (122 kB gzip), CSS ~72 kB (14.5 kB gzip); fonts 184 kB; hero art 455 kB |
+| Catalogue | **nine seeded events in four cities** (Jaipur ×6, Mumbai, Bengaluru, New Delhi), one deliberately sold out (`GP-FOUNDERS-TABLE`, 0/120) |
+| Demo accounts | `organizer@gatepass.dev` / `Gatepass#2027` · `admin@gatepass.dev` / `Gatepass#2027` — the seed reads both from `SEED_ORGANIZER_PASSWORD` / `SEED_ADMIN_PASSWORD` |
+| Design | `DESIGN.md` is the contract; `apps/web/src/styles.css` is its only implementation; approved prototype in `opendesign/mockups/box-office/` |
+| Screenshots | `docs/SCREENSHOTS/01…19` (dashboard, filtered, empty, event page, booking success, calendar, list, console, edit dialog, login, mobile ×3, date picker, console filter, admin console) |
+| Decisions | `docs/PLAN.md` (D1–D33) and `decisions/phase-*.md` |
 
-Everything is functional: router/auth shell, dashboard with URL-synced filters and pagination, booking modal, My bookings with cancel, organizer console with edit/add-seats/delete, shared pagination, all loading/empty/error/403/404/409 states — now in the “box office” visual language.
+Everything works: auth, catalogue with city/category/date/price filters and pagination, event
+page that owns the booking form, My bookings as a calendar plus list, organizer console with
+edit/add-seats/delete, admin console across the whole catalogue, rate limiting, and every
+loading/empty/error/403/404/409 state.
 
-## What Phase 9 actually shipped
+## What the assessment actually asks for (read the PDF, not the memory)
 
-- **One direction, iterated over three owner rounds.** `opendesign/mockups/box-office/` is the approved prototype (top bar, hero, clip-path ticket cards, event page, calendar, full footer) with live accent/density/corner controls. Directions B and C were built and dropped; the reasoning is in `decisions/phase-9-design.md`.
-- **`apps/web/src/styles.css` is the token layer**: top bar, hero, clip-path ticket, footer, calendar, event page, console primitives — plus the `@theme` colours, type, radii, shadows and easing every page consumes.
-- **The flows the owner changed**: booking moved from a modal onto **`/events/:id`**, and My bookings opens as a **calendar** with a list toggle. The dashboard card's sleeve and CTA both link to the event page.
-- **Two additive API changes**, both authorised: `GET /api/events/:id` (D32) and `category` on the bookings' event block (so the calendar legend describes real data). No existing route, status or error code moved.
-- **a11y**: `useFocusTrap` (focus in, Tab wrap, return, preferred target), `aria-invalid`/`aria-describedby` wired by `Field`, a full-page menu with `aria-expanded` + scroll lock + focus return, visible focus rings, `prefers-reduced-motion` guard.
-- **Screenshots** — `docs/SCREENSHOTS/01–13`, captured against the deployment with zero console errors.
+`../Event Ticket Booking System Incubyte Assessment.pdf` — the deliverables section, verbatim:
 
-## Non-negotiables (unchanged)
+> - A comprehensive `README.md` that includes: a clear explanation of the project; detailed
+>   instructions on how to set up and run the project locally (**both backend and frontend**);
+>   **screenshots** of the final application in action; and the mandatory **“My AI Usage”** section.
+> - A **test report** showing the results of the test suite.
+> - Put your **AI chat history in a `prompts/` folder at the root of your repository, exactly as
+>   your tool exports or saves it** (`.md`, `.json`, `.jsonl`, `.txt`), or as public share links.
+>   Include **every session** used on this assessment. **Do not summarise, edit or convert it** —
+>   summarised or edited history may lead to immediate rejection. You may redact credentials,
+>   personal information and local file paths.
+> - *(Optional, brownie points)* A link to the deployed app.
 
-- Behaviour, error codes and API contracts stay exactly as they are. Booking still needs a session; sold-out and started events stay listed but unbookable with the reason shown; `401` still redirects to `/login?returnTo=<path>`; become-organizer still stores the fresh token; the organizer console still has edit/add-seats/delete with the 400/403/404/409 copy; the shared pagination still works.
-- D7 JWT in `localStorage`; D14 integer paise rendered `₹` `en-IN`; D15 ISO UTC on the wire rendered Asia/Kolkata through `formatIST` (three-letter months, `Sep` not `Sept`); D30 deterministic category placeholder when `imageUrl` is absent or broken; light theme only; INR/IST only, no i18n.
-- Tests pin copy and DOM (`Book tickets`, `Sold out`, `Booking closed`, `Confirm booking`, `Save changes`, `Event created. <code>`, `You don't manage this event.`, `Showing 1–12 of 30 events`, `Page size`, `Bookings per page`, `seats 37/240`). Change them intentionally, in a `test:` commit that says the spec changed — never weaken an assertion to go green.
-- Do not run `npm run seed:reset`, delete or book the nine seeded events (the three non-Jaipur ones exist so the city rotation has inventory). If a screenshot needs a booking, book and cancel it with the organizer account (seats return; the cancelled booking stays).
-- Accessibility is part of the definition of done, not a follow-up.
+And the **“My AI Usage”** section must state: which AI tools, **how** they were used, and a
+**reflection** on the impact. Co-authored-by trailers are mandatory on AI-assisted commits and are
+already present (`Co-authored-by: DeepSeek <noreply@deepseek.com>`).
+
+Two honest deviations that the README **must** explain rather than hide:
+
+1. **Event write endpoints are “Admin only” in the brief.** The build implements **ownership**
+   (D11): an ORGANIZER writes only their own events, an ADMIN writes any. That is why
+   `POST /api/events` requires `ORGANIZER|ADMIN` while `PUT/DELETE` check the owner. Say so, and
+   say why (an organizer marketplace is the product this became).
+2. **`GET /api/events/:id`, `?city=` and `GET /api/geo` are additions** beyond the brief (D32,
+   D33), authorised by the owner during the design pass. Document them as additions with their
+   rationale, not as if the brief asked for them.
 
 ## The prompt for the next session
 
-> Continue **Gatepass** at `~/personal-projects/incubyte-assignment/gatepass`. Phases 0–9 are complete, tested (449 tests), deployed at `https://gatepass.goutamkumar-sharmq.workers.dev`, and the repository is clean on `main`.
+> Continue **Gatepass** at `~/personal-projects/incubyte-assignment/gatepass`. The build is
+> complete — 633 tests green, deployed, `main` clean. **Your task is the submission package**, not
+> code: a production README, the `docs/` set it maps to, the raw `prompts/` exports and a test
+> report. Read `AGENTS.md`, this file, `docs/PLAN.md` §1 (D1–D33), `DESIGN.md` and the assessment
+> PDF first.
 >
-> **Read first, in this order:** `AGENTS.md`; `DESIGN.md`; `docs/PLAN.md` §1 (D22), §7 (the UI spec), §9, §10; `decisions/phase-9-design.md`; then this file.
+> **1. `README.md` (root, user-facing).** Written for a reviewer who has ten minutes:
+> - what Gatepass is, who it is for, a 3–5 line pitch and the deployed URL up top;
+> - a screenshot gallery from `docs/SCREENSHOTS/` (embedded, with one-line captions and a link to
+>   the full set) — dashboard, event page, calendar, console, admin console, mobile;
+> - **quick start** that actually works from a clean clone, backend **and** frontend:
+>   `npm install --cache "$PWD/.npm-cache"`, `.env` keys (`DATABASE_URL`, `DIRECT_URL`,
+>   `JWT_SECRET`), `npx prisma migrate deploy`, `npm run seed`, `npm run build:web`,
+>   `XDG_CONFIG_HOME=… npx wrangler dev --port 8788`, `npm run dev:web`, and the test commands;
+> - the demo accounts and what each role sees;
+> - **architecture in one screen** (SPA + one Worker + Neon, the `node:http` bridge, the atomic
+>   booking CTE) with links into `docs/`;
+> - the two honest deviations above (ownership vs admin-only; the three additions);
+> - **“My AI Usage”** — tools used (DeepSeek via this harness; Playwright for QA), *how* (TDD
+>   red/green pairs, parallel sub-agents with disjoint write scopes, screenshot-based review
+>   loops, the bugs AI introduced and how they were caught), and a real **reflection** (what it
+>   accelerated, where it went wrong — a rail shipped then thrown away, a state-reset bug, a
+>   driver 500 the fakes hid);
+> - a **docs map**: a table linking every file under `docs/` and `decisions/` with one line each.
 >
-> **Your task: Phase 10 — the finish artifacts.** Ask me before starting; do not pad it with design work.
-> - **README** — what it is, how to run it from a clean clone (install with `--cache`, `.env`, migrate, seed, build, `wrangler dev`), the demo accounts, the test commands, the deploy command, and an honest **AI usage** section that points at `prompts/`.
-> - **Test report** — 449 tests by suite and file, what each layer proves, the rate-limit and concurrency evidence, and the known ceilings from `AGENTS.md`.
-> - **`prompts/` audit** — one raw export per session, a README table mapping session → work, and the `Co-authored-by:` trailers agreeing with it.
-> - **CI integration tests** — the reserved Neon `test` branch, migrations in CI, and the integration suite that D24 promised.
+> **2. `docs/` (linked from the README).** Write these, in this voice, from the actual code:
+> - `docs/API.md` — every endpoint: method, path, auth, role, query params, request/response
+>   JSON with a real example, every error code with its status and when it fires, the
+>   `{ error: { code, message, fields? } }` envelope, the rate limits (register 5/min/IP,
+>   login 10/min/IP, booking 20/min/user, counted in Postgres, fail-open), and the
+>   `GET /api/geo` header contract;
+> - `docs/ARCHITECTURE.md` — request path from the browser to Express-on-Workers, the adapters
+>   (`worker.ts`, Node, Vercel), the repository/service/domain split, the single-statement
+>   booking CTE and why (no interactive transactions on the Neon HTTP adapter), the city column,
+>   and the web app's layers (router → query → features → components → tokens);
+> - `docs/DATA-MODEL.md` — tables, columns, constraints, the ownership rule, the delete rules;
+> - `docs/TESTING.md` — how to run each suite, what each layer proves, the fakes, and the
+>   evidence for the hard claims (concurrent booking, double cancel, rate limits);
+> - `docs/OPERATIONS.md` — deploy, secrets, migrations (including the DNS probe and the Neon MCP
+>   fallback), rollbacks, and the `/api/health` output.
+> Keep `docs/PLAN.md` and `decisions/*` as they are: they are the engineering record, and the
+> README should *point* at them rather than duplicate them.
 >
-> **Constraints:** no feature or design changes; keep the nine-event catalogue intact; Conventional Commits with explicit `git add` paths and the shared lock (`flock .git/gatepass-commit.lock bash -c '…'`); every AI commit ends with `Co-authored-by: DeepSeek <noreply@deepseek.com>`.
+> **3. `prompts/` at the repo root — every session, raw.** The harness stores this project's
+> history at
+> `~/.dsh/sessions/--home-goutamsharma-personal-projects-incubyte-assignment--/<session-id>/session.v4.jsonl.zstd`.
+> Decompress each with `zstd -d` (or `zstdcat`) into `prompts/<session-id>.jsonl` — **verbatim,
+> no editing, no summarising, no conversion**. Add `prompts/README.md` mapping each session to
+> what it produced (phase, commits, notable decisions), and state there that the only redactions
+> are credentials, personal paths and email addresses, which the brief explicitly allows. Do not
+> delete or merge sessions, and do not paste a summary anywhere in the folder.
+>
+> **4. `docs/TEST-REPORT.md`.** The actual last run: 633 tests (375 API / 258 web), the file
+> counts, `tsc` clean, the build sizes, the deploy version, and a table of what each suite pins
+> (auth, rate limits, ownership/IDOR, booking concurrency, cancellation, filters/pagination, the
+> UI states). Re-run both suites fresh before writing it and paste the real numbers.
+>
+> **Constraints**
+> - This is a documentation pass: no behaviour, copy or API changes. If a doc reveals a real
+>   defect, report it and ask before fixing.
+> - Do not run `npm run seed:reset`, do not delete or book the seeded events.
+> - Commit per artifact (`docs(readme):`, `docs(api):`, `docs(prompts):` …), explicit `git add`
+>   paths, `flock .git/gatepass-commit.lock`, and the `Co-authored-by: DeepSeek
+>   <noreply@deepseek.com>` trailer, because these commits are AI-assisted too.
+> - Finish with both suites green, `git status` clean, and `main` pushed. Then tell the owner the
+>   submission is ready, with the README link and the prompts folder listing.
 
 ## Things that will waste your time if you skip them
 
-- **Tailwind 4 is CSS-first.** There is no `tailwind.config.js`; tokens live in `apps/web/src/styles.css` under `@theme`, which generates utilities like `bg-canvas`, `text-ink`, `border-line`, `rounded-card`. Dynamic class construction is purged — keep class strings literal. The component classes (`card`, `btn btn-primary`, `field`, `chip`, `pill`, `perf`, `quilt-strip`, `skeleton`, `rise-in`, `dialog-in`, `ticket-peel`) are defined in the same file; use them rather than re-deriving a button.
-- **The audit trail is the deliverable.** Every behaviour is three commits (`test:` red → `feat:` green → `refactor:`), and every decision lives in `docs/PLAN.md` + `decisions/`. A session that only edits code is a failed session.
-- **The design pass is not the architecture pass.** `packages/shared`, `react-hook-form` + zod, console pagination past 48, and the CI integration suite are still deferred; do not fold them into unrelated work unless the owner asks.
-- **Rate limits are real:** registration 5/min/IP, login 10/min/IP, booking 20/min/user. A script that logs in repeatedly trips them; reuse one session.
-- **The local Worker needs `apps/web/dist`.** Build the web app once before `wrangler dev`, or the assets directory is missing. `npm run deploy` builds it first.
-- **Playwright is not a repo dependency.** Use the absolute module path (`/home/goutamsharma/open-design/node_modules/.pnpm/playwright@1.60.0/node_modules/playwright/index.mjs`) and the cached Chromium (`~/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome`); do not `npm install` a browser into the repo.
-- **`$HOME` is read-only for installs**, and `/tmp` is a tmpfs with a user quota: a few long sessions of browser screenshots can fill it (`EDQUOT`), after which *no process can start*. Clear `/tmp/dsh-workspace-changes-*` and `/tmp/playwright*` if commands suddenly fail with `UNKNOWN error, write`.
-- **Do not run two front-end processes at once.** Phase 9 lost a session to two prototypes + two reskin agents + a preview server on a 7.5 GB machine.
-- **The repo is the graded artifact.** No stock photography in the repo, no third-party image services in the placeholder path, no secrets in commits, explicit `git add` paths, and the decision record updated in the same session as the change.
+- **The brief's `prompts/` rule is strict.** “Do not summarise, edit or convert it.” A tidy
+  markdown digest is a rejection risk. Copy the `.jsonl` files as they are, then explain them in
+  `prompts/README.md`.
+- **`$HOME` is read-only for installs** and `/tmp` is a tmpfs with a user quota: a long session
+  of browser screenshots can fill it (`EDQUOT`) and then *no process starts*. Clear
+  `/tmp/dsh-workspace-changes-*` and `/tmp/playwright*` if commands fail with `UNKNOWN error,
+  write`.
+- **Do not run two front-end processes at once.** A session was lost to two prototypes + two
+  agents + a preview server on a 7.5 GB machine.
+- **Playwright is not a repo dependency.** Use
+  `/home/goutamsharma/open-design/node_modules/.pnpm/playwright@1.60.0/node_modules/playwright/index.mjs`
+  and `~/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome`.
+- **`wrangler` needs `XDG_CONFIG_HOME="$PWD/.wrangler-home"`**, `npm` needs
+  `--cache "$PWD/.npm-cache"`, and the local Worker needs `apps/web/dist` built first.
+- **The deployed Worker must keep working while you write docs.** Do not redeploy for
+  documentation changes — docs do not touch the Worker, and `npm run deploy` rebuilds the SPA.
+- **The repo is the graded artifact.** No secrets, no stock photography beyond the seeded
+  `imageUrl`s, no third-party image services, explicit `git add` paths.
