@@ -127,6 +127,20 @@ describe("assertEventCreate", () => {
     ).toEqual({ seatsTotal: "must be at most 2147483647" });
   });
 
+  it("refuses a price whose ten-ticket total would overflow the booking column", () => {
+    // total_paise is INTEGER and a booking may take ten tickets, so a price above
+    // int4 max / 10 makes a legal purchase 500 inside Postgres. The ceiling is
+    // derived, not chosen.
+    const tooExpensive = domainErrorOf(() =>
+      assertEventCreate({ ...VALID_CREATE, pricePaise: 214748365 }, NOW),
+    );
+    expect(tooExpensive.fields).toEqual({ pricePaise: "must be at most 214748364" });
+
+    expect(
+      assertEventCreate({ ...VALID_CREATE, pricePaise: 214748364 }, NOW).pricePaise,
+    ).toBe(214748364);
+  });
+
   it("treats an omitted imageUrl as null", () => {
     expect(assertEventCreate({ ...VALID_CREATE, imageUrl: undefined }, NOW).imageUrl).toBeNull();
     expect(assertEventCreate({ ...VALID_CREATE, imageUrl: null }, NOW).imageUrl).toBeNull();
@@ -165,6 +179,12 @@ describe("assertEventUpdate", () => {
     expect(domainErrorOf(() => assertEventUpdate({ pricePaise: 2_147_483_648 }, NOW)).fields).toEqual(
       { pricePaise: "must be at most 2147483647" },
     );
+  });
+
+  it("refuses an update price whose ten-ticket total would overflow", () => {
+    expect(
+      domainErrorOf(() => assertEventUpdate({ pricePaise: 214748365 }, NOW)).fields,
+    ).toEqual({ pricePaise: "must be at most 214748364" });
   });
 
   it("refuses to change seatsTotal through an update", () => {
