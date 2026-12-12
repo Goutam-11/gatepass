@@ -69,7 +69,11 @@ export function createEventService({ events, clock }: EventServiceDeps): EventSe
 
     async mine(actor, query) {
       // The organizer console paginates but does not filter; past events stay visible.
-      return paginate(events, { filter: {}, organizerId: actor.id }, parseEventQuery(query).page);
+      // An ADMIN can edit and delete any event (D11), so their console shows the
+      // whole catalogue; an ORGANIZER (and a USER, who owns nothing) sees their own.
+      const scope = actor.role === "ADMIN" ? {} : { organizerId: actor.id };
+
+      return paginate(events, { filter: {}, ...scope }, parseEventQuery(query).page);
     },
 
     async get(id) {

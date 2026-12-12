@@ -549,7 +549,10 @@ describe("myEvents", () => {
     const { service } = catalogue();
 
     await expect(service.mine(ADMIN, { page: "2", pageSize: "4" })).resolves.toMatchObject({
-      data: [expect.objectContaining({ code: "GP-FIVE" })],
+      data: [
+        expect.objectContaining({ code: "GP-FOUR" }),
+        expect.objectContaining({ code: "GP-FIVE" }),
+      ],
       meta: { page: 2, pageSize: 4, total: 6 },
     });
   });
