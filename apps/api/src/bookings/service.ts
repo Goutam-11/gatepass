@@ -17,13 +17,12 @@ export function createBookingService({ bookings, clock }: BookingServiceDeps): B
     async book(actor, eventId, input) {
       const tickets = assertBookRequest(input);
 
-      // A path that cannot be a uuid would make the driver raise; it matches no
-      // event, which is the same answer "not bookable".
-      if (!isUuid(eventId)) {
-        throw NOT_BOOKABLE;
-      }
-
-      const booking = await bookings.book({ eventId, userId: actor.id, tickets, now: clock.now() });
+      const booking = await bookings.book({
+        eventId: uuidOr(eventId, NOT_BOOKABLE),
+        userId: actor.id,
+        tickets,
+        now: clock.now(),
+      });
       if (booking === null) {
         throw NOT_BOOKABLE;
       }
@@ -32,11 +31,7 @@ export function createBookingService({ bookings, clock }: BookingServiceDeps): B
     },
 
     async cancel(actor, bookingId) {
-      if (!isUuid(bookingId)) {
-        throw NOT_CANCELLABLE;
-      }
-
-      const cancelled = await bookings.cancel(bookingId, actor.id, clock.now());
+      const cancelled = await bookings.cancel(uuidOr(bookingId, NOT_CANCELLABLE), actor.id, clock.now());
       if (cancelled === null) {
         throw NOT_CANCELLABLE;
       }
@@ -46,6 +41,19 @@ export function createBookingService({ bookings, clock }: BookingServiceDeps): B
 
     mine: notImplemented,
   };
+}
+
+/**
+ * A path parameter that cannot be a uuid would make the driver raise instead of
+ * matching nothing, so it is answered with the same domain error a missing row
+ * would produce.
+ */
+function uuidOr(id: string, refusal: DomainError): string {
+  return isUuid(id) ? id : raise(refusal);
+}
+
+function raise(error: DomainError): never {
+  throw error;
 }
 
 /** Each behaviour lands in its own red → green → refactor cycle. */
