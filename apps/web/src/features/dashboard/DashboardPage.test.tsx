@@ -194,6 +194,74 @@ describe("Dashboard — event cards", () => {
   });
 });
 
+describe("Dashboard — the hero sells the platform, not the catalogue", () => {
+  it("carries platform copy and none of the current catalogue's numbers", async () => {
+    // A full page of six events: if the hero still read the query, these
+    // markers would appear in it.
+    listMock.mockResolvedValue(
+      makePage([makeEvent({ seatsAvailable: 0 })], { total: 6, pageSize: 12 }),
+    );
+
+    renderDashboard();
+
+    const title = screen.getByRole("heading", {
+      level: 1,
+      name: "Find your next night out in the pink city.",
+    });
+    expect(title).toBeInTheDocument();
+    expect(title.querySelector("em")).toHaveTextContent("pink city");
+
+    const hero = screen.getByRole("region", {
+      name: "Find your next night out in the pink city.",
+    });
+    const scope = within(hero);
+    expect(scope.getByText("The city's ticket desk")).toBeInTheDocument();
+    expect(
+      scope.getByText(
+        "Gatepass is Jaipur's ticket desk: browse what's on, hold your seats the moment you confirm, and cancel without a phone call. Organisers publish in minutes.",
+      ),
+    ).toBeInTheDocument();
+
+    // Three promises in the stats row, not three numbers.
+    expect(scope.getByText("Seats held instantly")).toBeInTheDocument();
+    expect(scope.getByText("on confirm")).toBeInTheDocument();
+    expect(scope.getByText("Free cancellation")).toBeInTheDocument();
+    expect(scope.getByText("before the event")).toBeInTheDocument();
+    expect(scope.getByText("INR, all fees in")).toBeInTheDocument();
+    expect(scope.getByText("UPI & cards")).toBeInTheDocument();
+
+    // The old, catalogue-derived hero: every marker gone.
+    expect(scope.queryByText("Six nights out.")).not.toBeInTheDocument();
+    expect(scope.queryByText(/six events/i)).not.toBeInTheDocument();
+    expect(scope.queryByText(/sold out/i)).not.toBeInTheDocument();
+    expect(scope.queryByText("₹599+")).not.toBeInTheDocument();
+    expect(scope.queryByText(/events on sale/i)).not.toBeInTheDocument();
+    expect(hero.textContent).not.toContain("₹");
+  });
+
+  it("makes the two ways in ticket-shaped controls", async () => {
+    renderDashboard();
+
+    const browse = screen.getByRole("link", { name: "Browse events" });
+    expect(browse).toHaveAttribute("href", "#events");
+    expect(browse.className).toContain("btn-ticket");
+    expect(browse.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+
+    const bookings = screen.getByRole("link", { name: "My bookings" });
+    expect(bookings).toHaveAttribute("href", "/bookings");
+    expect(bookings.className).toContain("btn-ticket");
+    expect(bookings.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("gives the card's booking action the same notch", async () => {
+    renderDashboard();
+
+    const book = await screen.findByRole("button", { name: "Book tickets" });
+
+    expect(book.className).toContain("btn-ticket-sm");
+  });
+});
+
 describe("Dashboard — loading, empty and error states", () => {
   it("shows exactly six skeleton cards while loading and no spinner", async () => {
     listMock.mockReturnValue(new Promise<Page<EventDto>>(() => undefined));
