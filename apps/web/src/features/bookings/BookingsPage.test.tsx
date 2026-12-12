@@ -365,18 +365,27 @@ describe("BookingsPage — Calendar/List and the status filter", () => {
 
     renderPage();
 
-    const status = await screen.findByRole("combobox", { name: "Status" });
+    const status = await screen.findByRole("button", { name: "Status" });
+    expect(status).toHaveTextContent("All bookings");
     await screen.findByRole("button", { name: chipName(confirmed) });
     expect(screen.getByRole("button", { name: chipName(cancelled) })).toBeInTheDocument();
 
-    await user.selectOptions(status, "confirmed");
+    async function choose(label: string): Promise<void> {
+      await user.click(screen.getByRole("button", { name: "Status" }));
+      expect(screen.getByRole("listbox", { name: "Status" })).toBeInTheDocument();
+      await user.click(screen.getByRole("option", { name: label }));
+      expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    }
+
+    await choose("Confirmed");
 
     expect(screen.queryByRole("button", { name: chipName(cancelled) })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: chipName(confirmed) })).toBeInTheDocument();
     // The filter narrows the month, it does not move it.
     expect(screen.getByText("February 2099")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Status" })).toHaveTextContent("Confirmed");
 
-    await user.selectOptions(status, "cancelled");
+    await choose("Cancelled");
 
     expect(screen.queryByRole("button", { name: chipName(confirmed) })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: chipName(cancelled) })).toBeInTheDocument();
@@ -384,7 +393,7 @@ describe("BookingsPage — Calendar/List and the status filter", () => {
     await user.click(screen.getByRole("button", { name: "List" }));
     expect(screen.getAllByTestId("booking-row")).toHaveLength(1);
 
-    await user.selectOptions(status, "all");
+    await choose("All bookings");
     expect(screen.getAllByTestId("booking-row")).toHaveLength(2);
     expect(mine).toHaveBeenCalledTimes(1);
   });
