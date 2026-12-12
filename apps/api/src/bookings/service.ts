@@ -10,6 +10,8 @@ import type { BookingService, BookingServiceDeps } from "./types.js";
  */
 const NOT_BOOKABLE = new DomainError("EVENT_NOT_BOOKABLE", "This event is not bookable.", 409);
 
+const NOT_CANCELLABLE = new DomainError("NOT_CANCELLABLE", "This booking cannot be cancelled.", 409);
+
 export function createBookingService({ bookings, clock }: BookingServiceDeps): BookingService {
   return {
     async book(actor, eventId, input) {
@@ -29,7 +31,19 @@ export function createBookingService({ bookings, clock }: BookingServiceDeps): B
       return booking;
     },
 
-    cancel: notImplemented,
+    async cancel(actor, bookingId) {
+      if (!isUuid(bookingId)) {
+        throw NOT_CANCELLABLE;
+      }
+
+      const cancelled = await bookings.cancel(bookingId, actor.id, clock.now());
+      if (cancelled === null) {
+        throw NOT_CANCELLABLE;
+      }
+
+      return cancelled;
+    },
+
     mine: notImplemented,
   };
 }

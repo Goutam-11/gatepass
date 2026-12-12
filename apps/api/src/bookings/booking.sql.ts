@@ -59,17 +59,49 @@ export async function bookSeats(
   return row === undefined ? null : toBookingRecord(row);
 }
 
+/**
+ * The inverse statement. It marks the booking cancelled and adds the tickets
+ * back in one go, because a crash between the two would lose the seats forever.
+ *
+ * Every rule is a predicate: the caller owns the booking, it is still confirmed,
+ * and its event has not started. No row means "not cancellable" — already
+ * cancelled, started, someone else's, or nonexistent — and the service answers
+ * one 409 for all four rather than confirming which bookings exist.
+ */
 export async function cancelBooking(
   prisma: PrismaHandle,
   bookingId: string,
   userId: string,
   now: Date,
 ): Promise<BookingRecord | null> {
-  void prisma;
-  void bookingId;
-  void userId;
-  void now;
-  throw new Error("not implemented");
+  const rows = await prisma.$queryRaw<RawBookingRow[]>`
+    WITH revoked AS (
+      UPDATE bookings
+         SET status = 'cancelled',
+             cancelled_at = ${now}
+       WHERE id = ${bookingId}::uuid
+         AND user_id = ${userId}::uuid
+         AND status = 'confirmed'
+         AND EXISTS (
+           SELECT 1 FROM events WHERE events.id = bookings.event_id AND events.starts_at > ${now}
+         )
+      RETURNING id, event_id, user_id, tickets, total_paise, status, booked_at, cancelled_at
+    ), restored AS (
+      UPDATE events
+         SET seats_available = events.seats_available + revoked.tickets
+        FROM revoked
+       WHERE events.id = revoked.event_id
+      RETURNING events.id
+    )
+    SELECT revoked.id, revoked.event_id, events.code, revoked.user_id, revoked.tickets,
+           revoked.total_paise, revoked.status, revoked.booked_at, revoked.cancelled_at
+      FROM revoked
+      JOIN restored ON restored.id = revoked.event_id
+      JOIN events ON events.id = revoked.event_id
+  `;
+
+  const row = rows[0];
+  return row === undefined ? null : toBookingRecord(row);
 }
 
 /** The HTTP driver hands timestamps back as text; the API promises ISO, so normalise once. */
