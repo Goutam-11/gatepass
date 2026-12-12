@@ -364,7 +364,7 @@ describe("OrganizerPage — editing an event", () => {
     expect(within(dialog).queryByLabelText("Seats total")).not.toBeInTheDocument();
   });
 
-  it("sends every editable field as integer paise and a UTC instant, then refreshes both lists", async () => {
+  it("sends only the fields that changed, as integer paise and a UTC instant, then refreshes both lists", async () => {
     writeSession("ORGANIZER");
     const event = makeEvent({ seatsAvailable: 37, pricePaise: 149_950 });
     const updated = makeEvent({ name: "Neon Nights Reloaded", pricePaise: 159_950 });
@@ -388,14 +388,12 @@ describe("OrganizerPage — editing an event", () => {
     });
     await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
 
+    // PUT is PATCH-shaped: unchanged code, venue and image are not resent.
     expect(eventsApi.update).toHaveBeenCalledWith("evt_neon", {
-      code: "NEON-2027",
       name: "Neon Nights Reloaded",
-      venue: "Jawahar Kala Kendra",
       category: "theatre",
       startsAt: "2027-05-02T14:30:00.000Z",
       pricePaise: 159_950,
-      imageUrl: null,
     });
 
     expect(await screen.findByRole("status")).toHaveTextContent(
@@ -406,6 +404,37 @@ describe("OrganizerPage — editing an event", () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["events"] });
     expect(await screen.findByText("Neon Nights Reloaded")).toBeInTheDocument();
     await waitFor(() => expect(eventsApi.mine).toHaveBeenCalledTimes(2));
+  });
+
+  it("edits a name on a past event without resending its past start", async () => {
+    writeSession("ORGANIZER");
+    const past = makeEvent({ startsAt: "2020-02-14T13:30:00.000Z" });
+    const updated = { ...past, name: "Neon Nights Archive" };
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(past));
+    vi.mocked(eventsApi.update).mockResolvedValue(updated);
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await openEdit(user);
+    await user.clear(within(dialog).getByLabelText("Name"));
+    await user.type(within(dialog).getByLabelText("Name"), "Neon Nights Archive");
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+    expect(eventsApi.update).toHaveBeenCalledWith("evt_neon", {
+      name: "Neon Nights Archive",
+    });
+    expect(await screen.findByRole("status")).toHaveTextContent("Event updated. NEON-2027");
+  });
+
+  it("does not offer to save a dialog nobody changed", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(makeEvent()));
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await openEdit(user);
+
+    expect(within(dialog).getByRole("button", { name: "Save changes" })).toBeDisabled();
   });
 });
 
@@ -468,6 +497,7 @@ describe("OrganizerPage — dismissing the edit dialog", () => {
     renderPage();
 
     const dialog = await openEdit(user);
+    await user.type(within(dialog).getByLabelText("Name"), "!");
     await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
 
     expect(within(dialog).getByRole("button", { name: "Save changes" })).toBeDisabled();
@@ -483,6 +513,9 @@ describe("OrganizerPage — an update the API refuses", () => {
     user: ReturnType<typeof userEvent.setup>,
   ): Promise<HTMLElement> {
     const dialog = await openEdit(user);
+    // A clean dialog cannot be saved (only changed fields are sent), so every
+    // refusal spec first makes one edit.
+    await user.type(within(dialog).getByLabelText("Name"), "!");
     await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
     return dialog;
   }
