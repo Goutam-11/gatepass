@@ -12,9 +12,9 @@ Everything below is what a fresh agent needs. `AGENTS.md` at the repo root is th
 | Build | web JS 393.46 kB (gzip 115.66), CSS 68.23 kB (gzip 14.02); fonts 184 kB self-hosted, hero art 455 kB; Worker 5.3 MB / 1616 kB gzip |
 | Done | Phases 0–9: foundation, spike, domain, schema, auth, rate limiting, events, bookings, SPA core, organizer console, **design pass** |
 | Next | **Phase 10 — the finish artifacts**: README (setup + AI usage), test report, `prompts/` audit, CI integration tests. Ask before starting |
-| Live catalogue | **exactly six seeded events, two cancelled bookings.** `GP-FOUNDERS-TABLE` is deliberately sold out (0/120), all six have `imageUrl`s and Jaipur venues, and every offerable event is back at full seats (both browser runs booked and cancelled). The cancelled bookings are what makes the calendar screenshot show a confirmed and a cancelled chip. `npm run seed` is idempotent; `npm run seed:reset` is destructive and only on the owner's say-so |
+| Live catalogue | **exactly nine seeded events across four cities (Jaipur ×6, Mumbai, Bengaluru, New Delhi), two cancelled bookings.** `GP-FOUNDERS-TABLE` is deliberately sold out (0/120), all nine have `imageUrl`s, and every offerable event is back at full seats (both browser runs booked and cancelled); `GP-NEON-NIGHTS` 237/240 and `GP-RAJASTHAN-DERBY` 499/500 keep the seats earlier demos left, because the seed never rewrites inventory. The three other cities give the hero's city rotation real inventory behind every name it types. The cancelled bookings are what makes the calendar screenshot show a confirmed and a cancelled chip. `npm run seed` is idempotent; `npm run seed:reset` is destructive and only on the owner's say-so |
 | Design state | **`DESIGN.md` exists and is the contract**; `apps/web/src/styles.css` is its only implementation. No raw `slate-*`/`rose-*`/`emerald-*`/`bg-white` anywhere in the UI. The approved prototype lives in `opendesign/mockups/box-office/` and is the reference for any new screen |
-| Demo accounts | `organizer@gatepass.dev` / `Gatepass#2027` (owns all six events) and `admin@gatepass.dev` / `Gatepass#2027`. A USER view needs a fresh registration (5/min/IP) |
+| Demo accounts | `organizer@gatepass.dev` / `Gatepass#2027` (owns all nine events, across four cities) and `admin@gatepass.dev` / `Gatepass#2027`. A USER view needs a fresh registration (5/min/IP) |
 
 Everything is functional: router/auth shell, dashboard with URL-synced filters and pagination, booking modal, My bookings with cancel, organizer console with edit/add-seats/delete, shared pagination, all loading/empty/error/403/404/409 states — now in the “box office” visual language.
 
@@ -32,7 +32,7 @@ Everything is functional: router/auth shell, dashboard with URL-synced filters a
 - Behaviour, error codes and API contracts stay exactly as they are. Booking still needs a session; sold-out and started events stay listed but unbookable with the reason shown; `401` still redirects to `/login?returnTo=<path>`; become-organizer still stores the fresh token; the organizer console still has edit/add-seats/delete with the 400/403/404/409 copy; the shared pagination still works.
 - D7 JWT in `localStorage`; D14 integer paise rendered `₹` `en-IN`; D15 ISO UTC on the wire rendered Asia/Kolkata through `formatIST` (three-letter months, `Sep` not `Sept`); D30 deterministic category placeholder when `imageUrl` is absent or broken; light theme only; INR/IST only, no i18n.
 - Tests pin copy and DOM (`Book tickets`, `Sold out`, `Booking closed`, `Confirm booking`, `Save changes`, `Event created. <code>`, `You don't manage this event.`, `Showing 1–12 of 30 events`, `Page size`, `Bookings per page`, `seats 37/240`). Change them intentionally, in a `test:` commit that says the spec changed — never weaken an assertion to go green.
-- Do not run `npm run seed:reset`, delete or book the six seeded events. If a screenshot needs a booking, book and cancel it with the organizer account (seats return; the cancelled booking stays).
+- Do not run `npm run seed:reset`, delete or book the nine seeded events (the three non-Jaipur ones exist so the city rotation has inventory). If a screenshot needs a booking, book and cancel it with the organizer account (seats return; the cancelled booking stays).
 - Accessibility is part of the definition of done, not a follow-up.
 
 ## The prompt for the next session
@@ -47,7 +47,7 @@ Everything is functional: router/auth shell, dashboard with URL-synced filters a
 > - **`prompts/` audit** — one raw export per session, a README table mapping session → work, and the `Co-authored-by:` trailers agreeing with it.
 > - **CI integration tests** — the reserved Neon `test` branch, migrations in CI, and the integration suite that D24 promised.
 >
-> **Constraints:** no feature or design changes; keep the six-event catalogue intact; Conventional Commits with explicit `git add` paths and the shared lock (`flock .git/gatepass-commit.lock bash -c '…'`); every AI commit ends with `Co-authored-by: DeepSeek <noreply@deepseek.com>`.
+> **Constraints:** no feature or design changes; keep the nine-event catalogue intact; Conventional Commits with explicit `git add` paths and the shared lock (`flock .git/gatepass-commit.lock bash -c '…'`); every AI commit ends with `Co-authored-by: DeepSeek <noreply@deepseek.com>`.
 
 ## Things that will waste your time if you skip them
 

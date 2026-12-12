@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
- * Gatepass D19 seed — the demo catalogue: one admin, one organizer, six future
- * events. Run from the repo root with `node scripts/seed.mjs`.
+ * Gatepass D19 seed — the demo catalogue: one admin, one organizer, nine future
+ * events across four cities (D33). Run from the repo root with
+ * `node scripts/seed.mjs`.
  *
  * TWO MODES
- *   `npm run seed`        upserts the two users and the six events (safe to run
+ *   `npm run seed`        upserts the two users and the nine events (safe to run
  *                         any number of times; it deletes nothing).
  *   `npm run seed:reset`  first deletes EVERY booking and EVERY event on the
  *                         target database, then seeds. This is the deliberate
@@ -165,6 +166,58 @@ const SEED_EVENTS = [
     seatsAvailable: 400,
     imageUrl:
       "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=1200&q=70",
+  },
+  // The other three cities exist so the hero's city rotation is real: every
+  // city it types has inventory behind it (`GET /api/events?city=`). They sit
+  // after the Jaipur season and each one states its city explicitly, because
+  // the seed owns that fact — the venue heuristic is a fallback, not a source.
+  {
+    code: "GP-MONSOON-SESSIONS",
+    name: "Monsoon Sessions: Live at the Dome",
+    category: "concert",
+    venue: "NSCI Dome, Mumbai",
+    city: "Mumbai",
+    month: 5,
+    day: 9,
+    hour: 19,
+    minute: 0,
+    pricePaise: 189900,
+    seatsTotal: 450,
+    seatsAvailable: 450,
+    imageUrl:
+      "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=1200&q=70",
+  },
+  {
+    code: "GP-GARDEN-CITY-DESIGN",
+    name: "Garden City Design Week",
+    category: "conference",
+    venue: "Jayamahal Palace, Bengaluru",
+    city: "Bengaluru",
+    month: 6,
+    day: 6,
+    hour: 10,
+    minute: 0,
+    pricePaise: 349900,
+    seatsTotal: 220,
+    seatsAvailable: 220,
+    imageUrl:
+      "https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=1200&q=70",
+  },
+  {
+    code: "GP-SIRI-FORT-SUMMER",
+    name: "Siri Fort Summer Theatre",
+    category: "theatre",
+    venue: "Siri Fort Auditorium, New Delhi",
+    city: "New Delhi",
+    month: 7,
+    day: 17,
+    hour: 18,
+    minute: 30,
+    pricePaise: 84900,
+    seatsTotal: 300,
+    seatsAvailable: 300,
+    imageUrl:
+      "https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?auto=format&fit=crop&w=1200&q=70",
   },
 ];
 
@@ -450,12 +503,12 @@ async function main() {
 
   const counts = await seededCounts(sql, organizer.id);
   console.log(
-    `seeded users=${counts.seededUsers} events=${counts.seededEvents} (expected 2 and 6)`,
+    `seeded users=${counts.seededUsers} events=${counts.seededEvents} (expected ${SEED_USERS.length} and ${SEED_EVENTS.length})`,
   );
   console.log(`database totals: users=${counts.totals.users} events=${counts.totals.events}`);
   console.log("");
 
-  if (counts.seededUsers !== 2 || counts.seededEvents !== 6) {
+  if (counts.seededUsers !== SEED_USERS.length || counts.seededEvents !== SEED_EVENTS.length) {
     throw new Error(
       `idempotency check failed: ${counts.seededUsers} seeded users, ${counts.seededEvents} seeded events`,
     );

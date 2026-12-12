@@ -43,7 +43,7 @@ npx tsc -p apps/web/tsconfig.json --noEmit
 npm run build -w @gatepass/web
 
 # demo data (D19)
-npm run seed            # idempotent: one admin, one organizer, six events
+npm run seed            # idempotent: one admin, one organizer, nine events in four cities
 npm run seed:reset      # DESTRUCTIVE: deletes every event and booking, then seeds
 
 # local Worker (needs .dev.vars with DATABASE_URL and JWT_SECRET)
