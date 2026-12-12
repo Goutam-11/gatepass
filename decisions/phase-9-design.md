@@ -189,19 +189,51 @@ green unit suite does not catch on its own:
    `Open in Maps` escape hatch, and the share row gained real Simple Icons marks for WhatsApp,
    LinkedIn and X plus a copy-confirmation state.
 
+## Owner review round two — the codes were lying and cancel was one click
+
+The owner's second review was about honesty and safety, not polish:
+
+1. **“GP-NEON-NIGHTS is the same for my two tickets.”** Correct, and the panel was implying
+   otherwise. That is the *event's* code, shared by everybody who books it; a booking carries only
+   its UUID and the wire contract has no per-booking code. The panel now shows two labelled rows —
+   `Event code` (`GP-NEON-NIGHTS`) and `Booking` (`#3F8A8F85`, the first eight hex characters of
+   the id, derived and labelled as a reference, with a unit test). Nothing server-side was invented.
+2. **The calendar chip was a text block.** It is now a small card: a 28px sleeve (the event image,
+   falling back to the category artwork) beside the name and time, still two-line-clamped, still
+   dashed and struck through when cancelled.
+3. **A busy day overflowed its cell.** The organizer's own three bookings on 14 Feb pushed a chip
+   past the row border. A cell now shows at most two and folds the rest into `+N more`
+   (`2 more bookings on 14 February`, keyboard reachable), which switches to List where every
+   booking is a row. The count is computed on the filtered set, so it never under-reports.
+4. **`View event` and `Cancel` were the same control.** `View event` is now the ink primary and
+   `Cancel` the danger, in both the panel and the list.
+5. **Cancel fired on one click.** It now opens a confirmation dialog (shared `DialogShell`, moved
+   to `components/` with a re-export left in the organizer feature): the event name, `2 tickets ·
+   ₹2,998`, `Keep booking` focused first, `Cancel booking` as the destructive action, the dialog
+   staying open while the request is in flight, 409 and 500 rendered inline, and the focused
+   control handed back on close.
+6. **The status filter was still a native select.** It adopted the shared `FilterMenu` like the
+   dashboard's, with the spec's role changing from `combobox` to `button` + listbox first.
+
+One more owner request landed on the event page: a signed-in visitor now sees
+`You already have 2 tickets for this event · ₹2,998 paid` above the stepper, with
+`View in My bookings`, and can still book more. It reads the existing bookings endpoint
+(page 1, 48 rows) under its own query key so the panel's invalidation refreshes it; a longer
+history could under-report, which is recorded rather than hidden.
+
 ## Verification
 
 | Gate | Result |
 | --- | --- |
-| `npm test -w @gatepass/web` | **185 passed** (17 files) |
+| `npm test -w @gatepass/web` | **198 passed** (18 files) |
 | `cd apps/api && npx vitest run` | **333 passed** (26 files) — includes the `GET /events/:id` specs, the malformed-id guard and the booking `category` specs |
 | `tsc --noEmit` (web + api) | clean |
 | `npm run build -w @gatepass/web` | 393.46 kB JS (115.66 kB gzip), 68.23 kB CSS (14.02 kB gzip), `hero.png` 455 kB |
-| Deploy | Worker `3fe3eb03-54ce-467b-a029-28375fa8e541` |
+| Deploy | Worker `92f5e99b-7334-4ed3-8801-665f5c09009d` |
 | Browser pass against the deployment (build `2a65c446`; the only later change is the malformed-id 404 guard, which alters no pixels) | `/`, `/?category=concert`, `/?q=zzzz-nothing`, `/events/<id>`, its booking success state, `/bookings` in calendar and list modes, `/organizer`, the edit dialog, `/login`, and at 390px the dashboard, the full-page menu and the event page — **zero page or console errors** |
 | Catalogue | six events before and after. Two of the pass's own bookings were cancelled and restored (a live probe: `300 → 299 → 300`). Neon Nights reads `236/240` because the owner made two confirmed bookings from the live site while reviewing — real user activity, left alone. |
 
-Screenshots: `docs/SCREENSHOTS/01…15` — dashboard, filtered, empty, event page, booking success,
+Screenshots: `docs/SCREENSHOTS/01…16` — dashboard, filtered, empty, event page, booking success,
 My bookings calendar, My bookings list, organizer console, edit dialog, login, mobile dashboard,
 mobile menu, mobile event page.
 
