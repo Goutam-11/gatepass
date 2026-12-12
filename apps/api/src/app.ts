@@ -164,12 +164,30 @@ export function createApp(config: AppConfig): Express {
     // connection string, and this endpoint is public. The detail goes to the
     // Worker log (visible to the account) instead of the response.
     const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-    console.error(`unhandled error on ${req.method} ${req.path} -> ${detail}`);
+    console.error(`unhandled error on ${req.method} ${req.path} -> ${detail}${describeCode(error)}`);
 
     respondWithError(res, 500, "INTERNAL_ERROR", "Something went wrong. Try again.");
   });
 
   return app;
+}
+
+/**
+ * Driver failures are matched on their code structurally, so the log must name
+ * that code — three times now the code production raised was not the documented
+ * one, and guessing costs a deploy each time.
+ */
+function describeCode(error: unknown): string {
+  if (typeof error !== "object" || error === null) {
+    return "";
+  }
+
+  const { code, meta } = error as { code?: unknown; meta?: unknown };
+  if (code === undefined) {
+    return "";
+  }
+
+  return ` [code=${String(code)}]${meta === undefined ? "" : ` [meta=${JSON.stringify(meta)}]`}`;
 }
 
 /** One envelope for every failure, so a new branch cannot invent a different shape. */
