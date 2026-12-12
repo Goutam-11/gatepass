@@ -19,8 +19,9 @@ Public repo: `https://github.com/Goutam-11/gatepass` · Deployed API: `https://g
 | 8 SPA rest (organizer console, shared pagination) | **done** |
 | 9 Design pass, a11y, multi-city, admin scope | **done** |
 | 10 Submission package: README, `docs/`, `prompts/`, test report | **done** |
+| 10b Gap closure (recorded as `decisions/phase-10-gap-closure.md`): malformed ids, email format, dead code | **done** |
 
-**Final state: 633 tests green — 375 API across 29 files, 258 web across 25 files — both `tsc --noEmit` clean.** The last run, its durations, build sizes and the `docs/HANDOFF.md` figures it verifies are in [`docs/TEST-REPORT.md`](docs/TEST-REPORT.md). The build is complete; this file, [`docs/PLAN.md`](docs/PLAN.md) and `decisions/*` are the engineering record of how it got there.
+**Final state: 625 tests green — 367 API across 28 files, 258 web across 25 files — both `tsc --noEmit` clean.** (The API count fell from 375 in the gap closure: fifteen specs added for the malformed-id and email guards, twenty-three deleted with an unreachable helper — the arithmetic is in [`docs/TEST-REPORT.md`](docs/TEST-REPORT.md).) The last run, its durations and build sizes are there too. The build is complete; this file, [`docs/PLAN.md`](docs/PLAN.md) and `decisions/*` are the engineering record of how it got there.
 
 ## Stack
 

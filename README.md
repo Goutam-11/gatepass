@@ -335,33 +335,45 @@ Every one of these is recorded with its rationale in the decision table
 
 ## Known gaps
 
-The submission package is a documentation pass, so these were written down rather than fixed.
-Each one is reproducible from the deployed app in under a minute.
+The documentation pass found four defects by reading the code against the docs; three of them are
+now **closed**, test-first, in phase 10 ([`decisions/phase-10-gap-closure.md`](decisions/phase-10-gap-closure.md)):
+
+| Was | Now |
+| --- | --- |
+| `PUT`, `DELETE` and `add-seats` answered a malformed id with `500 INTERNAL_ERROR`, because a non-UUID string reached Postgres and failed the `uuid` cast. | Every event route refuses the shape before the store and answers the shared `404 NOT_FOUND` — the same answer `GET /api/events/:id` already gave. The spec asserts the repository was never called, which is the only thing a fake could not have told us. |
+| `POST /api/auth/register` accepted `not-an-email`, because `normalizeEmail` only trimmed and lowercased. | Registration refuses a malformed address with `400 VALIDATION` and an `email` field error, before it hashes anything. Login deliberately still answers `401 INVALID_CREDENTIALS`, identical to an unknown account, so the endpoint stays no oracle. |
+| `SEATS_INSUFFICIENT` and `EVENT_PAST` were declared error codes nothing could emit, and `assertValidTicketCount` was a second implementation of the ticket rule with 23 specs and no caller. | Both codes and the helper are gone. The rule lives where it is enforced — `bookings/validation.ts` for the per-request cap, the booking statement for availability — and the API suite is 23 specs smaller for it. |
+
+What is still open, and deliberately so:
 
 | Gap | Detail |
 | --- | --- |
-| A malformed id on a **write** is a 500 | `PUT /api/events/not-a-uuid`, `DELETE` and `POST /api/events/:id/add-seats` hand the raw string to Postgres, which rejects it as a `uuid` cast error, so the client sees `500 INTERNAL_ERROR` where a `404`/`400` belongs. `GET /api/events/:id` was fixed during the design pass (it refuses before the query); the three mutation routes were not, and D32 says so. |
-| No email **format** validation | `normalizeEmail` trims and lowercases and refuses an empty string; it does not check for an `@`. `POST /api/auth/register` therefore accepts `not-an-email` as an account (auth is rate-limited, but this is a public endpoint and the honest description of it). |
-| Two declared-but-unused error codes | `SEATS_INSUFFICIENT` and `EVENT_PAST` are in the `ErrorCode` union, and `SEATS_INSUFFICIENT` is thrown only by `assertValidTicketCount` — a helper with its own 23 specs that no route imports, because the live booking path validates in `bookings/validation.ts` and enforces availability inside the SQL statement. `EVENT_PAST` is never constructed. |
 | No committed integration suite, no CI workflow | The parallel-booking and double-cancel evidence is a recorded live probe, not an automated test; see [Testing](#testing) and [`docs/TEST-REPORT.md`](docs/TEST-REPORT.md) §8. |
 | Rate-limit rows are never pruned | `rate_limit_windows` gains a row per client per window. It is indexed on `window_start` for a periodic prune, and no prune is scheduled. |
 | Login timing is not equalised | An unknown email and a wrong password return the same `401 INVALID_CREDENTIALS` (no account oracle in code or message), but an unknown email skips the PBKDF2 verification and so answers measurably faster. A dummy-hash pass is the obvious follow-up. |
+| The email rule is deliberately loose | `^[^\s@]+@[^\s@]+\.[^\s@]+$` after trim and lowercase: it accepts tags, subdomains and long TLDs, and will also accept oddities such as `a@b..c`. It is a sanity check, not an RFC 5322 claim. |
 
 ---
 
 ## Testing
 
 The commit history is the evidence: **381 commits** built the product — everything up to
-`04ea870`, which is the boundary a reviewer can `git log 04ea870` against; the documentation
-commits that carry this package sit after it. Of those 381, **130 are `test:`** commits written and
-run *before* the implementation, **129 `feat:`**, **74 `refactor:`** and **13 `fix:`**, and 103
-commit messages carry an explicit `(red)` marker.
+`04ea870`, which is the boundary a reviewer can `git log 04ea870` against; the documentation and
+gap-closure commits that carry this package sit after it. Of those 381, **130 are `test:`** commits
+written and run *before* the implementation, **129 `feat:`**, **74 `refactor:`** and **13 `fix:`**,
+and 103 commit messages carry an explicit `(red)` marker.
 
 | Suite | Tests | Files | Proves |
 | --- | --- | --- | --- |
-| API (`apps/api/tests/unit`) | 375 | 29 | auth, rate limits, ownership/IDOR, the booking CTE, cancellation, filters, pagination, error mapping |
+| API (`apps/api/tests/unit`) | 367 | 28 | auth, rate limits, ownership/IDOR, the booking CTE, cancellation, filters, pagination, error mapping |
 | Web (`apps/web/src/**/*.test.tsx`) | 258 | 25 | every screen state, URL-synced filters, dialog behaviour, the calendar, the console, a11y roles |
-| **Total** | **633** | **54** | both `tsc --noEmit` clean; build 416.17 kB JS (122.21 kB gzip) + 71.72 kB CSS (14.57 kB gzip) |
+| **Total** | **625** | **53** | both `tsc --noEmit` clean; build 416.17 kB JS (122.21 kB gzip) + 71.72 kB CSS (14.57 kB gzip) |
+
+The API count went **down** from 375 to 367 in phase 10: fifteen specs were added (six for the
+malformed-id guard, nine for the email rule) and twenty-three were deleted with the unreachable
+ticket-count helper, so 375 + 15 − 23 = 367. The web count is unchanged. The reduction is real
+coverage removed on purpose, not drift, and [`docs/TEST-REPORT.md`](docs/TEST-REPORT.md) says where
+the ticket rule is pinned now.
 
 Both suites run against faked repositories and a stubbed `fetch` — no database, no network, no
 build — in about sixteen seconds. What that buys, and what it does not, is worth being precise
@@ -430,13 +442,18 @@ output, and the interesting part of the record is what the AI got wrong.
 5. **The AI was also used as an adversary.** Independent "verifier" passes fired concurrent
    bookings, delayed responses and malformed ids at the deployment, and those probes — not the
    unit suites — are what found several of the production bugs below.
-6. **Documentation.** This README, `docs/`, and the decision records were drafted by the agent from
-   the code it had written, then corrected against the deployment. The raw session exports in
-   [`prompts/`](prompts/) are the unedited record of all of it (D25).
+6. **Documentation as a second pair of eyes.** This README, `docs/`, and the decision records were
+   drafted by the agent from the code it had written, then corrected against the deployment. That
+   pass earned its keep: writing the API reference by hand from the handlers turned up four things
+   the green suite was happy with — a `500` for a malformed id on three routes, an email field
+   that accepted `not-an-email`, two error codes nothing could emit, and three documents describing
+   code that does not exist. Three of them are now fixed, test-first, in the gap-closure pass
+   ([`decisions/phase-10-gap-closure.md`](decisions/phase-10-gap-closure.md)). The raw session
+   exports in [`prompts/`](prompts/) are the unedited record of all of it (D25).
 
 ### What it accelerated
 
-Breadth. A reviewer-gradable product needs a working API, 633 tests, a designed SPA with every
+Breadth. A reviewer-gradable product needs a working API, 625 tests, a designed SPA with every
 loading/empty/error state, an operations story, a screenshot set and a decision log. The cost of
 each individual piece is small; the cost of all of them together is not. About thirty-one hours of
 commit history (2026-12-11 17:15 IST to 2026-12-13 00:24), 381 commits, and no dropped slice — the
