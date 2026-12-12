@@ -1,13 +1,33 @@
 import { Router } from "express";
+import { authenticate, currentActor } from "../auth/guard.js";
+import type { Clock } from "../lib/clock.js";
+import { createBookingService } from "./service.js";
+import type { BookingRepository } from "./types.js";
 
-export type BookingRouterDeps = {
-  bookings: import("./types.js").BookingRepository;
-  secret: string;
-  clock: import("../lib/clock.js").Clock;
-};
+export type BookingRouterDeps = { bookings: BookingRepository; secret: string; clock: Clock };
 
-export function registerBookingRouter(deps: BookingRouterDeps): Router {
-  void deps;
-  // Mounted empty: the routes are the behaviour under test.
-  return Router();
+/**
+ * Booking lives under two prefixes because the brief does: the act is an event
+ * sub-resource (`POST /api/events/:id/book`), while a booking's own life is at
+ * `/api/bookings/*`. Mounting once at `/api` keeps them in one router instead of
+ * teaching the events module about bookings.
+ */
+export function registerBookingRouter({ bookings, secret, clock }: BookingRouterDeps): Router {
+  const router = Router();
+  const service = createBookingService({ bookings, clock });
+  const authenticated = authenticate(secret);
+
+  router.post("/events/:id/book", authenticated, async (req, res) => {
+    res.status(201).json(await service.book(currentActor(req), req.params.id, req.body));
+  });
+
+  router.post("/bookings/:id/cancel", authenticated, async (req, res) => {
+    res.json(await service.cancel(currentActor(req), req.params.id));
+  });
+
+  router.get("/bookings/me", authenticated, async (req, res) => {
+    res.json(await service.mine(currentActor(req), req.query));
+  });
+
+  return router;
 }
