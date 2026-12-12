@@ -268,11 +268,12 @@ describe("BookingsPage — §7.5, the states that are easy to forget", () => {
 
 describe("BookingsPage — D28/§7.6, page and pageSize live in the URL", () => {
   it("reads ?page=2&pageSize=24, asks the API for it and says what it is showing", async () => {
-    mine.mockResolvedValue(pageOf([makeBooking()], { page: 2, pageSize: 24, total: 60 }));
+    // 48 bookings at 24 per page: page 2 is the last page, so Next must be off.
+    mine.mockResolvedValue(pageOf([makeBooking()], { page: 2, pageSize: 24, total: 48 }));
 
     renderPage("/bookings?page=2&pageSize=24");
 
-    expect(await screen.findByText("Showing 25–48 of 60 bookings")).toBeInTheDocument();
+    expect(await screen.findByText("Showing 25–48 of 48 bookings")).toBeInTheDocument();
     expect(mine).toHaveBeenCalledWith(2, 24);
     expect(screen.getByRole("button", { name: "Prev" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
