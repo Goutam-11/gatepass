@@ -17,7 +17,15 @@ import { OrganizerPage } from "../../routes/OrganizerPage";
  */
 vi.mock("../../api/gateway", () => ({
   authApi: { becomeOrganizer: vi.fn(), login: vi.fn(), register: vi.fn() },
-  eventsApi: { book: vi.fn(), create: vi.fn(), list: vi.fn(), mine: vi.fn() },
+  eventsApi: {
+    addSeats: vi.fn(),
+    book: vi.fn(),
+    create: vi.fn(),
+    list: vi.fn(),
+    mine: vi.fn(),
+    remove: vi.fn(),
+    update: vi.fn(),
+  },
 }));
 
 const SESSION_KEY = "gatepass.session.v1";
@@ -317,6 +325,86 @@ describe("OrganizerPage — the caller's events", () => {
       "Event created. NEON-2027",
     );
     expect(await screen.findByText("Neon Nights")).toBeInTheDocument();
+    await waitFor(() => expect(eventsApi.mine).toHaveBeenCalledTimes(2));
+  });
+});
+
+/** The row's Edit button, then the dialog it must open. */
+async function openEdit(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
+  await screen.findByText("Neon Nights");
+  await user.click(screen.getByRole("button", { name: "Edit NEON-2027" }));
+  return screen.findByRole("dialog");
+}
+
+describe("OrganizerPage — editing an event", () => {
+  it("opens prefilled from the row, with the stored instant shown as an IST wall clock", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(
+      pageOf(makeEvent({ seatsAvailable: 37, pricePaise: 149_950 })),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await openEdit(user);
+
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(dialog).toHaveAccessibleName("Edit event");
+    expect(within(dialog).getByLabelText("Code")).toHaveValue("NEON-2027");
+    expect(within(dialog).getByLabelText("Name")).toHaveValue("Neon Nights");
+    expect(within(dialog).getByLabelText("Venue")).toHaveValue("Jawahar Kala Kendra");
+    expect(within(dialog).getByLabelText("Category")).toHaveValue("concert");
+    // 2027-05-01T13:30:00.000Z is 19:00 in Jaipur.
+    expect(within(dialog).getByLabelText("Starts at (IST)")).toHaveValue(
+      "2027-05-01T19:00",
+    );
+    expect(within(dialog).getByLabelText("Price per ticket (₹)")).toHaveValue(1499.5);
+    expect(within(dialog).getByLabelText("Image URL (optional)")).toHaveValue("");
+    expect(within(dialog).getByLabelText("Code")).toHaveFocus();
+    // Inventory grows through add-seats only, so the edit form has no seats field.
+    expect(within(dialog).queryByLabelText("Seats total")).not.toBeInTheDocument();
+  });
+
+  it("sends every editable field as integer paise and a UTC instant, then refreshes both lists", async () => {
+    writeSession("ORGANIZER");
+    const event = makeEvent({ seatsAvailable: 37, pricePaise: 149_950 });
+    const updated = makeEvent({ name: "Neon Nights Reloaded", pricePaise: 159_950 });
+    vi.mocked(eventsApi.mine)
+      .mockResolvedValueOnce(pageOf(event))
+      .mockResolvedValue(pageOf(updated));
+    vi.mocked(eventsApi.update).mockResolvedValue(updated);
+    const user = userEvent.setup();
+    const client = renderPage();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+
+    const dialog = await openEdit(user);
+    await user.clear(within(dialog).getByLabelText("Name"));
+    await user.type(within(dialog).getByLabelText("Name"), "Neon Nights Reloaded");
+    await user.selectOptions(within(dialog).getByLabelText("Category"), "theatre");
+    fireEvent.change(within(dialog).getByLabelText("Starts at (IST)"), {
+      target: { value: "2027-05-02T20:00" },
+    });
+    fireEvent.change(within(dialog).getByLabelText("Price per ticket (₹)"), {
+      target: { value: "1599.50" },
+    });
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+    expect(eventsApi.update).toHaveBeenCalledWith("evt_neon", {
+      code: "NEON-2027",
+      name: "Neon Nights Reloaded",
+      venue: "Jawahar Kala Kendra",
+      category: "theatre",
+      startsAt: "2027-05-02T14:30:00.000Z",
+      pricePaise: 159_950,
+      imageUrl: null,
+    });
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Event updated. NEON-2027",
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["my-events"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["events"] });
+    expect(await screen.findByText("Neon Nights Reloaded")).toBeInTheDocument();
     await waitFor(() => expect(eventsApi.mine).toHaveBeenCalledTimes(2));
   });
 });
