@@ -6,39 +6,30 @@
  */
 const TIME_ZONE = "Asia/Kolkata";
 
-const dateTime = new Intl.DateTimeFormat("en-GB", {
-  timeZone: TIME_ZONE,
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-});
+/** Every formatter declares the timezone once, in one place. */
+function ist(
+  locale: "en-GB" | "en-US",
+  options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
+  return new Intl.DateTimeFormat(locale, { timeZone: TIME_ZONE, ...options });
+}
 
-const clockTime = new Intl.DateTimeFormat("en-US", {
-  timeZone: TIME_ZONE,
-  hour: "numeric",
-  minute: "2-digit",
-  hour12: true,
-});
+/** Two fraction policies, no more: whole rupees and exact paise. */
+function money(fractionDigits: 0 | 2): Intl.NumberFormat {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  });
+}
 
-const dayAndMonth = new Intl.DateTimeFormat("en-GB", {
-  timeZone: TIME_ZONE,
-  day: "2-digit",
-  month: "short",
-});
+const dateTime = ist("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+const clockTime = ist("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
+const dayAndMonth = ist("en-GB", { day: "2-digit", month: "short" });
 
-const moneyWhole = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
-
-const moneyPaise = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
+const moneyWhole = money(0);
+const moneyPaise = money(2);
 
 /** `14 Feb 2027 · 7:00 PM` — the one rendering used by cards, modal and bookings. */
 export function formatIST(iso: string): string {
