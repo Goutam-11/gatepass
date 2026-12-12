@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api/client";
 import { bookingsApi } from "../../api/bookings";
+import { bookingKeys } from "./queryKeys";
 
 export type RowError = { bookingId: string; message: string };
 
@@ -14,7 +15,7 @@ export function useCancelBooking() {
   const [rowError, setRowError] = useState<RowError | null>(null);
 
   const refetch = useCallback(
-    () => queryClient.invalidateQueries({ queryKey: ["bookings"] }),
+    () => queryClient.invalidateQueries({ queryKey: bookingKeys.all }),
     [queryClient],
   );
 

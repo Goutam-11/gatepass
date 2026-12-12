@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { bookingsApi } from "../../api/bookings";
 import { BookingRow } from "./BookingRow";
+import { bookingKeys } from "./queryKeys";
 import { BookingsError, BookingSkeletons, NoBookings } from "./BookingListStates";
 import { useCancelBooking } from "./useCancelBooking";
 
@@ -11,7 +12,7 @@ import { useCancelBooking } from "./useCancelBooking";
  */
 export function BookingsPage() {
   const query = useQuery({
-    queryKey: ["bookings", 1, 12],
+    queryKey: bookingKeys.list(1, 12),
     queryFn: () => bookingsApi.mine(1, 12),
   });
 
