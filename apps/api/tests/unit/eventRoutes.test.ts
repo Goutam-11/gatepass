@@ -251,6 +251,20 @@ describe("GET /api/events", () => {
     expect(codes).toEqual(["GP-A-ONE", "GP-B-ONE"]);
   });
 
+  it("never exposes the owner's address on the public list, even to an admin", async () => {
+    const result = await call("GET", "/api/events", { token: tokenAdmin });
+
+    // `organizerId` is the contract; the address is console-only. A customer
+    // has no business with it, and an admin token does not turn this into a
+    // console — /events/mine is the console.
+    expect(result.status).toBe(200);
+    const rows = result.body?.data as Record<string, unknown>[];
+    expect(rows).not.toHaveLength(0);
+    for (const row of rows) {
+      expect(Object.hasOwn(row, "organizerEmail"), String(row.code)).toBe(false);
+    }
+  });
+
   it("accepts the same filters as search", async () => {
     const result = await call("GET", "/api/events?q=bravo&category=conference&minPrice=150000");
 
@@ -397,6 +411,31 @@ describe("GET /api/events/mine", () => {
     ]);
     expect(result.body).toMatchObject({ meta: { total: 3 } });
   });
+
+  it("labels an ADMIN's rows with each event's owner", async () => {
+    const result = await call("GET", "/api/events/mine", { token: tokenAdmin });
+
+    const rows = result.body?.data as { code: string; organizerEmail?: string }[];
+    expect(rows.find((row) => row.code === "GP-A-ONE")?.organizerEmail).toBe(
+      "a@gatepass.test",
+    );
+    expect(rows.find((row) => row.code === "GP-B-ONE")?.organizerEmail).toBe(
+      "b@gatepass.test",
+    );
+    // Every row, not just the ones the admin happens not to own.
+    expect(rows.every((row) => typeof row.organizerEmail === "string")).toBe(true);
+  });
+
+  it("leaves the owner's address out of an ORGANIZER's rows", async () => {
+    const result = await call("GET", "/api/events/mine", { token: tokenOrganizerA });
+
+    const rows = result.body?.data as Record<string, unknown>[];
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      // Absent, not null and not "": the field exists only on the admin path.
+      expect(Object.hasOwn(row, "organizerEmail"), String(row.code)).toBe(false);
+    }
+  });
 });
 
 describe("GET /api/events/:id", () => {
@@ -464,6 +503,16 @@ describe("GET /api/events/:id", () => {
 
     expect(result.status).toBe(200);
     expect(result.body).toMatchObject({ code: "GP-PAST", startsAt: "2026-01-01T00:00:00.000Z" });
+  });
+
+  it("never exposes the owner's address on the by-id read, even to an admin", async () => {
+    const result = await call("GET", `/api/events/${eventA.id}`, { token: tokenAdmin });
+
+    // The read is public; presenting it with an admin token must not widen the
+    // shape any more than the token widens the route.
+    expect(result.status).toBe(200);
+    expect(result.body).not.toHaveProperty("organizerEmail");
+    expect(Object.hasOwn(result.body ?? {}, "organizerEmail")).toBe(false);
   });
 
   it("does not shadow /search or /mine with the id parameter", async () => {

@@ -224,6 +224,43 @@ describe("createEventRepository().page", () => {
   });
 });
 
+describe("createEventRepository().pageWithOrganizer", () => {
+  it("joins the owner's address into the page instead of looking it up per row", async () => {
+    const calls: { include?: unknown; skip?: unknown; take?: unknown }[] = [];
+    const prisma = {
+      event: {
+        findMany: (args: { include?: unknown; skip?: unknown; take?: unknown }) => {
+          calls.push(args);
+          return Promise.resolve([
+            { ...STORED_ROW, organizer: { email: "a@gatepass.test" } },
+          ]);
+        },
+      },
+    } as unknown as PrismaHandle;
+
+    const rows = await createEventRepository(prisma).pageWithOrganizer(
+      { filter: {} },
+      { skip: 0, take: 12 },
+    );
+
+    // The row keeps every field the normal read has, plus the human label.
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      code: "GP-NEON-NIGHTS",
+      organizerId: "organizer-a",
+      organizerEmail: "a@gatepass.test",
+    });
+    // One query: the include is part of the page read, not a lookup per row,
+    // and the SQL pagination is untouched.
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      include: { organizer: { select: { email: true } } },
+      skip: 0,
+      take: 12,
+    });
+  });
+});
+
 describe("createEventRepository().remove", () => {
   function prismaDeleting(count: number): {
     prisma: PrismaHandle;

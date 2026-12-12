@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createEventService } from "../../src/events/service.js";
-import type { Actor } from "../../src/events/types.js";
+import type { Actor, EventRecord } from "../../src/events/types.js";
 import { fixedClock } from "../../src/lib/clock.js";
 import { DomainError } from "../../src/lib/errors.js";
 import { FakeEventRepository } from "../support/fakeEvents.js";
@@ -566,6 +566,30 @@ describe("myEvents", () => {
       data: [],
       meta: { page: 1, pageSize: 12, total: 0 },
     });
+  });
+
+  it("labels each ADMIN row with the owner's email", async () => {
+    const { service } = catalogue();
+
+    const mine = await service.mine(ADMIN, {});
+    const rows = mine.data as (EventRecord & { organizerEmail?: string })[];
+
+    // The ADMIN can manage anyone's event (D11), so the console has to be able
+    // to say whose it is; the uuid in `organizerId` is not a human answer.
+    expect(rows.find((row) => row.code === "GP-ONE")?.organizerEmail).toBe("a@gatepass.test");
+    expect(rows.find((row) => row.code === "GP-TWO")?.organizerEmail).toBe("b@gatepass.test");
+  });
+
+  it("never puts an owner's address in an ORGANIZER's rows", async () => {
+    const { service } = catalogue();
+
+    const mine = await service.mine(ORGANIZER, {});
+
+    // Absent, not null and not "": an organizer already knows who they are.
+    expect(mine.data).not.toHaveLength(0);
+    for (const row of mine.data) {
+      expect(Object.hasOwn(row, "organizerEmail"), row.code).toBe(false);
+    }
   });
 });
 
