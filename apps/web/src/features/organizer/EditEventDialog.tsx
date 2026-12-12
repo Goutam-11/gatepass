@@ -10,7 +10,7 @@ import {
 } from "../../api/types";
 import { DialogShell } from "./DialogShell";
 import { istLocalToUtc, utcToIstLocal } from "./istDateTime";
-import { EVENTS_QUERY_KEY, MY_EVENTS_QUERY_KEY } from "./queries";
+import { invalidateEventLists } from "./queries";
 
 type EditDraft = {
   code: string;
@@ -84,10 +84,7 @@ export function EditEventDialog({ event, onClose, onUpdated }: EditEventDialogPr
       const updated = await eventsApi.update(event.id, toUpdateInput(draft));
 
       // The row is in both the organizer's list and the public catalogue.
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: MY_EVENTS_QUERY_KEY }),
-        queryClient.invalidateQueries({ queryKey: EVENTS_QUERY_KEY }),
-      ]);
+      await invalidateEventLists(queryClient);
       onUpdated(updated.code);
     } catch {
       setError("Something went wrong. Try again.");
