@@ -1,6 +1,7 @@
 import { useAuth } from "../auth/AuthContext";
 import { BecomeOrganizer } from "../features/organizer/BecomeOrganizer";
 import { OrganizerConsole } from "../features/organizer/OrganizerConsole";
+import { canPublish } from "../features/organizer/roles";
 
 /**
  * `/organizer` (PLAN §7.4). `RequireAuth` has already sent anonymous visitors
@@ -14,8 +15,5 @@ export function OrganizerPage() {
     return null;
   }
 
-  const canPublish =
-    session.user.role === "ORGANIZER" || session.user.role === "ADMIN";
-
-  return canPublish ? <OrganizerConsole /> : <BecomeOrganizer />;
+  return canPublish(session.user.role) ? <OrganizerConsole /> : <BecomeOrganizer />;
 }
