@@ -623,10 +623,13 @@ describe("OrganizerPage — adding seats", () => {
     renderPage();
 
     const dialog = await openAddSeats(user);
-    fireEvent.change(within(dialog).getByLabelText("Seats to add"), {
-      target: { value: "10001" },
-    });
-    await user.click(within(dialog).getByRole("button", { name: "Add seats" }));
+    const input = within(dialog).getByLabelText("Seats to add");
+    fireEvent.change(input, { target: { value: "10001" } });
+
+    // A click would be stopped by the browser's own constraint validation
+    // before React sees it, which is the input's first line of defence. The
+    // submit dispatch is the pasted / noValidate path the client guard owns.
+    fireEvent.submit(input.closest("form") as HTMLFormElement);
 
     expect(eventsApi.addSeats).not.toHaveBeenCalled();
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(

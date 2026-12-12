@@ -3,8 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import { eventsApi } from "../../api/gateway";
 import type { EventDto } from "../../api/types";
 import { formatINR, formatIST } from "../../lib/format";
+import { AddSeatsDialog } from "./AddSeatsDialog";
 import { EditEventDialog } from "./EditEventDialog";
 import { MY_EVENTS_QUERY_KEY } from "./queries";
+
+/** At most one dialog is open; the kind decides which body renders. */
+type ConsoleDialog =
+  | { kind: "edit"; event: EventDto }
+  | { kind: "add-seats"; event: EventDto };
 
 /** The API caps `pageSize` at 48, so one request is the whole personal list. */
 const PAGE_SIZE = 48;
@@ -24,7 +30,7 @@ const ACTION = "btn border border-line px-3 py-1.5 hover:bg-canvas";
  * they open live beside this list and only one can be open at a time.
  */
 export function OrganizerEventList() {
-  const [editing, setEditing] = useState<EventDto | null>(null);
+  const [dialog, setDialog] = useState<ConsoleDialog | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const query = useQuery({
     queryKey: MY_EVENTS_QUERY_KEY,
@@ -77,19 +83,35 @@ export function OrganizerEventList() {
           </thead>
           <tbody className="divide-y divide-line">
             {query.data.data.map((event) => (
-              <EventRow key={event.id} event={event} onEdit={() => setEditing(event)} />
+              <EventRow
+                key={event.id}
+                event={event}
+                onEdit={() => setDialog({ kind: "edit", event })}
+                onAddSeats={() => setDialog({ kind: "add-seats", event })}
+              />
             ))}
           </tbody>
         </table>
       </div>
 
-      {editing !== null && (
+      {dialog?.kind === "edit" && (
         <EditEventDialog
-          event={editing}
-          onClose={() => setEditing(null)}
+          event={dialog.event}
+          onClose={() => setDialog(null)}
           onUpdated={(code) => {
-            setEditing(null);
+            setDialog(null);
             setFeedback(`Event updated. ${code}`);
+          }}
+        />
+      )}
+
+      {dialog?.kind === "add-seats" && (
+        <AddSeatsDialog
+          event={dialog.event}
+          onClose={() => setDialog(null)}
+          onAdded={(code) => {
+            setDialog(null);
+            setFeedback(`Seats added. ${code}`);
           }}
         />
       )}
@@ -97,7 +119,15 @@ export function OrganizerEventList() {
   );
 }
 
-function EventRow({ event, onEdit }: { event: EventDto; onEdit: () => void }) {
+function EventRow({
+  event,
+  onEdit,
+  onAddSeats,
+}: {
+  event: EventDto;
+  onEdit: () => void;
+  onAddSeats: () => void;
+}) {
   return (
     <tr>
       <td className="whitespace-nowrap px-4 py-3">
@@ -127,6 +157,7 @@ function EventRow({ event, onEdit }: { event: EventDto; onEdit: () => void }) {
             type="button"
             aria-label={`Add seats ${event.code}`}
             className={ACTION}
+            onClick={onAddSeats}
           >
             Add seats
           </button>
