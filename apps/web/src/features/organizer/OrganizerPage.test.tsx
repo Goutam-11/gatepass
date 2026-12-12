@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -34,6 +34,48 @@ function writeSession(role: Role): void {
 
 function emptyPage(): Page<EventDto> {
   return { data: [], meta: { page: 1, pageSize: 48, total: 0 } };
+}
+
+function makeEvent(overrides: Partial<EventDto> = {}): EventDto {
+  return {
+    id: "evt_neon",
+    code: "NEON-2027",
+    name: "Neon Nights",
+    venue: "Jawahar Kala Kendra",
+    category: "concert",
+    startsAt: "2027-05-01T13:30:00.000Z",
+    pricePaise: 149_950,
+    currency: "INR",
+    imageUrl: null,
+    seatsTotal: 240,
+    seatsAvailable: 240,
+    organizerId: ACCOUNT.id,
+    createdAt: "2026-12-12T00:00:00.000Z",
+    updatedAt: "2026-12-12T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+/**
+ * Text fields go through userEvent, while the number and datetime-local fields
+ * use `fireEvent.change`: jsdom rejects the intermediate values userEvent types
+ * one character at a time ("1499." is not a number), so a keystroke-driven
+ * fill would silently drop digits.
+ */
+async function fillCreateForm(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  const { getByLabelText } = screen;
+
+  await user.type(getByLabelText("Code"), "neon-2027");
+  await user.type(getByLabelText("Name"), "Neon Nights");
+  await user.type(getByLabelText("Venue"), "Jawahar Kala Kendra");
+  await user.selectOptions(getByLabelText("Category"), "concert");
+  fireEvent.change(getByLabelText("Starts at (IST)"), {
+    target: { value: "2027-05-01T19:00" },
+  });
+  fireEvent.change(getByLabelText("Price per ticket (₹)"), {
+    target: { value: "1499.50" },
+  });
+  fireEvent.change(getByLabelText("Seats total"), { target: { value: "240" } });
 }
 
 /** Every render gets its own client so no test inherits another's cache. */
@@ -82,5 +124,28 @@ describe("OrganizerPage — the role gate", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Become an organizer" })).not.toBeInTheDocument();
     expect(authApi.becomeOrganizer).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("OrganizerPage — creating an event", () => {
+  it("submits rupees as integer paise and the IST start as a UTC instant", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.create).mockResolvedValue(makeEvent());
+    const user = userEvent.setup();
+    renderPage();
+
+    await fillCreateForm(user);
+    await user.click(screen.getByRole("button", { name: "Create event" }));
+
+    expect(eventsApi.create).toHaveBeenCalledWith({
+      code: "neon-2027",
+      name: "Neon Nights",
+      venue: "Jawahar Kala Kendra",
+      category: "concert",
+      startsAt: "2027-05-01T13:30:00.000Z",
+      pricePaise: 149_950,
+      seatsTotal: 240,
+      imageUrl: null,
+    });
   });
 });
