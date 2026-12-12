@@ -251,7 +251,14 @@ export function nextUp(bookings: BookingWithEvent[], now: Date = new Date()): Bo
   return soonest;
 }
 
-const CATEGORIES: readonly Category[] = ["concert", "conference", "sports", "theatre", "other"];
+/** The palette's own order, so a legend never reshuffles between months. */
+export const CATEGORY_ORDER: readonly Category[] = [
+  "concert",
+  "conference",
+  "sports",
+  "theatre",
+  "other",
+];
 
 const CATEGORY_DOTS: Record<Category, string> = {
   concert: "dot dot-concert",
@@ -261,24 +268,20 @@ const CATEGORY_DOTS: Record<Category, string> = {
   other: "dot dot-other",
 };
 
-/**
- * The bookings wire type carries no category — it selects code, name, venue,
- * startsAt and imageUrl only — so the chip accent is a deterministic stand-in
- * derived from the code, the same convention `BookingRow` already uses for its
- * thumbnail tint. The same event always gets the same colour; the legend
- * describes the palette, not stored metadata.
- */
-export function categoryFor(code: string): Category {
-  let index = 0;
-  for (const character of code) {
-    index = (index + character.charCodeAt(0)) % CATEGORIES.length;
-  }
-
-  return CATEGORIES[index] ?? "other";
-}
-
 export function dotClass(category: Category): string {
   return CATEGORY_DOTS[category];
+}
+
+/** Only the categories the given bookings actually carry, in palette order. */
+export function categoriesIn(bookings: BookingWithEvent[]): Category[] {
+  const present = new Set<Category>();
+  for (const booking of bookings) {
+    if (booking.event !== undefined) {
+      present.add(booking.event.category);
+    }
+  }
+
+  return CATEGORY_ORDER.filter((category) => present.has(category));
 }
 
 /** `7:00 PM` — the clock half of the one rendering `formatIST` owns. */

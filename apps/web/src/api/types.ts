@@ -61,6 +61,8 @@ export type BookingEvent = {
   code: string;
   name: string;
   venue: string;
+  /** The calendar's chip colour and legend read this; the API selects it. */
+  category: Category;
   startsAt: string;
   imageUrl: string | null;
 };

@@ -5,7 +5,7 @@ import { ChevronRightIcon, PinIcon } from "../../components/icons";
 import { formatINR, formatShortDate } from "../../lib/format";
 import { placeholderClass } from "../../lib/placeholder";
 import { cancelState, ticketCopy } from "./bookingState";
-import { categoryFor, clockOf, dotClass } from "./calendar";
+import { clockOf, dotClass } from "./calendar";
 import { StatusPill } from "./StatusPill";
 
 export type CalendarSideProps = {
@@ -161,7 +161,7 @@ function PanelArt({ event }: { event: BookingEvent | null }) {
         <div
           aria-hidden="true"
           className={`absolute inset-0 ${
-            event === null ? "art-other" : placeholderClass(categoryFor(event.code))
+            event === null ? "art-other" : placeholderClass(event.category)
           }`}
         />
       )}
@@ -180,7 +180,7 @@ function NextUp({ booking }: { booking: BookingWithEvent }) {
     <div className="side-next">
       <p className="eyebrow">Next up</p>
       <Link to={`/events/${booking.eventId}`} className="side-next-row">
-        <span className={dotClass(categoryFor(event.code))} aria-hidden="true" />
+        <span className={dotClass(event.category)} aria-hidden="true" />
         <span className="min-w-0">
           <strong>{event.name}</strong>
           <small>

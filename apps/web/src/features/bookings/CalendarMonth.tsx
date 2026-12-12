@@ -1,24 +1,18 @@
-import type { BookingWithEvent } from "../../api/types";
+import { CATEGORY_LABELS, type BookingWithEvent } from "../../api/types";
 import {
   bookingsByDay,
+  bookingsInMonth,
   buildMonthGrid,
-  categoryFor,
+  categoriesIn,
   chipName,
   clockOf,
+  dotClass,
   monthLabel,
   todayKey,
   WEEKDAYS,
   type CalendarCell,
   type Month,
 } from "./calendar";
-
-/** The colour language of the chips, as the prototype's calendar foot reads it. */
-const LEGEND = [
-  { label: "Concert", dot: "dot dot-concert" },
-  { label: "Sports", dot: "dot dot-sports" },
-  { label: "Theatre", dot: "dot dot-theatre" },
-  { label: "Conference", dot: "dot dot-conference" },
-] as const;
 
 export type CalendarMonthProps = {
   month: Month;
@@ -38,6 +32,8 @@ export type CalendarMonthProps = {
 export function CalendarMonth({ month, bookings, selectedId, onSelect }: CalendarMonthProps) {
   const cells = buildMonthGrid(month, todayKey());
   const byDay = bookingsByDay(bookings);
+  // The legend explains the chips on screen, so it names only their categories.
+  const categories = categoriesIn(bookingsInMonth(bookings, month));
 
   return (
     <section className="cal" aria-label={`Bookings calendar, ${monthLabel(month)}`}>
@@ -70,14 +66,16 @@ export function CalendarMonth({ month, bookings, selectedId, onSelect }: Calenda
         ))}
       </div>
 
-      <div className="cal-foot">
-        {LEGEND.map((item) => (
-          <span key={item.label} className="cal-legend">
-            <i className={item.dot} aria-hidden="true" />
-            {item.label}
-          </span>
-        ))}
-      </div>
+      {categories.length === 0 ? null : (
+        <div className="cal-foot" data-testid="calendar-legend">
+          {categories.map((category) => (
+            <span key={category} className="cal-legend">
+              <i className={dotClass(category)} aria-hidden="true" />
+              {CATEGORY_LABELS[category]}
+            </span>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
@@ -120,7 +118,7 @@ function BookingChip({ booking, selected, onSelect }: BookingChipProps) {
     <button
       type="button"
       className={classes.join(" ")}
-      data-cat={categoryFor(event.code)}
+      data-cat={event.category}
       aria-pressed={selected}
       aria-label={chipName(booking)}
       onClick={() => onSelect(booking.id)}
