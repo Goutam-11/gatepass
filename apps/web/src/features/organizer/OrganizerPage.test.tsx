@@ -207,7 +207,14 @@ describe("OrganizerPage — the form's pre-flight check", () => {
       hour: "19",
       minute: "00",
     });
-    await user.click(screen.getByRole("button", { name: "Create event" }));
+
+    // jsdom (and a browser) refuses a click on a `required` empty input before
+    // the form sees it, so the guard is reached the way a browser that ignores
+    // `required` would reach it: a submitted form, not a validated click.
+    const form = screen
+      .getByRole("button", { name: "Create event" })
+      .closest("form") as HTMLFormElement;
+    fireEvent.submit(form);
 
     expect(
       screen.getByText("must be a whole number of paise, zero or more"),
