@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { ApiError } from "../api/client";
 import { authApi } from "../api/gateway";
 import { useAuth } from "../auth/AuthContext";
+import { AlertIcon } from "../components/icons";
 import { safeReturnTo } from "../lib/returnTo";
 
 export function RegisterPage() {
@@ -40,15 +41,18 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="rounded-card border border-line bg-surface p-6 shadow-sm">
-      <h1 className="text-xl font-semibold tracking-tight">Create your account</h1>
-      <p className="mt-1 text-sm text-muted">
+    <div>
+      <h1 className="display-lg">Create your account</h1>
+      <p className="mt-2 text-sm text-muted">
         Book seats in seconds. Organizers can publish events after signing up.
       </p>
 
-      <form className="mt-6 space-y-4" onSubmit={(event) => void onSubmit(event)}>
+      <form className="mt-7 space-y-4" onSubmit={(event) => void onSubmit(event)}>
         <div>
-          <label htmlFor="email" className="mb-1 block text-sm font-medium">
+          <label
+            htmlFor="email"
+            className="mb-1.5 block text-[0.8125rem] font-medium text-ink-2"
+          >
             Email
           </label>
           <input
@@ -63,7 +67,10 @@ export function RegisterPage() {
         </div>
 
         <div>
-          <label htmlFor="password" className="mb-1 block text-sm font-medium">
+          <label
+            htmlFor="password"
+            className="mb-1.5 block text-[0.8125rem] font-medium text-ink-2"
+          >
             Password
           </label>
           <input
@@ -76,11 +83,15 @@ export function RegisterPage() {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
           />
-          <p className="mt-1 text-xs text-muted">At least 8 characters.</p>
+          <p className="mt-1.5 text-[0.75rem] text-muted">At least 8 characters.</p>
         </div>
 
         {error !== null && (
-          <p role="alert" className="text-sm text-danger">
+          <p
+            role="alert"
+            className="flex items-start gap-2 rounded-[var(--radius-control)] bg-danger-soft px-3 py-2 text-[0.8125rem] text-danger"
+          >
+            <AlertIcon className="mt-px size-4 shrink-0" />
             {error}
           </p>
         )}
@@ -88,17 +99,17 @@ export function RegisterPage() {
         <button
           type="submit"
           disabled={pending}
-          className="btn w-full bg-ink px-4 py-2.5 text-white hover:bg-ink/85"
+          className="btn btn-primary min-h-[2.875rem] w-full"
         >
           {pending ? "Creating account…" : "Create account"}
         </button>
       </form>
 
-      <p className="mt-6 text-sm text-muted">
+      <p className="mt-6 text-[0.8125rem] text-muted">
         Already have an account?{" "}
         <Link
           to={`/login?returnTo=${encodeURIComponent(returnTo)}`}
-          className="font-medium text-accent hover:text-accent-strong"
+          className="font-semibold text-accent hover:text-accent-strong"
         >
           Sign in
         </Link>

@@ -81,7 +81,7 @@ export function AppLayout() {
 
         <span
           aria-hidden="true"
-          className="quilt-rail absolute top-0 -right-[5px] h-full w-2.5 border-x border-line"
+          className="quilt-rail absolute top-0 -right-[3px] h-full w-1.5 border-x border-line"
         />
       </aside>
 

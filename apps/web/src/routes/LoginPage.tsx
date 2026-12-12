@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { ApiError } from "../api/client";
 import { authApi } from "../api/gateway";
 import { useAuth } from "../auth/AuthContext";
+import { AlertIcon } from "../components/icons";
 import { safeReturnTo } from "../lib/returnTo";
 
 export function LoginPage() {
@@ -39,13 +40,16 @@ export function LoginPage() {
   }
 
   return (
-    <div className="rounded-card border border-line bg-surface p-6 shadow-sm">
-      <h1 className="text-xl font-semibold tracking-tight">Welcome back</h1>
-      <p className="mt-1 text-sm text-muted">Sign in to book seats and see your tickets.</p>
+    <div>
+      <h1 className="display-lg">Welcome back</h1>
+      <p className="mt-2 text-sm text-muted">Sign in to book seats and see your tickets.</p>
 
-      <form className="mt-6 space-y-4" onSubmit={(event) => void onSubmit(event)}>
+      <form className="mt-7 space-y-4" onSubmit={(event) => void onSubmit(event)}>
         <div>
-          <label htmlFor="email" className="mb-1 block text-sm font-medium">
+          <label
+            htmlFor="email"
+            className="mb-1.5 block text-[0.8125rem] font-medium text-ink-2"
+          >
             Email
           </label>
           <input
@@ -60,7 +64,10 @@ export function LoginPage() {
         </div>
 
         <div>
-          <label htmlFor="password" className="mb-1 block text-sm font-medium">
+          <label
+            htmlFor="password"
+            className="mb-1.5 block text-[0.8125rem] font-medium text-ink-2"
+          >
             Password
           </label>
           <input
@@ -75,7 +82,11 @@ export function LoginPage() {
         </div>
 
         {error !== null && (
-          <p role="alert" className="text-sm text-danger">
+          <p
+            role="alert"
+            className="flex items-start gap-2 rounded-[var(--radius-control)] bg-danger-soft px-3 py-2 text-[0.8125rem] text-danger"
+          >
+            <AlertIcon className="mt-px size-4 shrink-0" />
             {error}
           </p>
         )}
@@ -83,17 +94,17 @@ export function LoginPage() {
         <button
           type="submit"
           disabled={pending}
-          className="btn w-full bg-ink px-4 py-2.5 text-white hover:bg-ink/85"
+          className="btn btn-primary min-h-[2.875rem] w-full"
         >
           {pending ? "Signing in…" : "Sign in"}
         </button>
       </form>
 
-      <p className="mt-6 text-sm text-muted">
+      <p className="mt-6 text-[0.8125rem] text-muted">
         New to Gatepass?{" "}
         <Link
           to={`/register?returnTo=${encodeURIComponent(returnTo)}`}
-          className="font-medium text-accent hover:text-accent-strong"
+          className="font-semibold text-accent hover:text-accent-strong"
         >
           Create an account
         </Link>
