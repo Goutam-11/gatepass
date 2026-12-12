@@ -1,6 +1,7 @@
+import type { Booking as BookingModel, Event as EventModel } from "../generated/prisma/client.js";
 import type { PrismaHandle } from "../db/client.js";
 import { bookSeats, cancelBooking } from "./booking.sql.js";
-import type { BookingRepository, BookingStatus, BookingWithEvent } from "./types.js";
+import type { BookingRepository, BookingWithEvent } from "./types.js";
 
 /**
  * The port's adapter. The two writes live in booking.sql.ts because they are
@@ -34,23 +35,12 @@ export function createBookingRepository(prisma: PrismaHandle): BookingRepository
   };
 }
 
-function toBookingWithEvent(row: {
-  id: string;
-  eventId: string;
-  userId: string;
-  tickets: number;
-  totalPaise: number;
-  status: BookingStatus;
-  bookedAt: Date;
-  cancelledAt: Date | null;
-  event: {
-    code: string;
-    name: string;
-    venue: string;
-    startsAt: Date;
-    imageUrl: string | null;
-  };
-}): BookingWithEvent {
+/** The row the include actually returns, described by the generated model. */
+type BookingWithEventRow = BookingModel & {
+  event: Pick<EventModel, "code" | "name" | "venue" | "startsAt" | "imageUrl">;
+};
+
+function toBookingWithEvent(row: BookingWithEventRow): BookingWithEvent {
   return {
     id: row.id,
     eventId: row.eventId,
