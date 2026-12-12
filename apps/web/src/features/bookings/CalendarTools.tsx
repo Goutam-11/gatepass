@@ -1,4 +1,5 @@
-import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "../../components/icons";
+import { FilterMenu, type FilterMenuOption } from "../../components/FilterMenu";
+import { ChevronLeftIcon, ChevronRightIcon } from "../../components/icons";
 import {
   addMonths,
   monthLabel,
@@ -49,30 +50,28 @@ export type StatusFilterProps = {
   onChange(value: StatusFilter): void;
 };
 
+/** The three pinned labels as FilterMenu's options; the order is the copy's. */
+const STATUS_OPTIONS: readonly FilterMenuOption[] = STATUS_FILTERS.map((filter) => ({
+  value: filter,
+  label: STATUS_LABELS[filter],
+}));
+
 /**
- * The status filter as the prototype's chip-shaped select: the closed control
- * reads `All bookings`, and the three options are the pinned labels. It filters
- * the page already on screen; the paginated query is deliberately untouched.
+ * The status filter is the shared `FilterMenu`: the closed chip reads the
+ * chosen label (`All bookings` by default) and the list is a themed listbox,
+ * not the browser's native popup. It filters the page already on screen; the
+ * paginated query is deliberately untouched.
  */
 export function StatusFilter({ value, onChange }: StatusFilterProps) {
   return (
-    <span className="relative inline-flex items-center">
-      <select
-        aria-label="Status"
-        value={value}
-        onChange={(changeEvent) => {
-          const next = STATUS_FILTERS.find((filter) => filter === changeEvent.target.value);
-          onChange(next ?? "all");
-        }}
-        className="chip appearance-none pr-8"
-      >
-        {STATUS_FILTERS.map((filter) => (
-          <option key={filter} value={filter}>
-            {STATUS_LABELS[filter]}
-          </option>
-        ))}
-      </select>
-      <ChevronDownIcon className="pointer-events-none absolute right-2.5 size-3.5 text-muted" />
-    </span>
+    <FilterMenu
+      label="Status"
+      value={value}
+      options={STATUS_OPTIONS}
+      onChange={(next) => {
+        const filter = STATUS_FILTERS.find((candidate) => candidate === next);
+        onChange(filter ?? "all");
+      }}
+    />
   );
 }
