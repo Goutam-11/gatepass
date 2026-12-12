@@ -18,19 +18,20 @@ export type EventFiltersProps = {
   onPriceBandChange(band: PriceBand): void;
 };
 
-/** The dot that carries each category's tint, so the chips double as a legend. */
+/** The tint each category owns, so the chips double as a legend. */
 const CATEGORY_DOT: Record<Category, string> = {
-  concert: "bg-pink",
-  conference: "bg-peri",
-  sports: "bg-teal",
-  theatre: "bg-orange",
-  other: "bg-lime",
+  concert: "dot dot-concert",
+  conference: "dot dot-conference",
+  sports: "dot dot-sports",
+  theatre: "dot dot-theatre",
+  other: "dot dot-other",
 };
 
 /**
- * §7.1's filter row: the header search, a venue field, category chips, a date
- * and a price band. Only the two text fields are debounced — the page owns
- * that, the component just reports intent.
+ * §7.1's toolbar: the search field with its hint, the venue field kept beside
+ * it (the API filter needs it), the category chips, and two chip-selects for
+ * the date and the price band. Only the two text fields are debounced — the
+ * page owns that, the component just reports intent.
  */
 export function EventFilters({
   q,
@@ -46,18 +47,18 @@ export function EventFilters({
   onPriceBandChange,
 }: EventFiltersProps) {
   return (
-    <div className="flex flex-col gap-3">
+    <div className="toolbar">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <label className="group flex min-h-[2.875rem] min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-line bg-surface px-3.5 transition-[border-color,box-shadow] duration-150 focus-within:border-teal focus-within:shadow-[0_0_0_3px_rgb(29_71_68/0.12)]">
-          <SearchIcon className="size-[18px] shrink-0 text-muted" />
+        <label className="search min-w-0 flex-1">
+          <SearchIcon />
           <input
             type="search"
             value={q}
             onChange={(event) => onQChange(event.target.value)}
             placeholder="Search events, venues…"
             aria-label="Search events"
-            className="min-w-0 flex-1 border-0 bg-transparent py-2.5 text-sm text-ink outline-none placeholder:text-muted"
           />
+          <kbd aria-hidden="true">⌘K</kbd>
         </label>
 
         <input
@@ -66,68 +67,64 @@ export function EventFilters({
           onChange={(event) => onVenueChange(event.target.value)}
           placeholder="Venue"
           aria-label="Venue"
-          className="field sm:w-48"
+          className="field sm:w-56"
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          aria-pressed={category === null}
-          onClick={() => onCategoryChange(null)}
-          className="chip"
-        >
-          All
-        </button>
-
-        {CATEGORIES.map((option) => (
+      <div className="chips">
+        <div role="group" aria-label="Category" className="flex flex-wrap items-center gap-2">
           <button
-            key={option}
             type="button"
-            aria-pressed={category === option}
-            onClick={() => onCategoryChange(option)}
+            aria-pressed={category === null}
+            onClick={() => onCategoryChange(null)}
             className="chip"
           >
-            {CATEGORY_LABELS[option]}
-            <span
-              aria-hidden="true"
-              className={`size-[7px] rounded-full ${CATEGORY_DOT[option]}`}
-            />
+            All
           </button>
-        ))}
 
-        <span aria-hidden="true" className="mx-1 h-5 w-px bg-line" />
+          {CATEGORIES.map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={category === option}
+              onClick={() => onCategoryChange(option)}
+              className="chip"
+            >
+              {CATEGORY_LABELS[option]}
+              <span aria-hidden="true" className={CATEGORY_DOT[option]} />
+            </button>
+          ))}
+        </div>
 
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-2 text-[0.8125rem] text-muted">
+        <span aria-hidden="true" className="mx-1 hidden h-5 w-px bg-line sm:block" />
+
+        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+          <label className="chip chip-select">
             From
             <input
               type="date"
               value={from}
               onChange={(event) => onFromChange(event.target.value)}
               aria-label="From date"
-              className="field w-[9.5rem] py-1.5"
+              className="w-[7.75rem] cursor-pointer border-0 bg-transparent p-0 text-[0.78125rem] text-ink outline-none"
             />
           </label>
 
-          <label className="relative flex items-center gap-2 text-[0.8125rem] text-muted">
-            Price
-            <span className="relative">
-              <select
-                value={priceBandOf(minPrice, maxPrice)}
-                onChange={(event) => onPriceBandChange(event.target.value as PriceBand)}
-                aria-label="Price"
-                className="field w-[10.5rem] appearance-none py-1.5 pr-8"
-              >
-                {PRICE_BANDS.map((band) => (
-                  <option key={band.value} value={band.value}>
-                    {band.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-muted" />
-            </span>
-          </label>
+          <span className="relative inline-flex">
+            <select
+              value={priceBandOf(minPrice, maxPrice)}
+              onChange={(event) => onPriceBandChange(event.target.value as PriceBand)}
+              aria-label="Price"
+              className="chip chip-select max-w-[11rem] appearance-none pr-7"
+            >
+              {PRICE_BANDS.map((band) => (
+                <option key={band.value} value={band.value}>
+                  {band.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-muted" />
+          </span>
         </div>
       </div>
     </div>

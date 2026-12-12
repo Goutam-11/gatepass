@@ -1,15 +1,14 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router";
 import { eventsApi } from "../api/gateway";
 import type { EventDto } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
-import { BookingModal } from "../features/booking/BookingModal";
+import { Pagination } from "../components/Pagination";
+import { DashboardHero } from "../features/dashboard/DashboardHero";
 import { DashboardSkeleton } from "../features/dashboard/DashboardSkeleton";
 import { DashboardEmptyState, DashboardErrorState } from "../features/dashboard/DashboardStates";
 import { EventCard } from "../features/dashboard/EventCard";
 import { EventFilters } from "../features/dashboard/EventFilters";
-import { Pagination } from "../components/Pagination";
 import { toApiFilters } from "../features/dashboard/filters";
 import { useDashboardFilters } from "../features/dashboard/useDashboardFilters";
 
@@ -29,7 +28,6 @@ export function DashboardPage() {
   const { session } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [bookingEvent, setBookingEvent] = useState<EventDto | null>(null);
 
   const apiFilters = toApiFilters(filters);
   const eventsQuery = useQuery({
@@ -37,6 +35,11 @@ export function DashboardPage() {
     queryFn: () => eventsApi.list(apiFilters),
   });
 
+  /**
+   * The card is the way in, and the event page owns the booking form. A
+   * signed-out booker is sent to login first, with this exact list as the way
+   * back; the gate stays on the page, never on the card.
+   */
   function handleBook(event: EventDto): void {
     if (session === null) {
       const returnTo = `${location.pathname}${location.search}`;
@@ -44,25 +47,18 @@ export function DashboardPage() {
       return;
     }
 
-    setBookingEvent(event);
+    navigate(`/events/${event.id}`);
   }
 
   return (
-    <section>
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="eyebrow">Jaipur · all times IST</p>
-          <h1 className="display-xl mt-2">Upcoming events</h1>
-        </div>
+    <>
+      <DashboardHero />
 
-        {eventsQuery.data === undefined ? null : (
-          <p className="pb-1 text-[0.8125rem] text-muted tabular">
-            {`${eventsQuery.data.meta.total} on sale`}
-          </p>
-        )}
-      </header>
+      <section id="events" aria-labelledby="events-heading" className="scroll-mt-28">
+        <h2 id="events-heading" className="section-title">
+          Upcoming events
+        </h2>
 
-      <div className="mt-6">
         <EventFilters
           q={qInput}
           venue={venueInput}
@@ -76,25 +72,23 @@ export function DashboardPage() {
           onFromChange={(from) => applyFilter({ from })}
           onPriceBandChange={applyPriceBand}
         />
-      </div>
 
-      {eventsQuery.isPending ? (
-        <DashboardSkeleton />
-      ) : eventsQuery.isError ? (
-        <DashboardErrorState onRetry={() => void eventsQuery.refetch()} />
-      ) : eventsQuery.data.data.length === 0 ? (
-        <DashboardEmptyState onClear={clearFilters} />
-      ) : (
-        <>
-          <ul className="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-            {eventsQuery.data.data.map((event, index) => (
-              <li key={event.id}>
-                <EventCard event={event} onBook={handleBook} index={index + 1} />
-              </li>
-            ))}
-          </ul>
+        {eventsQuery.isPending ? (
+          <DashboardSkeleton />
+        ) : eventsQuery.isError ? (
+          <DashboardErrorState onRetry={() => void eventsQuery.refetch()} />
+        ) : eventsQuery.data.data.length === 0 ? (
+          <DashboardEmptyState onClear={clearFilters} />
+        ) : (
+          <>
+            <ul className="ticket-grid">
+              {eventsQuery.data.data.map((event, index) => (
+                <li key={event.id}>
+                  <EventCard event={event} onBook={handleBook} index={index + 1} />
+                </li>
+              ))}
+            </ul>
 
-          <div className="mt-7">
             <Pagination
               page={eventsQuery.data.meta.page}
               pageSize={eventsQuery.data.meta.pageSize}
@@ -105,13 +99,9 @@ export function DashboardPage() {
               onPageChange={(next) => setPage(next)}
               onPageSizeChange={setPageSize}
             />
-          </div>
-        </>
-      )}
-
-      {bookingEvent !== null ? (
-        <BookingModal event={bookingEvent} onClose={() => setBookingEvent(null)} />
-      ) : null}
-    </section>
+          </>
+        )}
+      </section>
+    </>
   );
 }
