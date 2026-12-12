@@ -36,18 +36,6 @@ const EMPTY_DRAFT: Draft = {
   imageUrl: "",
 };
 
-/** The API's field names, keyed by the form control that owns them. */
-const FIELD_ERRORS = {
-  code: "code",
-  name: "name",
-  venue: "venue",
-  category: "category",
-  startsAt: "startsAt",
-  price: "pricePaise",
-  seatsTotal: "seatsTotal",
-  imageUrl: "imageUrl",
-} as const;
-
 /**
  * The two conversions the wire contract requires, kept pure so the form's
  * submit handler reads as the request it builds: rupees → integer paise (D13)
@@ -141,7 +129,7 @@ export function CreateEventForm() {
           id="event-code"
           label="Code"
           hint="4–32 chars: A–Z, 0–9, -"
-          error={fieldErrors[FIELD_ERRORS.code]}
+          error={fieldErrors.code}
         >
           <input
             id="event-code"
@@ -153,7 +141,7 @@ export function CreateEventForm() {
           />
         </EventField>
 
-        <EventField id="event-name" label="Name" error={fieldErrors[FIELD_ERRORS.name]}>
+        <EventField id="event-name" label="Name" error={fieldErrors.name}>
           <input
             id="event-name"
             className="field"
@@ -163,7 +151,7 @@ export function CreateEventForm() {
           />
         </EventField>
 
-        <EventField id="event-venue" label="Venue" error={fieldErrors[FIELD_ERRORS.venue]}>
+        <EventField id="event-venue" label="Venue" error={fieldErrors.venue}>
           <input
             id="event-venue"
             className="field"
@@ -176,7 +164,7 @@ export function CreateEventForm() {
         <EventField
           id="event-category"
           label="Category"
-          error={fieldErrors[FIELD_ERRORS.category]}
+          error={fieldErrors.category}
         >
           <select
             id="event-category"
@@ -195,7 +183,7 @@ export function CreateEventForm() {
         <EventField
           id="event-starts-at"
           label="Starts at (IST)"
-          error={fieldErrors[FIELD_ERRORS.startsAt]}
+          error={fieldErrors.startsAt}
         >
           <input
             id="event-starts-at"
@@ -210,7 +198,7 @@ export function CreateEventForm() {
         <EventField
           id="event-price"
           label="Price per ticket (₹)"
-          error={fieldErrors[FIELD_ERRORS.price]}
+          error={fieldErrors.pricePaise}
         >
           <input
             id="event-price"
@@ -227,7 +215,7 @@ export function CreateEventForm() {
         <EventField
           id="event-seats"
           label="Seats total"
-          error={fieldErrors[FIELD_ERRORS.seatsTotal]}
+          error={fieldErrors.seatsTotal}
         >
           <input
             id="event-seats"
@@ -244,7 +232,7 @@ export function CreateEventForm() {
         <EventField
           id="event-image"
           label="Image URL (optional)"
-          error={fieldErrors[FIELD_ERRORS.imageUrl]}
+          error={fieldErrors.imageUrl}
         >
           <input
             id="event-image"
