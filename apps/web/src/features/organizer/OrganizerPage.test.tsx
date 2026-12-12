@@ -7,6 +7,7 @@ import { ApiError } from "../../api/client";
 import { authApi, eventsApi } from "../../api/gateway";
 import type { AuthResponse, EventDto, Page, Role } from "../../api/types";
 import { AuthProvider } from "../../auth/AuthContext";
+import { todayMonth } from "../../features/bookings/calendar";
 import { formatINR, formatIST } from "../../lib/format";
 import { OrganizerPage } from "../../routes/OrganizerPage";
 
@@ -66,11 +67,84 @@ function makeEvent(overrides: Partial<EventDto> = {}): EventDto {
   };
 }
 
+type MonthKey = { year: number; month: number };
+
+/** The fixed month every spec books into: 2027-05-14, 19:00 IST. */
+const MAY_2027: MonthKey = { year: 2027, month: 4 };
+
 /**
- * Text fields go through userEvent, while the number and datetime-local fields
- * use `fireEvent.change`: jsdom rejects the intermediate values userEvent types
- * one character at a time ("1499." is not a number), so a keystroke-driven
- * fill would silently drop digits.
+ * The picker opens on the value's month, or today's when the field is empty.
+ * The spec computes the hops instead of assuming a month, so it does not rot.
+ */
+async function showMonth(
+  user: ReturnType<typeof userEvent.setup>,
+  scope: HTMLElement,
+  from: MonthKey,
+  target: MonthKey,
+): Promise<void> {
+  const steps = (target.year - from.year) * 12 + (target.month - from.month);
+  const label = steps >= 0 ? "Next month" : "Previous month";
+
+  for (let step = 0; step < Math.abs(steps); step += 1) {
+    await user.click(within(scope).getByRole("button", { name: label }));
+  }
+}
+
+/**
+ * The themed date-and-time field: one popover sets the day, the hour and the
+ * minute. `from` is the month the popover opens on, so the caller says what it
+ * is looking at rather than the helper guessing.
+ */
+async function pickStart(
+  user: ReturnType<typeof userEvent.setup>,
+  scope: ReturnType<typeof within>,
+  from: MonthKey,
+  picks: { day: string; hour: string; minute: string },
+): Promise<void> {
+  await user.click(scope.getByRole("button", { name: "Starts at (IST)" }));
+  const picker = await screen.findByRole("dialog", { name: "Starts at (IST) picker" });
+
+  await showMonth(user, picker, from, MAY_2027);
+  await user.click(
+    within(within(picker).getByTestId("datefield-grid")).getByRole("button", {
+      name: picks.day,
+    }),
+  );
+  await user.click(
+    within(within(picker).getByRole("group", { name: "Hour" })).getByRole("button", {
+      name: picks.hour,
+    }),
+  );
+  await user.click(
+    within(within(picker).getByRole("group", { name: "Minute" })).getByRole("button", {
+      name: picks.minute,
+    }),
+  );
+
+  await user.keyboard("{Escape}");
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("dialog", { name: "Starts at (IST) picker" }),
+    ).not.toBeInTheDocument(),
+  );
+}
+
+/** Choose a category through the themed select (a listbox, never the OS menu). */
+async function pickCategory(
+  user: ReturnType<typeof userEvent.setup>,
+  scope: ReturnType<typeof within>,
+  label: string,
+): Promise<void> {
+  await user.click(scope.getByRole("button", { name: "Category" }));
+  const listbox = await screen.findByRole("listbox", { name: "Category" });
+  await user.click(within(listbox).getByRole("option", { name: label }));
+}
+
+/**
+ * Text fields go through userEvent, while the number fields use
+ * `fireEvent.change`: jsdom rejects the intermediate values userEvent types one
+ * character at a time ("1499." is not a number), so a keystroke-driven fill
+ * would silently drop digits.
  */
 async function fillCreateForm(user: ReturnType<typeof userEvent.setup>): Promise<void> {
   const { getByLabelText } = screen;
@@ -78,9 +152,11 @@ async function fillCreateForm(user: ReturnType<typeof userEvent.setup>): Promise
   await user.type(getByLabelText("Code"), "neon-2027");
   await user.type(getByLabelText("Name"), "Neon Nights");
   await user.type(getByLabelText("Venue"), "Jawahar Kala Kendra");
-  await user.selectOptions(getByLabelText("Category"), "concert");
-  fireEvent.change(getByLabelText("Starts at (IST)"), {
-    target: { value: "2027-05-01T19:00" },
+  await pickCategory(user, within(document.body), "Concert");
+  await pickStart(user, within(document.body), todayMonth(), {
+    day: "14",
+    hour: "19",
+    minute: "00",
   });
   fireEvent.change(getByLabelText("Price per ticket (₹)"), {
     target: { value: "1499.50" },
@@ -152,11 +228,75 @@ describe("OrganizerPage — creating an event", () => {
       name: "Neon Nights",
       venue: "Jawahar Kala Kendra",
       category: "concert",
-      startsAt: "2027-05-01T13:30:00.000Z",
+      startsAt: "2027-05-14T13:30:00.000Z",
       pricePaise: 149_950,
       seatsTotal: 240,
       imageUrl: null,
     });
+  });
+});
+
+describe("OrganizerPage — the themed form fields", () => {
+  it("offers the category as a listbox, never a native select", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.create).mockResolvedValue(makeEvent());
+    const user = userEvent.setup();
+    renderPage();
+
+    // The owner's screenshot: a system menu over the cream form. Nothing in
+    // the form may hand its popup to the browser any more.
+    expect(document.querySelector("select")).toBeNull();
+    expect(document.querySelector('input[type="datetime-local"]')).toBeNull();
+    expect(
+      screen.queryByRole("combobox", { name: "Category" }),
+    ).not.toBeInTheDocument();
+
+    const trigger = screen.getByRole("button", { name: "Category" });
+    expect(trigger).toHaveClass("field");
+    expect(trigger).toHaveTextContent("Concert");
+
+    await fillCreateForm(user);
+
+    await user.click(trigger);
+    const listbox = await screen.findByRole("listbox", { name: "Category" });
+    expect(within(listbox).getAllByRole("option").map((option) => option.textContent)).toEqual([
+      "Concert",
+      "Conference",
+      "Sports",
+      "Theatre",
+      "Other",
+    ]);
+    await user.click(within(listbox).getByRole("option", { name: "Theatre" }));
+
+    expect(trigger).toHaveTextContent("Theatre");
+
+    await user.click(screen.getByRole("button", { name: "Create event" }));
+
+    expect(eventsApi.create).toHaveBeenCalledWith(
+      expect.objectContaining({ category: "theatre" }),
+    );
+  });
+
+  it("sets the start with one popover and reads the chosen day and clock back", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.create).mockResolvedValue(makeEvent());
+    const user = userEvent.setup();
+    renderPage();
+
+    await fillCreateForm(user);
+
+    const start = screen.getByRole("button", { name: "Starts at (IST)" });
+    expect(start).toHaveClass("field");
+    expect(start).toHaveTextContent("14 May 2027 · 7:00 PM");
+    expect(
+      screen.queryByRole("dialog", { name: "Starts at (IST) picker" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Create event" }));
+
+    expect(eventsApi.create).toHaveBeenCalledWith(
+      expect.objectContaining({ startsAt: "2027-05-14T13:30:00.000Z" }),
+    );
   });
 });
 
@@ -543,11 +683,13 @@ describe("OrganizerPage — editing an event", () => {
     expect(within(dialog).getByLabelText("Code")).toHaveValue("NEON-2027");
     expect(within(dialog).getByLabelText("Name")).toHaveValue("Neon Nights");
     expect(within(dialog).getByLabelText("Venue")).toHaveValue("Jawahar Kala Kendra");
-    expect(within(dialog).getByLabelText("Category")).toHaveValue("concert");
-    // 2027-05-01T13:30:00.000Z is 19:00 in Jaipur.
-    expect(within(dialog).getByLabelText("Starts at (IST)")).toHaveValue(
-      "2027-05-01T19:00",
+    expect(within(dialog).getByRole("button", { name: "Category" })).toHaveTextContent(
+      "Concert",
     );
+    // 2027-05-01T13:30:00.000Z is 19:00 in Jaipur, shown as the wall clock.
+    expect(
+      within(dialog).getByRole("button", { name: "Starts at (IST)" }),
+    ).toHaveTextContent("01 May 2027 · 7:00 PM");
     expect(within(dialog).getByLabelText("Price per ticket (₹)")).toHaveValue(1499.5);
     expect(within(dialog).getByLabelText("Image URL (optional)")).toHaveValue("");
     expect(within(dialog).getByLabelText("Code")).toHaveFocus();
@@ -570,9 +712,12 @@ describe("OrganizerPage — editing an event", () => {
     const dialog = await openEdit(user);
     await user.clear(within(dialog).getByLabelText("Name"));
     await user.type(within(dialog).getByLabelText("Name"), "Neon Nights Reloaded");
-    await user.selectOptions(within(dialog).getByLabelText("Category"), "theatre");
-    fireEvent.change(within(dialog).getByLabelText("Starts at (IST)"), {
-      target: { value: "2027-05-02T20:00" },
+    await pickCategory(user, within(dialog), "Theatre");
+    // The dialog opens on the stored month (May 2027), so no month hopping.
+    await pickStart(user, within(dialog), MAY_2027, {
+      day: "14",
+      hour: "20",
+      minute: "00",
     });
     fireEvent.change(within(dialog).getByLabelText("Price per ticket (₹)"), {
       target: { value: "1599.50" },
@@ -583,7 +728,7 @@ describe("OrganizerPage — editing an event", () => {
     expect(eventsApi.update).toHaveBeenCalledWith("evt_neon", {
       name: "Neon Nights Reloaded",
       category: "theatre",
-      startsAt: "2027-05-02T14:30:00.000Z",
+      startsAt: "2027-05-14T14:30:00.000Z",
       pricePaise: 159_950,
     });
 
@@ -697,6 +842,28 @@ describe("OrganizerPage — dismissing the edit dialog", () => {
 
     fireEvent.mouseDown(backdrop);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("closes only the date picker on Escape, not the dialog that owns it", async () => {
+    writeSession("ORGANIZER");
+    vi.mocked(eventsApi.mine).mockResolvedValue(pageOf(makeEvent()));
+    const user = userEvent.setup();
+    renderPage();
+
+    const dialog = await openEdit(user);
+    await user.click(within(dialog).getByRole("button", { name: "Starts at (IST)" }));
+
+    expect(
+      await screen.findByRole("dialog", { name: "Starts at (IST) picker" }),
+    ).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+
+    expect(
+      screen.queryByRole("dialog", { name: "Starts at (IST) picker" }),
+    ).not.toBeInTheDocument();
+    // The nested layer swallowed Escape; the edit dialog is still open.
+    expect(screen.getByRole("dialog", { name: "Edit event" })).toBeInTheDocument();
   });
 
   it("disables the submit button while the update is in flight", async () => {
@@ -821,7 +988,9 @@ describe("OrganizerPage — an update the API refuses", () => {
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
       "startsAt must be in the future.",
     );
-    const field = within(dialog).getByLabelText("Starts at (IST)").closest("div") as HTMLElement;
+    const field = within(dialog)
+      .getByRole("button", { name: "Starts at (IST)" })
+      .closest("div") as HTMLElement;
     expect(within(field).getByText("must be in the future")).toBeInTheDocument();
   });
 

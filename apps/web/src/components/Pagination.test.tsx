@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { PaginationProps } from "./Pagination";
@@ -9,20 +10,43 @@ import { Pagination } from "./Pagination";
  * props because the copy is the only thing the dashboard and My bookings
  * were allowed to say differently.
  */
+/**
+ * The bar is controlled, so the harness owns the page size: a choice has to
+ * come back as a prop change for the trigger to read the new value.
+ */
+function Harness({ overrides, onPageChange, onPageSizeChange }: {
+  overrides: Partial<PaginationProps>;
+  onPageChange(page: number): void;
+  onPageSizeChange(pageSize: number): void;
+}) {
+  const [pageSize, setPageSize] = useState(overrides.pageSize ?? 12);
+
+  return (
+    <Pagination
+      page={1}
+      total={30}
+      noun="event"
+      pageSizeLabel="Page size"
+      {...overrides}
+      pageSize={pageSize}
+      onPageChange={onPageChange}
+      onPageSizeChange={(size) => {
+        setPageSize(size);
+        onPageSizeChange(size);
+      }}
+    />
+  );
+}
+
 function renderBar(overrides: Partial<PaginationProps> = {}) {
   const onPageChange = vi.fn();
   const onPageSizeChange = vi.fn();
 
   const result = render(
-    <Pagination
-      page={1}
-      pageSize={12}
-      total={30}
-      noun="event"
-      pageSizeLabel="Page size"
+    <Harness
+      overrides={overrides}
       onPageChange={onPageChange}
       onPageSizeChange={onPageSizeChange}
-      {...overrides}
     />,
   );
 
@@ -72,27 +96,35 @@ describe("Pagination — one bar for every list", () => {
     expect(onPageChange).toHaveBeenCalledExactlyOnceWith(2);
   });
 
-  it("labels the page-size select with the caller's copy and offers 12, 24, 48", async () => {
+  it("labels the page-size control with the caller's copy and offers 12, 24, 48", async () => {
     const user = userEvent.setup();
     const { onPageSizeChange } = renderBar({ pageSizeLabel: "Page size" });
 
-    const select = screen.getByRole("combobox", { name: "Page size" });
-    expect(select).toHaveValue("12");
-    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+    const trigger = screen.getByRole("button", { name: "Page size" });
+    expect(trigger).toHaveTextContent("12");
+    expect(trigger).toHaveAttribute("aria-haspopup", "listbox");
+
+    await user.click(trigger);
+
+    const listbox = screen.getByRole("listbox", { name: "Page size" });
+    expect(within(listbox).getAllByRole("option").map((option) => option.textContent)).toEqual([
       "12",
       "24",
       "48",
     ]);
 
-    await user.selectOptions(select, "24");
+    await user.click(within(listbox).getByRole("option", { name: "24" }));
 
     expect(onPageSizeChange).toHaveBeenCalledExactlyOnceWith(24);
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    // The choice comes back as a prop, exactly as the URL-driven page does it.
+    expect(screen.getByRole("button", { name: "Page size" })).toHaveTextContent("24");
   });
 
   it("takes the booking noun and label for My bookings", () => {
     renderBar({ noun: "booking", pageSizeLabel: "Bookings per page", total: 1 });
 
     expect(screen.getByText("Showing 1–1 of 1 booking")).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Bookings per page" })).toHaveValue("12");
+    expect(screen.getByRole("button", { name: "Bookings per page" })).toHaveTextContent("12");
   });
 });

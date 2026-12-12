@@ -800,10 +800,8 @@ describe("BookingsPage — D28/§7.6, page and pageSize live in the URL", () => 
     await user.click(screen.getByRole("button", { name: "Prev" }));
     await waitFor(() => expect(mine).toHaveBeenLastCalledWith(2, 24));
 
-    await user.selectOptions(
-      screen.getByRole("combobox", { name: "Bookings per page" }),
-      "48",
-    );
+    await user.click(screen.getByRole("button", { name: "Bookings per page" }));
+    await user.click(await screen.findByRole("option", { name: "48" }));
     await waitFor(() => expect(mine).toHaveBeenLastCalledWith(1, 48));
     expect(screen.getByText("location /bookings?page=1&pageSize=48")).toBeInTheDocument();
   });
@@ -816,7 +814,7 @@ describe("BookingsPage — D28/§7.6, page and pageSize live in the URL", () => 
     expect(await screen.findByText("No bookings yet.")).toBeInTheDocument();
     expect(screen.queryByText(/Showing/)).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("combobox", { name: "Bookings per page" }),
+      screen.queryByRole("button", { name: "Bookings per page" }),
     ).not.toBeInTheDocument();
   });
 });
