@@ -20,17 +20,29 @@ const SKELETON_ROWS = [0, 1, 2];
 
 /**
  * §7.4's table, in one place so the header and the cells cannot disagree. The
- * width hints keep the six columns legible inside the scroll card instead of
+ * width hints keep the columns legible inside the scroll card instead of
  * letting a long code or venue starve the name column on a phone.
+ *
+ * `Organizer` exists only for an ADMIN, whose `/mine` is the whole platform:
+ * the owner is a fact about the row that an organizer already knows.
  */
-const COLUMNS = [
-  { label: "Code", width: "w-[10.5rem]" },
-  { label: "Name", width: "w-[19rem]" },
-  { label: "Date", width: "w-[8rem]" },
-  { label: "Seats", width: "w-[12rem]" },
-  { label: "Price", width: "w-[6rem]" },
-  { label: "Actions", width: "w-[13rem]" },
-] as const;
+const COLUMNS = {
+  code: { label: "Code", width: "w-[10.5rem]" },
+  name: { label: "Name", width: "w-[19rem]" },
+  organizer: { label: "Organizer", width: "w-[10rem]" },
+  date: { label: "Date", width: "w-[8rem]" },
+  seats: { label: "Seats", width: "w-[12rem]" },
+  price: { label: "Price", width: "w-[6rem]" },
+  actions: { label: "Actions", width: "w-[13rem]" },
+} as const;
+
+function columnsFor(admin: boolean) {
+  const { code, name, organizer, date, seats, price, actions } = COLUMNS;
+
+  return admin
+    ? [code, name, organizer, date, seats, price, actions]
+    : [code, name, date, seats, price, actions];
+}
 
 type CategoryFilter = Category | "all";
 type StatusFilter = "all" | "on-sale" | "sold-out";
@@ -129,6 +141,7 @@ export function OrganizerEventList({ admin = false }: { admin?: boolean }) {
         <NoMatches onClear={() => setFilters(NO_FILTERS)} />
       ) : (
         <EventTable
+          admin={admin}
           events={visible}
           onEdit={(event) => setDialog({ kind: "edit", event })}
           onAddSeats={(event) => setDialog({ kind: "add-seats", event })}
@@ -218,11 +231,13 @@ function ConsoleBar({
 }
 
 function EventTable({
+  admin,
   events,
   onEdit,
   onAddSeats,
   onDelete,
 }: {
+  admin: boolean;
   events: readonly EventDto[];
   onEdit: (event: EventDto) => void;
   onAddSeats: (event: EventDto) => void;
@@ -236,7 +251,7 @@ function EventTable({
         <caption className="sr-only">Your events</caption>
         <thead>
           <tr>
-            {COLUMNS.map((column) => (
+            {columnsFor(admin).map((column) => (
               <th key={column.label} scope="col" className={column.width}>
                 {column.label}
               </th>
@@ -247,6 +262,7 @@ function EventTable({
           {events.map((event) => (
             <EventRow
               key={event.id}
+              admin={admin}
               event={event}
               onEdit={() => onEdit(event)}
               onAddSeats={() => onAddSeats(event)}
@@ -265,11 +281,13 @@ function EventTable({
  * the event's on-sale state — the three readings of the same inventory.
  */
 function EventRow({
+  admin,
   event,
   onEdit,
   onAddSeats,
   onDelete,
 }: {
+  admin: boolean;
   event: EventDto;
   onEdit: () => void;
   onAddSeats: () => void;
@@ -299,6 +317,12 @@ function EventRow({
           </span>
         </div>
       </td>
+
+      {admin && (
+        <td>
+          <OrganizerEmail email={event.organizerEmail} />
+        </td>
+      )}
 
       <td className="whitespace-nowrap">
         <span className="block text-ink-2 tabular">{day ?? ""}</span>
@@ -353,6 +377,23 @@ function EventRow({
         </div>
       </td>
     </tr>
+  );
+}
+
+/**
+ * Who owns the row, for the one list that spans owners. A long address must
+ * not widen the table, so it truncates and keeps the full value in `title`;
+ * an admin row that somehow lacks the field still gets a visible cell.
+ */
+function OrganizerEmail({ email }: { email: string | null | undefined }) {
+  if (email === null || email === undefined || email === "") {
+    return <span className="text-[0.75rem] text-muted">—</span>;
+  }
+
+  return (
+    <span className="block max-w-[9rem] truncate text-[0.75rem] text-muted" title={email}>
+      {email}
+    </span>
   );
 }
 
