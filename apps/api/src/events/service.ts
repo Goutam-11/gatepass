@@ -71,6 +71,18 @@ export function createEventService({ events, clock }: EventServiceDeps): EventSe
       return paginate(events, { filter: {}, organizerId: actor.id }, parseEventQuery(query).page);
     },
 
+    async get(id) {
+      // No clock, no ownership, no filter: reading one event is the public
+      // catalogue's by-id lookup, so a past or sold-out row is still readable.
+      const event = await events.findById(id);
+
+      if (event === null) {
+        throw noSuchEvent();
+      }
+
+      return event;
+    },
+
     async addSeats(actor, id, input) {
       const event = await requireMutableEvent(events, actor, id);
       const seats = assertSeatIncrease(input);

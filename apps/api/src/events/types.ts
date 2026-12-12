@@ -100,6 +100,8 @@ export type EventService = {
   list(query: unknown): Promise<EventPageResult>;
   search(query: unknown): Promise<EventPageResult>;
   mine(actor: Actor, query: unknown): Promise<EventPageResult>;
+  /** One event by id, past or sold-out included; a read is not the upcoming list. */
+  get(id: string): Promise<EventRecord>;
   update(actor: Actor, id: string, input: unknown): Promise<EventRecord>;
   remove(actor: Actor, id: string): Promise<void>;
   addSeats(actor: Actor, id: string, input: unknown): Promise<EventRecord>;

@@ -31,6 +31,12 @@ export function registerEventRouter({ events, secret, clock }: EventRouterDeps):
     res.json(await service.mine(currentActor(req), req.query));
   });
 
+  // One event, by id. Registered after /search and /mine: Express matches in
+  // registration order, so the literal paths keep winning over the parameter.
+  router.get("/:id", async (req, res) => {
+    res.json(await service.get(req.params.id));
+  });
+
   // Publishing is the only role-gated action: a USER cannot become an organizer by asking.
   router.post("/", authenticated, requireRole("ORGANIZER", "ADMIN"), async (req, res) => {
     res.status(201).json(await service.create(currentActor(req), req.body));
