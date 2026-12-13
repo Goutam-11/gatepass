@@ -3,11 +3,63 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>Gatepass — event tickets in Jaipur, Mumbai, Bengaluru and New Delhi</title>
     <meta
       name="description"
-      content="Gatepass — find events across Jaipur and book your seats."
+      content="Find concerts, conferences, sport, theatre and food events in four Indian cities. Seats are held instantly, prices are in INR, and cancellation is free."
     />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta name="theme-color" content="#f7f1e5" />
+    <link rel="canonical" href="https://gatepass.goutamkumar-sharmq.workers.dev/" />
+
+    <!--
+      The social card is static because WhatsApp, Slack, X, Facebook and
+      LinkedIn do not run JavaScript: they read this head, never the router.
+      The router updates these same tags per route for Google and Bing, which
+      do run it. See docs/SEO.md for the split and what it costs.
+    -->
+    <meta property="og:site_name" content="Gatepass" />
+    <meta property="og:type" content="website" />
+    <meta
+      property="og:title"
+      content="Gatepass — event tickets in Jaipur, Mumbai, Bengaluru and New Delhi"
+    />
+    <meta
+      property="og:description"
+      content="Find concerts, conferences, sport, theatre and food events in four Indian cities. Seats are held instantly, prices are in INR, and cancellation is free."
+    />
+    <meta property="og:url" content="https://gatepass.goutamkumar-sharmq.workers.dev/" />
+    <meta
+      property="og:image"
+      content="https://gatepass.goutamkumar-sharmq.workers.dev/og-image.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="A cream Gatepass ticket stub stamped with a jaipur date, over the line: find your next night out in the pink city."
+    />
+    <meta property="og:locale" content="en_IN" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Gatepass — event tickets in Jaipur, Mumbai, Bengaluru and New Delhi"
+    />
+    <meta
+      name="twitter:description"
+      content="Find concerts, conferences, sport, theatre and food events in four Indian cities. Seats are held instantly, prices are in INR, and cancellation is free."
+    />
+    <meta
+      name="twitter:image"
+      content="https://gatepass.goutamkumar-sharmq.workers.dev/og-image.png"
+    />
+    <meta
+      name="twitter:image:alt"
+      content="A cream Gatepass ticket stub stamped with a jaipur date, over the line: find your next night out in the pink city."
+    />
+
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link
       rel="preload"
@@ -23,7 +75,34 @@
       type="font/woff2"
       crossorigin
     />
-    <title>Gatepass</title>
+
+    <!-- One site-level graph. Route-level Event data is added at runtime. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://gatepass.goutamkumar-sharmq.workers.dev/#website",
+            "name": "Gatepass",
+            "url": "https://gatepass.goutamkumar-sharmq.workers.dev/",
+            "description": "Find concerts, conferences, sport, theatre and food events in Jaipur, Mumbai, Bengaluru and New Delhi, and book seats with prices in INR.",
+            "inLanguage": "en",
+            "publisher": {
+              "@id": "https://gatepass.goutamkumar-sharmq.workers.dev/#organization"
+            }
+          },
+          {
+            "@type": "Organization",
+            "@id": "https://gatepass.goutamkumar-sharmq.workers.dev/#organization",
+            "name": "Gatepass",
+            "url": "https://gatepass.goutamkumar-sharmq.workers.dev/",
+            "description": "An event ticket booking service: organizers publish events, customers book seats instantly, and every seat write is atomic.",
+            "sameAs": ["https://github.com/Goutam-11/gatepass"]
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
