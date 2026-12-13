@@ -214,6 +214,51 @@ describe("mine", () => {
     });
   });
 
+  it("asks for the total and the page at the same time", async () => {
+    const { bookings, service } = setup();
+    const order: string[] = [];
+    const realCount = bookings.countByUser.bind(bookings);
+    const realPage = bookings.pageByUser.bind(bookings);
+    let countSettled = false;
+
+    bookings.countByUser = async () => {
+      const total = await realCount();
+      countSettled = true;
+      return total;
+    };
+    bookings.pageByUser = async (userId, window) => {
+      order.push(countSettled ? "page-after-count" : "page-with-count");
+      return realPage(userId, window);
+    };
+
+    await service.mine(USER, {});
+
+    expect(order).toEqual(["page-with-count"]);
+  });
+
+  it("asks for a second page only when the requested one was past the end", async () => {
+    const { bookings, service } = setup();
+    bookings.rows = [{ ...bookings.rows[0]! }, { ...bookings.rows[0]!, id: "booking-2" }];
+
+    await service.mine(USER, { pageSize: "1" });
+    expect(bookings.mineCalls).toHaveLength(1);
+
+    const clamped = await service.mine(USER, { page: "99", pageSize: "1" });
+
+    expect(clamped.meta).toEqual({ page: 2, pageSize: 1, total: 2 });
+    expect(bookings.mineCalls.slice(1).map((call) => call.skip)).toEqual([98, 1]);
+  });
+
+  it("does not ask twice when the caller has no bookings", async () => {
+    const { bookings, service } = setup();
+    bookings.rows = [];
+
+    const result = await service.mine(USER, { page: "4" });
+
+    expect(result.meta).toEqual({ page: 1, pageSize: 12, total: 0 });
+    expect(bookings.mineCalls).toHaveLength(1);
+  });
+
   it("clamps a page past the end to the last one", async () => {
     const { bookings, service } = setup();
     bookings.rows = [{ ...bookings.rows[0]! }, { ...bookings.rows[0]!, id: "booking-2" }];
