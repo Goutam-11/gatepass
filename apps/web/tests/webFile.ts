@@ -12,3 +12,8 @@ const webRoot = existsSync(resolve("index.html")) ? process.cwd() : resolve("app
 export function webFile(relativePath: string): string {
   return resolve(webRoot, relativePath);
 }
+
+/** A file from the repository root, for design sources like the OG card. */
+export function repoFile(relativePath: string): string {
+  return resolve(webRoot, "../..", relativePath);
+}

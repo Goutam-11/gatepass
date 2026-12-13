@@ -1,7 +1,6 @@
 import { readFileSync, statSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { webFile } from "./webFile";
+import { repoFile, webFile } from "./webFile";
 
 /**
  * A PNG is bytes, so this spec reads the bytes: the signature, the IHDR
@@ -10,10 +9,7 @@ import { webFile } from "./webFile";
  * repository as the source and is re-rendered by the command in docs/SEO.md.
  */
 const png = readFileSync(webFile("public/og-image.png"));
-const generator = readFileSync(
-  resolve(webFile("index.html"), "../../opendesign/og-card/index.html"),
-  "utf8",
-);
+const generator = readFileSync(repoFile("opendesign/og-card/index.html"), "utf8");
 
 describe("og-image.png — the card every social crawler will show", () => {
   it("is a real PNG, exactly 1200 by 630", () => {
