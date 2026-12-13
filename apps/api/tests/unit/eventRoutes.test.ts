@@ -1,7 +1,9 @@
 import { createServer, type Server } from "node:http";
 import { once } from "node:events";
-import { beforeAll, afterAll, beforeEach, describe, expect, it } from "vitest";
+import express from "express";
+import { afterEach, beforeAll, afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../src/app.js";
+import { registerEventRouter } from "../../src/events/routes.js";
 import type { EventRecord } from "../../src/events/types.js";
 import { fixedClock } from "../../src/lib/clock.js";
 import { signAccessToken } from "../../src/lib/tokens.js";
@@ -21,6 +23,8 @@ type HttpResult = {
 type Call = {
   token?: string;
   body?: unknown;
+  /** Overrides the app's server; the cache specs run their own. */
+  base?: string;
 };
 
 let server: Server;
@@ -45,7 +49,7 @@ async function call(method: string, path: string, options: Call = {}): Promise<H
     headers["content-type"] = "application/json";
   }
 
-  const response = await fetch(`${baseUrl}${path}`, {
+  const response = await fetch(`${options.base ?? baseUrl}${path}`, {
     method,
     headers,
     ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
@@ -79,6 +83,50 @@ function createBody(overrides: Record<string, unknown> = {}): Record<string, unk
 /** One snapshot of the event fields an attacker must not be able to move. */
 function snapshot(event: (typeof events.rows)[number]) {
   return { ...event };
+}
+
+type StoredResponse = { status: number; headers: Record<string, string>; body: string };
+
+/**
+ * Stands in for `caches.default`. The real Cache API returns a *fresh*
+ * Response for every match, so this stores a copy — a body can only be read
+ * once, and a fake that stored the live Response would pass the first hit and
+ * throw on the second.
+ */
+class FakeHttpCache {
+  private readonly entries = new Map<string, StoredResponse>();
+  matchCalls = 0;
+  putCalls = 0;
+  readonly matchKeys: string[] = [];
+  readonly putKeys: string[] = [];
+
+  async match(key: string): Promise<Response | undefined> {
+    this.matchCalls += 1;
+    this.matchKeys.push(key);
+    const stored = this.entries.get(key);
+
+    return stored === undefined
+      ? undefined
+      : new Response(stored.body, { status: stored.status, headers: stored.headers });
+  }
+
+  async put(key: string, response: Response): Promise<void> {
+    this.putCalls += 1;
+    this.putKeys.push(key);
+    this.entries.set(key, {
+      status: response.status,
+      headers: Object.fromEntries(response.headers.entries()),
+      body: await response.text(),
+    });
+  }
+
+  reset(): void {
+    this.entries.clear();
+    this.matchCalls = 0;
+    this.putCalls = 0;
+    this.matchKeys.length = 0;
+    this.putKeys.length = 0;
+  }
 }
 
 beforeAll(async () => {
@@ -766,6 +814,136 @@ describe("Cache-Control on the events routes", () => {
     // by the same rule as the success it never became.
     expect(refused.status).toBe(403);
     expect(refused.cacheControl).toBe(PRIVATE);
+  });
+});
+
+/**
+ * The Worker's own cache, injected so node can prove the hit. In production the
+ * handler resolves `caches.default`; here the fake is the only observable. A
+ * hit must not reach the repository — that is the two Neon round trips the
+ * cache exists to remove.
+ */
+describe("the Worker's own cache on the public reads", () => {
+  const cache = new FakeHttpCache();
+  let cacheServer: Server;
+  let cacheBaseUrl: string;
+
+  beforeAll(async () => {
+    const app = express();
+    app.use(express.json());
+    app.use(
+      "/api/events",
+      registerEventRouter({ events, secret: SECRET, clock: NOW, cache }),
+    );
+    // The real app maps DomainError in one middleware; the cache rule only
+    // needs the status and the headers the handler already set to survive.
+    app.use(
+      (
+        error: { status?: number; code?: string; message?: string },
+        _req: express.Request,
+        res: express.Response,
+        _next: express.NextFunction,
+      ) => {
+        res.status(error.status ?? 500).json({ error: { code: error.code, message: error.message } });
+      },
+    );
+
+    cacheServer = createServer(app).listen(0);
+    await once(cacheServer, "listening");
+
+    const address = cacheServer.address();
+    if (address === null || typeof address === "string") {
+      throw new Error("expected a TCP address");
+    }
+    cacheBaseUrl = `http://127.0.0.1:${address.port}`;
+  });
+
+  afterAll(async () => {
+    cacheServer.closeAllConnections();
+    await new Promise<void>((resolve, reject) => {
+      cacheServer.close((error) => (error === undefined ? resolve() : reject(error)));
+    });
+  });
+
+  beforeEach(() => {
+    cache.reset();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("serves a repeated list read from the cache without touching the repository", async () => {
+    const count = vi.spyOn(events, "count");
+    const page = vi.spyOn(events, "page");
+
+    const first = await call("GET", "/api/events", { base: cacheBaseUrl });
+    expect(first.status).toBe(200);
+    expect(cache.putCalls).toBe(1);
+
+    count.mockClear();
+    page.mockClear();
+
+    const second = await call("GET", "/api/events", { base: cacheBaseUrl });
+
+    expect(second.body).toEqual(first.body);
+    expect(second.cacheControl).toBe("public, s-maxage=30, stale-while-revalidate=60");
+    expect(count).not.toHaveBeenCalled();
+    expect(page).not.toHaveBeenCalled();
+    expect(cache.matchCalls).toBe(2);
+  });
+
+  it("treats a different parameter order as the same page", async () => {
+    const first = await call("GET", "/api/events?city=Jaipur&pageSize=5", {
+      base: cacheBaseUrl,
+    });
+    expect(first.status).toBe(200);
+    expect(cache.putCalls).toBe(1);
+
+    const count = vi.spyOn(events, "count");
+    const second = await call("GET", "/api/events?pageSize=5&city=Jaipur", {
+      base: cacheBaseUrl,
+    });
+
+    expect(second.body).toEqual(first.body);
+    expect(count).not.toHaveBeenCalled();
+    expect(cache.putCalls).toBe(1);
+  });
+
+  it("serves a repeated by-id read without another findById", async () => {
+    const first = await call("GET", `/api/events/${eventA.id}`, { base: cacheBaseUrl });
+    expect(first.status).toBe(200);
+
+    events.findByIdCalls = 0;
+    const second = await call("GET", `/api/events/${eventA.id}`, { base: cacheBaseUrl });
+
+    expect(second.body).toEqual(first.body);
+    expect(second.cacheControl).toBe("public, s-maxage=30, stale-while-revalidate=60");
+    expect(events.findByIdCalls).toBe(0);
+  });
+
+  it("neither reads nor writes the cache for a request carrying a token", async () => {
+    const first = await call("GET", "/api/events", { token: tokenUser, base: cacheBaseUrl });
+    const second = await call("GET", "/api/events", { token: tokenUser, base: cacheBaseUrl });
+
+    expect([first.status, second.status]).toEqual([200, 200]);
+    expect(second.body).toEqual(first.body);
+    // A signed-in client may send its token even to a public read. Caching by
+    // URL alone would let that response become the anonymous page, so the
+    // request runs uncached and is marked private.
+    expect(cache.matchCalls).toBe(0);
+    expect(cache.putCalls).toBe(0);
+    expect(first.cacheControl).toBe("private, no-store");
+  });
+
+  it("does not store a refused read", async () => {
+    const missing = await call("GET", "/api/events/00000000-0000-4000-8000-000000000000", {
+      base: cacheBaseUrl,
+    });
+
+    expect(missing.status).toBe(404);
+    expect(missing.cacheControl).toBe("private, no-store");
+    expect(cache.putCalls).toBe(0);
   });
 });
 
