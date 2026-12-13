@@ -13,7 +13,7 @@ const NOW = fixedClock("2026-12-12T09:00:00.000Z");
 const EVENT_ID = "8f14e45f-ceea-467f-a1b2-3a1f0f0c9d21";
 const BOOKING_ID = "b3c9d0a1-77e2-4f18-9c33-2a5f8e1d4b66";
 
-type HttpResult = { status: number; body: Record<string, unknown> | null };
+type HttpResult = { status: number; body: Record<string, unknown> | null; headers: Headers };
 
 let server: Server;
 let baseUrl: string;
@@ -34,8 +34,12 @@ const bookLimiter = {
   },
 };
 
-async function call(method: string, path: string, options: { token?: string; body?: unknown } = {}): Promise<HttpResult> {
-  const headers: Record<string, string> = {};
+async function call(
+  method: string,
+  path: string,
+  options: { token?: string; body?: unknown; headers?: Record<string, string> } = {},
+): Promise<HttpResult> {
+  const headers: Record<string, string> = { ...options.headers };
   if (options.token !== undefined) {
     headers.authorization = `Bearer ${options.token}`;
   }
@@ -50,7 +54,11 @@ async function call(method: string, path: string, options: { token?: string; bod
   });
   const text = await response.text();
 
-  return { status: response.status, body: text.length === 0 ? null : (JSON.parse(text) as Record<string, unknown>) };
+  return {
+    status: response.status,
+    body: text.length === 0 ? null : (JSON.parse(text) as Record<string, unknown>),
+    headers: response.headers,
+  };
 }
 
 const errorCode = (result: HttpResult): unknown =>
@@ -94,6 +102,10 @@ beforeEach(() => {
   bookings.bookCalls = [];
   bookings.cancelCalls = [];
   bookings.mineCalls = [];
+  bookings.replayCalls = [];
+  bookings.replayResult = null;
+  bookings.replayMisses = 0;
+  bookings.bookError = null;
   bookings.bookResult = {
     id: BOOKING_ID,
     eventId: EVENT_ID,
@@ -195,6 +207,91 @@ describe("POST /api/events/:id/book", () => {
     await call("POST", `/api/events/${EVENT_ID}/book`, { token, body: { tickets: 0 } });
 
     expect(bookLimiter.keys).toEqual(["user-1"]);
+  });
+});
+
+describe("Idempotency-Key on POST /api/events/:id/book", () => {
+  const KEY = "idem-key-0001abcd";
+
+  it("returns the booking the key already made, without booking or spending budget", async () => {
+    bookings.replayResult = { ...bookings.bookResult!, id: "booking-original" };
+
+    const result = await call("POST", `/api/events/${EVENT_ID}/book`, {
+      token,
+      body: { tickets: 2 },
+      headers: { "idempotency-key": KEY },
+    });
+
+    expect(result.status).toBe(201);
+    expect(result.body).toMatchObject({ id: "booking-original", tickets: 2 });
+    expect(result.headers.get("idempotent-replay")).toBe("true");
+    // The statement never runs, so seats_available cannot move, and the replay
+    // costs no booking budget.
+    expect(bookings.bookCalls).toHaveLength(0);
+    expect(bookLimiter.keys).toHaveLength(0);
+    expect(bookings.replayCalls).toEqual([{ userId: "user-1", key: KEY }]);
+  });
+
+  it("leaves a first attempt without a key exactly as it was", async () => {
+    const result = await call("POST", `/api/events/${EVENT_ID}/book`, {
+      token,
+      body: { tickets: 2 },
+    });
+
+    expect(result.status).toBe(201);
+    expect(result.headers.get("idempotent-replay")).toBeNull();
+    expect(bookings.bookCalls[0]).toMatchObject({ idempotencyKey: null });
+    expect(bookLimiter.keys).toEqual(["user-1"]);
+  });
+
+  it("passes a well-formed key through on a first attempt and charges it", async () => {
+    const result = await call("POST", `/api/events/${EVENT_ID}/book`, {
+      token,
+      body: { tickets: 2 },
+      headers: { "idempotency-key": KEY },
+    });
+
+    expect(result.status).toBe(201);
+    expect(result.headers.get("idempotent-replay")).toBeNull();
+    expect(bookings.bookCalls[0]).toMatchObject({ idempotencyKey: KEY });
+    expect(bookLimiter.keys).toEqual(["user-1"]);
+    expect(bookings.replayCalls).toEqual([{ userId: "user-1", key: KEY }]);
+  });
+
+  it("answers 400 VALIDATION for a malformed key, after charging the attempt", async () => {
+    const result = await call("POST", `/api/events/${EVENT_ID}/book`, {
+      token,
+      body: { tickets: 2 },
+      headers: { "idempotency-key": "short" },
+    });
+
+    expect(result.status).toBe(400);
+    expect(errorCode(result)).toBe("VALIDATION");
+    expect(result.body).toMatchObject({
+      error: { fields: { idempotencyKey: "must be 8–255 characters" } },
+    });
+    // A malformed key is still an attempt: it is refused after the charge,
+    // exactly as an invalid ticket count is.
+    expect(bookLimiter.keys).toEqual(["user-1"]);
+    expect(bookings.bookCalls).toHaveLength(0);
+  });
+
+  it("turns the losing side of a duplicate-key race into the winner's replay", async () => {
+    bookings.replayMisses = 1; // the pre-charge lookup is beaten by the other request
+    bookings.bookError = Object.assign(new Error("duplicate key value"), { code: "23505" });
+    bookings.replayResult = { ...bookings.bookResult!, id: "booking-winner" };
+
+    const result = await call("POST", `/api/events/${EVENT_ID}/book`, {
+      token,
+      body: { tickets: 2 },
+      headers: { "idempotency-key": KEY },
+    });
+
+    expect(result.status).toBe(201); // never a 500
+    expect(result.body).toMatchObject({ id: "booking-winner" });
+    expect(result.headers.get("idempotent-replay")).toBe("true");
+    expect(bookings.bookCalls).toHaveLength(1);
+    expect(bookings.replayCalls).toHaveLength(2);
   });
 });
 

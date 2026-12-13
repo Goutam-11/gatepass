@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookSeats, cancelBooking } from "../../src/bookings/booking.sql.js";
+import { bookSeats, cancelBooking, findBookingByKey } from "../../src/bookings/booking.sql.js";
 import { createBookingRepository } from "../../src/bookings/repository.js";
 import type { PrismaHandle } from "../../src/db/client.js";
 
@@ -46,7 +46,13 @@ describe("bookSeats", () => {
   it("decrements and inserts in a single statement, with no transaction", async () => {
     const { prisma, calls } = prismaReturning([bookedRow]);
 
-    await bookSeats(prisma, { eventId: EVENT_ID, userId: USER_ID, tickets: 2, now: NOW });
+    await bookSeats(prisma, {
+      eventId: EVENT_ID,
+      userId: USER_ID,
+      tickets: 2,
+      now: NOW,
+      idempotencyKey: null,
+    });
 
     expect(calls).toHaveLength(1);
   });
@@ -54,7 +60,13 @@ describe("bookSeats", () => {
   it("guards the decrement with the bookable event and the available seats", async () => {
     const { prisma, calls } = prismaReturning([bookedRow]);
 
-    await bookSeats(prisma, { eventId: EVENT_ID, userId: USER_ID, tickets: 2, now: NOW });
+    await bookSeats(prisma, {
+      eventId: EVENT_ID,
+      userId: USER_ID,
+      tickets: 2,
+      now: NOW,
+      idempotencyKey: null,
+    });
 
     const sql = calls[0]?.sql ?? "";
     expect(sql).toMatch(/UPDATE\s+events/i);
@@ -74,6 +86,36 @@ describe("bookSeats", () => {
     );
   });
 
+  it("carries the idempotency key in the same insert, so the index can refuse a replay", async () => {
+    const { prisma, calls } = prismaReturning([bookedRow]);
+
+    await bookSeats(prisma, {
+      eventId: EVENT_ID,
+      userId: USER_ID,
+      tickets: 2,
+      now: NOW,
+      idempotencyKey: "idem-key-0001abcd",
+    });
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.sql).toMatch(/INSERT\s+INTO\s+bookings\s*\([^)]*idempotency_key/i);
+    expect(calls[0]?.params).toContain("idem-key-0001abcd");
+  });
+
+  it("binds null when the caller sent no key, so nulls never collide", async () => {
+    const { prisma, calls } = prismaReturning([bookedRow]);
+
+    await bookSeats(prisma, {
+      eventId: EVENT_ID,
+      userId: USER_ID,
+      tickets: 2,
+      now: NOW,
+      idempotencyKey: null,
+    });
+
+    expect(calls[0]?.params).toContain(null);
+  });
+
   it("maps the database row into the API booking", async () => {
     const { prisma } = prismaReturning([bookedRow]);
 
@@ -82,6 +124,7 @@ describe("bookSeats", () => {
       userId: USER_ID,
       tickets: 2,
       now: NOW,
+      idempotencyKey: null,
     });
 
     expect(booking).toEqual({
@@ -101,7 +144,13 @@ describe("bookSeats", () => {
     const { prisma } = prismaReturning([]);
 
     await expect(
-      bookSeats(prisma, { eventId: EVENT_ID, userId: USER_ID, tickets: 2, now: NOW }),
+      bookSeats(prisma, {
+        eventId: EVENT_ID,
+        userId: USER_ID,
+        tickets: 2,
+        now: NOW,
+        idempotencyKey: null,
+      }),
     ).resolves.toBeNull();
   });
 });
@@ -155,6 +204,30 @@ describe("cancelBooking", () => {
     await expect(
       cancelBooking(prisma, "b3c9d0a1-77e2-4f18-9c33-2a5f8e1d4b66", USER_ID, NOW),
     ).resolves.toBeNull();
+  });
+});
+
+describe("findBookingByKey", () => {
+  it("reads the booking the caller already made under this key", async () => {
+    const { prisma, calls } = prismaReturning([bookedRow]);
+
+    const booking = await findBookingByKey(prisma, USER_ID, "idem-key-0001abcd");
+
+    expect(booking).toMatchObject({ id: bookedRow.id, status: "confirmed" });
+    expect(calls).toHaveLength(1);
+    const sql = calls[0]?.sql ?? "";
+    expect(sql).toMatch(/FROM\s+bookings/i);
+    expect(sql).toMatch(/user_id\s*=\s*\$\?/i);
+    expect(sql).toMatch(/idempotency_key\s*=\s*\$\?/i);
+    expect(sql).toMatch(/LIMIT\s+1/i);
+    // The key is scoped to the caller, never looked up globally.
+    expect(calls[0]?.params).toEqual(expect.arrayContaining([USER_ID, "idem-key-0001abcd"]));
+  });
+
+  it("answers null when the key has never been seen", async () => {
+    const { prisma } = prismaReturning([]);
+
+    await expect(findBookingByKey(prisma, USER_ID, "idem-key-0001abcd")).resolves.toBeNull();
   });
 });
 

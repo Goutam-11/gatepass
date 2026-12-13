@@ -3,11 +3,13 @@ import { createBookingService } from "../../src/bookings/service.js";
 import type { Actor } from "../../src/bookings/types.js";
 import { fixedClock } from "../../src/lib/clock.js";
 import { DomainError } from "../../src/lib/errors.js";
-import { StubBookingRepository } from "../support/stubBookings.js";
+import { SAMPLE_BOOKING, StubBookingRepository } from "../support/stubBookings.js";
 
 const NOW = fixedClock("2026-12-12T09:00:00.000Z");
 const USER: Actor = { id: "user-1", role: "USER" };
+const OTHER_USER: Actor = { id: "user-2", role: "USER" };
 const EVENT_ID = "8f14e45f-ceea-467f-a1b2-3a1f0f0c9d21";
+const KEY = "idem-key-0001abcd";
 
 function setup() {
   const bookings = new StubBookingRepository();
@@ -31,15 +33,17 @@ describe("book", () => {
   it("books the requested tickets for the caller and returns the booking", async () => {
     const { bookings, service } = setup();
 
-    const booking = await service.book(USER, EVENT_ID, { tickets: 2 });
+    const { booking, replay } = await service.book(USER, EVENT_ID, { tickets: 2 });
 
     expect(booking).toMatchObject({ tickets: 2, status: "confirmed", totalPaise: 299800 });
+    expect(replay).toBe(false);
     expect(bookings.bookCalls).toHaveLength(1);
     expect(bookings.bookCalls[0]).toEqual({
       eventId: EVENT_ID,
       userId: "user-1",
       tickets: 2,
       now: NOW.now(),
+      idempotencyKey: null,
     });
   });
 
@@ -75,6 +79,72 @@ describe("book", () => {
     bookings.book = () => Promise.reject(new Error("connection reset"));
 
     await expect(service.book(USER, EVENT_ID, { tickets: 2 })).rejects.toThrow("connection reset");
+  });
+});
+
+describe("book with an Idempotency-Key", () => {
+  it("passes the key to the statement and reports a first attempt", async () => {
+    const { bookings, service } = setup();
+
+    const outcome = await service.book(USER, EVENT_ID, { tickets: 2 }, KEY);
+
+    expect(outcome.replay).toBe(false);
+    expect(bookings.bookCalls[0]).toMatchObject({ idempotencyKey: KEY });
+  });
+
+  it("returns the row the key already made, without running the statement again", async () => {
+    const { bookings, service } = setup();
+    bookings.replayResult = { ...SAMPLE_BOOKING, id: "booking-original" };
+
+    const replay = await service.replay(USER, KEY);
+
+    expect(replay).toMatchObject({ id: "booking-original" });
+    expect(bookings.replayCalls).toEqual([{ userId: "user-1", key: KEY }]);
+  });
+
+  it("scopes the lookup to the caller, never globally", async () => {
+    const { bookings, service } = setup();
+
+    await service.replay(OTHER_USER, KEY);
+
+    expect(bookings.replayCalls).toEqual([{ userId: "user-2", key: KEY }]);
+  });
+
+  it.each(["23505", "P2002"])(
+    "turns the losing side of a unique violation (%s) into the winner's replay",
+    async (code) => {
+      const { bookings, service } = setup();
+      bookings.bookError = Object.assign(new Error("duplicate key value"), { code });
+      bookings.replayResult = { ...SAMPLE_BOOKING, id: "booking-winner" };
+
+      const outcome = await service.book(USER, EVENT_ID, { tickets: 2 }, KEY);
+
+      expect(outcome).toMatchObject({
+        replay: true,
+        booking: { id: "booking-winner" },
+      });
+      expect(bookings.bookCalls).toHaveLength(1);
+      expect(bookings.replayCalls).toEqual([{ userId: "user-1", key: KEY }]);
+    },
+  );
+
+  it("does not turn any other failure into a replay", async () => {
+    const { bookings, service } = setup();
+    bookings.bookError = Object.assign(new Error("connection reset"), { code: "57P01" });
+
+    await expect(service.book(USER, EVENT_ID, { tickets: 2 }, KEY)).rejects.toThrow(
+      "connection reset",
+    );
+    expect(bookings.replayCalls).toHaveLength(0);
+  });
+
+  it("does not swallow a unique violation when the caller sent no key", async () => {
+    const { bookings, service } = setup();
+    const violation = Object.assign(new Error("duplicate key value"), { code: "23505" });
+    bookings.bookError = violation;
+
+    await expect(service.book(USER, EVENT_ID, { tickets: 2 })).rejects.toBe(violation);
+    expect(bookings.replayCalls).toHaveLength(0);
   });
 });
 
