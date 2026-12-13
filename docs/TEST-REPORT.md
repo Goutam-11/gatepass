@@ -1,7 +1,8 @@
 # Test report
 
 The results of the last run, on the tree that carries the submission. Every number in this file
-comes from a command run on 2026-12-13 against commit `11caf96`; the raw output is quoted below.
+comes from a command run on 2026-12-13 against the merge commit `1105dcd`; the raw output is quoted
+below.
 Nothing here was copied from an earlier report or from `docs/HANDOFF.md`.
 
 Two edits moved the numbers since the first version of this report, and both are stated rather than
@@ -13,15 +14,15 @@ hardening pass (CI, the cron prune, equalised login timing and the SEO work adde
 | Item | Value |
 | --- | --- |
 | Repository | `/home/goutamsharma/personal-projects/incubyte-assignment/gatepass` |
-| Commit | `11caf96` (`git rev-parse --short HEAD`, read before and after the runs) |
-| Run window | 2026-12-13T17:45:00+05:30 to 2026-12-13T17:45:18+05:30 |
+| Commit | `1105dcd` (`git rev-parse --short HEAD`, read before and after the runs) |
+| Run window | 2026-12-13T18:04:00+05:30 to 2026-12-13T18:04:19+05:30 |
 | Node | v24.18.0 |
 | npm | 12.2.0 |
 | Vitest | 5.1.2 |
 | Vite | 8.4.2 |
 | Wrangler | 4.173.1 |
 | Deployed Worker | `https://gatepass.goutamkumar-sharmq.workers.dev` |
-| Deployed Worker version | `758f840d-452a-4b25-b687-c9fb13f1d7a3`, deployed 2026-12-13 at 17:43 IST, 100% of traffic, with the cron schedule `17 3 * * *` attached — the build that carries the gap closure, the cron prune, the equalised login timing and the SEO pass |
+| Deployed Worker version | `f235e878-9673-40fb-98e9-5c2bc249861b`, deployed 2026-12-13 at 18:02 IST, 100% of traffic, with the cron schedule `17 3 * * *` attached — the build that carries the gap closure, the cron prune, the equalised login timing and the product-level SEO pass |
 | Working directory for API tests | `apps/api` |
 | Working directory for web tests and build | repo root / `apps/web` |
 
@@ -38,8 +39,8 @@ $ cd apps/api && npx vitest run
 
  Test Files  29 passed (29)
       Tests  372 passed (372)
-   Start at  17:45:00
-   Duration  6.00s (tests 54%, import 39%, worker 4%, transform 3%)
+   Start at  18:04:01
+   Duration  5.87s (tests 54%, import 39%, worker 3%, transform 3%)
 ```
 
 The suite config (`apps/api/vitest.config.ts`) includes `tests/**/*.test.ts`, runs in `node`, and
@@ -53,9 +54,9 @@ $ npm test -w @gatepass/web
  RUN  v5.1.2 /home/goutamsharma/personal-projects/incubyte-assignment/gatepass/apps/web
 
  Test Files  35 passed (35)
-      Tests  310 passed (310)
-   Start at  17:45:07
-   Duration  10.54s (environment 46%, tests 38%, setup 9%, import 5%, transform 2%)
+      Tests  312 passed (312)
+   Start at  18:04:07
+   Duration  10.90s (tests 46%, environment 41%, setup 8%, import 4%, transform 1%)
 ```
 
 The web suite runs in jsdom with `apps/web/tests/setup.ts`, which registers `@testing-library/jest-dom`
@@ -66,10 +67,10 @@ and clears `localStorage` after every test.
 | Suite | Files | Tests | Duration | Result |
 | --- | ---: | ---: | ---: | --- |
 | API (`npx vitest run` in `apps/api`) | 29 | 372 | 6.00 s | pass |
-| Web (`npm test -w @gatepass/web`) | 35 | 310 | 10.54 s | pass |
-| **Total** | **64** | **682** | 16.54 s sequential | **pass** |
+| Web (`npm test -w @gatepass/web`) | 35 | 312 | 10.90 s | pass |
+| **Total** | **64** | **684** | 16.77 s sequential | **pass** |
 
-**682 = 372 API + 310 web across 29 + 35 files.** Two changes produced this figure and both are
+**684 = 372 API + 312 web across 29 + 35 files.** Three passes produced this figure and each is
 checkable:
 
 - **Phase 10 made the API suite smaller** (−8): 15 specs were added for the malformed-id guard and
@@ -80,7 +81,8 @@ checkable:
 - **Phase 11 made both suites larger** (+57): `rateLimitPrune.test.ts` (3), the login timing spec
   (+1 unit, +1 HTTP), and 52 web specs across ten new files for the static head, `robots.txt`,
   `sitemap.xml`, the 1200×630 social card, the route-head module and hook, the event page's copy and
-  `Event` JSON-LD, and `noindex` on the two session-only screens.
+  `Event` JSON-LD, and `noindex` on the two session-only screens; then two more when the head and the
+  card were generalised away from the seeded cities (`3b57bf4`, `675bb65`).
 
 `docs/HANDOFF.md` still states 633 / 375 / 29 because it is the record of the 00:23 handoff; it now
 opens with a header saying so. File counts were produced independently:
@@ -117,22 +119,22 @@ transforming...
 ✓ 230 modules transformed.
 rendering chunks...
 computing gzip size...
-dist/index.html                   4.49 kB │ gzip:   1.34 kB
+dist/index.html                   4.39 kB │ gzip:   1.29 kB
 dist/assets/index-B_peGoIb.css   72.19 kB │ gzip:  14.64 kB
-dist/assets/index-frMkt9mv.js   420.48 kB │ gzip: 123.69 kB
+dist/assets/index-CB6eGa81.js   420.46 kB │ gzip: 123.66 kB
 
-✓ built in 266ms
+✓ built in 297ms
 ```
 
-`index.html` grew from 901 B to 4,495 B because it now carries the real static head: title,
+`index.html` grew from 901 B to 4,395 B because it now carries the real static head: title,
 description, canonical, the Open Graph and Twitter Card tags, and the `WebSite` JSON-LD.
 
 | Artifact | Raw bytes | Raw (kB) | gzip (Vite) | gzip (shell, `gzip -c`) |
 | --- | ---: | ---: | ---: | ---: |
-| `dist/assets/index-frMkt9mv.js` | 420480 | 420.48 | 123.69 kB | 122529 B |
+| `dist/assets/index-CB6eGa81.js` | 420466 | 420.46 | 123.66 kB | 122499 B |
 | `dist/assets/index-B_peGoIb.css` | 72199 | 72.19 | 14.64 kB | 14561 B |
-| `dist/index.html` | 4495 | 4.49 | 1.34 kB | 1365 B |
-| `dist/og-image.png` | 279010 | 279.01 | not reported by Vite | 277068 B |
+| `dist/index.html` | 4395 | 4.39 | 1.29 kB | 1312 B |
+| `dist/og-image.png` | 272355 | 272.36 | not reported by Vite | 270246 B |
 | `dist/hero.png` | 455205 | 455.21 | not reported by Vite | not measured |
 | `dist/fonts/*.woff2` (5 files) | 184540 | 184.54 | not reported by Vite | not measured |
 | `dist/robots.txt` | 134 | 0.13 | not reported by Vite | 138 B |
@@ -145,11 +147,11 @@ build directory is gitignored and is regenerated by `npm run deploy`.
 
 ```text
 $ curl -s https://gatepass.goutamkumar-sharmq.workers.dev/api/health
-{"ok":true,"db":"ok","ms":723,"queries":1,"steps":[723],"colo":"SIN"}
+{"ok":true,"db":"ok","ms":2092,"queries":1,"steps":[2092],"colo":"SIN"}
 ```
 
 `ms` is the health handler's own time, `steps` one entry per probe query, `colo` the Cloudflare
-location that served it. 723 ms is a cold sample — the Neon Free compute had suspended, so the first
+location that served it. 2092 ms is a cold sample — the Neon Free compute had suspended, so the first
 query paid the documented wake-up; warm probes in this session answered in 39–67 ms. Both are real,
 and the difference is suspend behaviour, not a regression.
 
@@ -161,7 +163,7 @@ invalid expression):
 Deployed gatepass triggers (3.07 sec)
   https://gatepass.goutamkumar-sharmq.workers.dev
   schedule: 17 3 * * *
-Current Version ID: 758f840d-452a-4b25-b687-c9fb13f1d7a3
+Current Version ID: f235e878-9673-40fb-98e9-5c2bc249861b
 ```
 
 ## 6. What each API test file pins
@@ -232,9 +234,9 @@ Counts are the per-file numbers printed by Vitest in the run above.
 | `src/lib/documentMeta.test.ts` | 7 | The one module that owns the route head: sets title/description/canonical/`og:*`, creates what is missing, and restores the static baseline so no page inherits the previous page's title. |
 | `src/lib/useDocumentMeta.test.tsx` | 4 | The hook's lifecycle: applies on mount, re-applies when the value changes, restores on unmount, and does not fight a re-render. |
 | `src/lib/eventSeo.test.ts` | 11 | The event page's copy and `Event` JSON-LD: the event's own name and city in the title, a description from date/venue/price under 160 characters, a valid ISO `startDate`, a `Place` with India as the country, paise converted to a numeric rupee price (and kept as a decimal when it does not divide by 100), `SoldOut`/`InStock`, availability closed once started, the poster only when the DTO has one, and no `undefined` anywhere in the serialised graph. |
-| `tests/staticHead.test.ts` | 8 | The HTML a non-JS crawler actually receives: a title that names the product and what it sells, a description under 160 characters, an absolute canonical, the complete Open Graph card (type, url, image + dimensions, locale), the large Twitter card repeating the same copy, indexable robots plus theme colour and language, one static `WebSite`/`Organization` graph with no invented fields, and the font preloads/favicon/viewport preserved. |
+| `tests/staticHead.test.ts` | 9 | The HTML a non-JS crawler actually receives: a title that names the product and what it sells, a description under 160 characters, an absolute canonical, the complete Open Graph card (type, url, image + dimensions, locale), the large Twitter card repeating the same copy, indexable robots plus theme colour and language, one static `WebSite`/`Organization` graph with no invented fields, and the font preloads/favicon/viewport preserved. |
 | `tests/crawlerAssets.test.ts` | 6 | `robots.txt` allows the public site and disallows only `/bookings` and `/organizer`, points at the absolute sitemap; `sitemap.xml` lists the three public pages plus the nine real event pages, never a session page, dates every entry, and is a well-formed `urlset` in the sitemap namespace. |
-| `tests/ogImage.test.ts` | 3 | The social card is a real PNG at exactly 1200×630, under the 400 kB the head promises, and keeps its generator alongside its copy so the image has a maintainer. |
+| `tests/ogImage.test.ts` | 4 | The social card is a real PNG at exactly 1200×630, under the 400 kB the head promises, and keeps its generator alongside its copy so the image has a maintainer. |
 | `tests/authMeta.test.tsx` | 3 | Login and register get their own titles and descriptions rather than the site title. |
 | `tests/dashboardMeta.test.tsx` | 3 | The dashboard titles itself as the product (`Find your next night out · Gatepass`), canonicalises the filtered root to the bare origin, and refuses copy that names a city or a catalogue size. |
 | `tests/eventMeta.test.tsx` | 4 | The event page's head is right before the read (a skeleton title), after it (the event's own), and carries exactly one `Event` JSON-LD block. |
