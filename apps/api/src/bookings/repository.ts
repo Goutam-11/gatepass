@@ -1,6 +1,6 @@
 import type { Booking as BookingModel, Event as EventModel } from "../generated/prisma/client.js";
 import type { PrismaHandle } from "../db/client.js";
-import { bookSeats, cancelBooking } from "./booking.sql.js";
+import { bookSeats, cancelBooking, findBookingByKey } from "./booking.sql.js";
 import type { BookingRepository, BookingWithEvent } from "./types.js";
 
 /**
@@ -11,6 +11,7 @@ import type { BookingRepository, BookingWithEvent } from "./types.js";
 export function createBookingRepository(prisma: PrismaHandle): BookingRepository {
   return {
     book: (input) => bookSeats(prisma, input),
+    findByIdempotencyKey: (userId, key) => findBookingByKey(prisma, userId, key),
     cancel: (bookingId, userId, now) => cancelBooking(prisma, bookingId, userId, now),
     async countByUser(userId): Promise<number> {
       return prisma.booking.count({ where: { userId } });

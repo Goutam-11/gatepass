@@ -1,9 +1,15 @@
-import { Router, type RequestHandler } from "express";
+import { Router, type RequestHandler, type Response } from "express";
 import { authenticate, currentActor, currentUser } from "../auth/guard.js";
 import type { Clock } from "../lib/clock.js";
 import { rateLimit, type RateLimiter } from "../lib/rateLimit.js";
 import { createBookingService } from "./service.js";
-import type { BookingLimiters, BookingRepository } from "./types.js";
+import type {
+  BookOutcome,
+  BookingLimiters,
+  BookingRepository,
+  BookingService,
+} from "./types.js";
+import { isIdempotencyKey, parseIdempotencyKey } from "./validation.js";
 
 export type BookingRouterDeps = {
   bookings: BookingRepository;
@@ -13,6 +19,7 @@ export type BookingRouterDeps = {
 };
 
 const BOOK_LIMIT_MESSAGE = "Too many booking attempts. Try again in a minute.";
+const IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
 
 /**
  * Booking lives under two prefixes because the brief does: the act is an event
@@ -33,9 +40,10 @@ export function registerBookingRouter({
   router.post(
     "/events/:id/book",
     authenticated,
-    ...bookGuards(limiters?.book),
+    ...bookGuards(limiters?.book, service),
     async (req, res) => {
-      res.status(201).json(await service.book(currentActor(req), req.params.id, req.body));
+      const key = parseIdempotencyKey(req.header(IDEMPOTENCY_KEY_HEADER));
+      sendBooking(res, await service.book(currentActor(req), req.params.id, req.body, key));
     },
   );
 
@@ -56,17 +64,52 @@ export function registerBookingRouter({
  * check so anonymous traffic never spends a user's budget, and before the
  * handler so a refused attempt costs no database work — every attempt inside the
  * budget is charged, valid or not, which is what a limiter is for.
+ *
+ * The one thing that runs ahead of the charge is the replay read, because a
+ * retry that returns the booking it already made has not spent an attempt: the
+ * point of an idempotency key is that the client can retry without paying for
+ * it. A malformed key is deliberately not looked up here — it cannot be a
+ * replay, so it falls through, is charged, and is refused by the handler exactly
+ * like an invalid ticket count.
  */
-function bookGuards(limiter: RateLimiter | undefined): RequestHandler[] {
-  if (limiter === undefined) {
-    return [];
+function bookGuards(limiter: RateLimiter | undefined, service: BookingService): RequestHandler[] {
+  const guards: RequestHandler[] = [replayGuard(service)];
+
+  if (limiter !== undefined) {
+    guards.push(
+      rateLimit({
+        limiter,
+        keyOf: (req) => currentUser(req).id,
+        message: BOOK_LIMIT_MESSAGE,
+      }),
+    );
   }
 
-  return [
-    rateLimit({
-      limiter,
-      keyOf: (req) => currentUser(req).id,
-      message: BOOK_LIMIT_MESSAGE,
-    }),
-  ];
+  return guards;
+}
+
+function replayGuard(service: BookingService): RequestHandler {
+  return async (req, res, next) => {
+    const raw = req.header(IDEMPOTENCY_KEY_HEADER);
+    if (raw === undefined || !isIdempotencyKey(raw)) {
+      next();
+      return;
+    }
+
+    const existing = await service.replay(currentActor(req), raw);
+    if (existing === null) {
+      next();
+      return;
+    }
+
+    sendBooking(res, { booking: existing, replay: true });
+  };
+}
+
+/** One writer for the booking response, so a replay and a first booking cannot diverge. */
+function sendBooking(res: Response, { booking, replay }: BookOutcome): void {
+  if (replay) {
+    res.set("Idempotent-Replay", "true");
+  }
+  res.status(201).json(booking);
 }

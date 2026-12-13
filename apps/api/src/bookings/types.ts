@@ -35,7 +35,17 @@ export type BookingEvent = {
 
 export type BookingWithEvent = BookingRecord & { event: BookingEvent };
 
-export type NewBooking = { eventId: string; userId: string; tickets: number; now: Date };
+export type NewBooking = {
+  eventId: string;
+  userId: string;
+  tickets: number;
+  now: Date;
+  /** The caller's idempotency key, or null when the header was absent. */
+  idempotencyKey: string | null;
+};
+
+/** A booking and whether this request returned one an earlier attempt made. */
+export type BookOutcome = { booking: BookingRecord; replay: boolean };
 
 export type BookingPageResult = {
   data: BookingWithEvent[];
@@ -49,6 +59,8 @@ export type BookingPageResult = {
  */
 export type BookingRepository = {
   book(input: NewBooking): Promise<BookingRecord | null>;
+  /** The replay lookup. Scoped to the caller: a key is unique per user, not globally. */
+  findByIdempotencyKey(userId: string, key: string): Promise<BookingRecord | null>;
   cancel(bookingId: string, userId: string, now: Date): Promise<BookingRecord | null>;
   countByUser(userId: string): Promise<number>;
   pageByUser(userId: string, page: PageWindow): Promise<BookingWithEvent[]>;
@@ -60,7 +72,13 @@ export type BookingServiceDeps = { bookings: BookingRepository; clock: Clock };
 export type BookingLimiters = { book: RateLimiter };
 
 export type BookingService = {
-  book(actor: Actor, eventId: string, input: unknown): Promise<BookingRecord>;
+  book(
+    actor: Actor,
+    eventId: string,
+    input: unknown,
+    idempotencyKey?: string | null,
+  ): Promise<BookOutcome>;
+  replay(actor: Actor, key: string): Promise<BookingRecord | null>;
   cancel(actor: Actor, bookingId: string): Promise<BookingRecord>;
   mine(actor: Actor, query: unknown): Promise<BookingPageResult>;
 };
