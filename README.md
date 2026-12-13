@@ -1,5 +1,7 @@
 # Gatepass
 
+[![CI](https://github.com/Goutam-11/gatepass/actions/workflows/ci.yml/badge.svg)](https://github.com/Goutam-11/gatepass/actions/workflows/ci.yml)
+
 **An event ticket booking system where inventory never oversells.**
 
 Organizers publish events. Customers find them by name, venue, city, category, date or price,
@@ -284,6 +286,11 @@ Browser ── HTTPS ──> Cloudflare Worker "gatepass"        (one origin, D2
   envelope is parsed into an `ApiError`, and every screen but the two auth forms maps the
   **code** to its own sentence; `LoginPage` and `RegisterPage` show the API's message for a
   4xx (safe, because a 500 body is fixed text and never a driver message).
+- **Crawlability is split where the platform splits it.** `index.html` carries the real static head
+  (title, description, canonical, Open Graph, Twitter card, `WebSite` JSON-LD) because social crawlers do
+  not run JavaScript; the per-route head and `Event` JSON-LD are applied at runtime for the crawlers that
+  do. `robots.txt` and a twelve-URL `sitemap.xml` are static assets beside the SPA
+  ([`docs/SEO.md`](docs/SEO.md)).
 - **The visual contract is a file.** [`DESIGN.md`](DESIGN.md) is the direction ("box office"),
   the palette, and the rules; `apps/web/src/styles.css` is its only implementation; the approved
   prototype is `opendesign/mockups/box-office/`.
@@ -335,24 +342,27 @@ Every one of these is recorded with its rationale in the decision table
 
 ## Known gaps
 
-The documentation pass found four defects by reading the code against the docs; three of them are
-now **closed**, test-first, and **deployed** — the live app answers the way this README says it does
-([`decisions/phase-10-gap-closure.md`](decisions/phase-10-gap-closure.md)):
+The documentation pass read the code back against the docs and found four defects; the next pass
+closed three of them and then took on the operational ones. Everything below is stated as **was → now**,
+each with the commit or the record behind it.
 
 | Was | Now |
 | --- | --- |
-| `PUT`, `DELETE` and `add-seats` answered a malformed id with `500 INTERNAL_ERROR`, because a non-UUID string reached Postgres and failed the `uuid` cast. | Every event route refuses the shape before the store and answers the shared `404 NOT_FOUND` — the same answer `GET /api/events/:id` already gave. The spec asserts the repository was never called, which is the only thing a fake could not have told us. |
-| `POST /api/auth/register` accepted `not-an-email`, because `normalizeEmail` only trimmed and lowercased. | Registration refuses a malformed address with `400 VALIDATION` and an `email` field error, before it hashes anything. Login deliberately still answers `401 INVALID_CREDENTIALS`, identical to an unknown account, so the endpoint stays no oracle. |
-| `SEATS_INSUFFICIENT` and `EVENT_PAST` were declared error codes nothing could emit, and `assertValidTicketCount` was a second implementation of the ticket rule with 23 specs and no caller. | Both codes and the helper are gone. The rule lives where it is enforced — `bookings/validation.ts` for the per-request cap, the booking statement for availability — and the API suite is 23 specs smaller for it. |
+| `PUT`, `DELETE` and `add-seats` answered a malformed id with `500 INTERNAL_ERROR`. | Every event route refuses the shape before the store and answers the shared `404 NOT_FOUND` ([`decisions/phase-10-gap-closure.md`](decisions/phase-10-gap-closure.md)). |
+| `POST /api/auth/register` accepted `not-an-email`. | Registration refuses it with `400 VALIDATION` and an `email` field error before it hashes anything; login still answers `401` identically to an unknown account. |
+| `SEATS_INSUFFICIENT` and `EVENT_PAST` were declared codes nothing could emit, and `assertValidTicketCount` was a second implementation of the ticket rule with 23 specs and no caller. | Both codes and the helper are gone; the rule lives where it is enforced. |
+| An unknown email answered faster than a wrong password. | Login runs one PBKDF2 derivation against a fixed dummy record on both paths, so the two failures cost the same work and return the same `401` ([`decisions/phase-11-hardening.md`](decisions/phase-11-hardening.md)). |
+| `rate_limit_windows` was never pruned. | A daily Cloudflare Cron Trigger (`17 3 * * *`) deletes windows older than 24 h from a `scheduled()` handler — no extra scheduler, no extra secret ([`docs/OPERATIONS.md`](docs/OPERATIONS.md) §6.5). |
+| `main` was protected by habit, not by a gate. | CI runs both suites, both typechecks, the production build and a documentation link check on every pull request, and `main` requires it — including for the owner ([`docs/CI.md`](docs/CI.md)). |
+| The app told a crawler nothing. | Real static head tags, `robots.txt`, a twelve-URL `sitemap.xml`, a 1200×630 card, per-route heads and `Event` JSON-LD ([`docs/SEO.md`](docs/SEO.md)). |
 
 What is still open, and deliberately so:
 
 | Gap | Detail |
 | --- | --- |
-| No committed integration suite, no CI workflow | The parallel-booking and double-cancel evidence is a recorded live probe, not an automated test; see [Testing](#testing) and [`docs/TEST-REPORT.md`](docs/TEST-REPORT.md) §8. |
-| Rate-limit rows are never pruned | `rate_limit_windows` gains a row per client per window. It is indexed on `window_start` for a periodic prune, and no prune is scheduled. |
-| Login timing is not equalised | An unknown email and a wrong password return the same `401 INVALID_CREDENTIALS` (no account oracle in code or message), but an unknown email skips the PBKDF2 verification and so answers measurably faster. A dummy-hash pass is the obvious follow-up. |
-| The email rule is deliberately loose | `^[^\s@]+@[^\s@]+\.[^\s@]+$` after trim and lowercase: it accepts tags, subdomains and long TLDs, and will also accept oddities such as `a@b..c`. It is a sanity check, not an RFC 5322 claim. |
+| No committed **integration** suite | CI is a real gate now, but a hermetic one: nothing in it opens a socket. The parallel-booking and double-cancel evidence is still a recorded live probe plus the `events_seats_sane` CHECK constraint. [`docs/CI.md`](docs/CI.md) names the secret and the job shape that would close it; [`docs/TEST-REPORT.md`](docs/TEST-REPORT.md) §8 rates every claim by the strength of its evidence rather than rounding them all up. |
+| The email rule is deliberately loose | `^[^\s@]+@[^\s@]+\.[^\s@]+$` after trim and lowercase: it accepts tags, subdomains and long TLDs, and will also accept oddities such as `a@b..c`. A sanity check, not an RFC 5322 claim. |
+| An event link unfurls with the **site** card | Social crawlers do not execute JavaScript, so per-event Open Graph tags are correct in the DOM and invisible to WhatsApp or Slack. Only prerendering or edge rendering would fix it; [`docs/SEO.md`](docs/SEO.md) says so instead of implying otherwise. |
 
 ---
 
@@ -366,15 +376,17 @@ and 103 commit messages carry an explicit `(red)` marker.
 
 | Suite | Tests | Files | Proves |
 | --- | --- | --- | --- |
-| API (`apps/api/tests/unit`) | 367 | 28 | auth, rate limits, ownership/IDOR, the booking CTE, cancellation, filters, pagination, error mapping |
-| Web (`apps/web/src/**/*.test.tsx`) | 258 | 25 | every screen state, URL-synced filters, dialog behaviour, the calendar, the console, a11y roles |
-| **Total** | **625** | **53** | both `tsc --noEmit` clean; build 416.17 kB JS (122.21 kB gzip) + 71.72 kB CSS (14.57 kB gzip) |
+| API (`apps/api/tests/unit`) | 372 | 29 | auth, rate limits, ownership/IDOR, the booking CTE, cancellation, filters, pagination, error mapping |
+| Web (`apps/web/src/**/*.test.tsx`, `apps/web/tests`) | 310 | 35 | every screen state, URL-synced filters, dialog behaviour, the calendar, the console, a11y roles |
+| **Total** | **682** | **64** | both `tsc --noEmit` clean; build 420.48 kB JS (123.69 kB gzip) + 72.19 kB CSS (14.64 kB gzip) |
 
-The API count went **down** from 375 to 367 in phase 10: fifteen specs were added (six for the
-malformed-id guard, nine for the email rule) and twenty-three were deleted with the unreachable
-ticket-count helper, so 375 + 15 − 23 = 367. The web count is unchanged. The reduction is real
-coverage removed on purpose, not drift, and [`docs/TEST-REPORT.md`](docs/TEST-REPORT.md) says where
-the ticket rule is pinned now.
+The arithmetic, because a changing count should always be explainable: the API suite went
+375 → 367 in the gap closure (fifteen specs added, twenty-three deleted with the unreachable helper)
+and 367 → 372 in the hardening pass (the cron prune, the login-timing pair). The web suite went
+258 → 310 with fifty-two specs for the SEO pass. Nothing was removed that could run.
+
+CI runs this on every pull request: the same commands, no secrets, plus a check that every relative
+link and image in the documentation still resolves ([`docs/CI.md`](docs/CI.md)).
 
 Both suites run against faked repositories and a stubbed `fetch` — no database, no network, no
 build — in about sixteen seconds. What that buys, and what it does not, is worth being precise
@@ -454,7 +466,7 @@ output, and the interesting part of the record is what the AI got wrong.
 
 ### What it accelerated
 
-Breadth. A reviewer-gradable product needs a working API, 625 tests, a designed SPA with every
+Breadth. A reviewer-gradable product needs a working API, 682 tests, a designed SPA with every
 loading/empty/error state, an operations story, a screenshot set and a decision log. The cost of
 each individual piece is small; the cost of all of them together is not. About thirty-one hours of
 commit history (2026-12-11 17:15 IST to 2026-12-13 00:24), 381 commits, and no dropped slice — the
@@ -528,13 +540,17 @@ outcome.
 | [`docs/DATA-MODEL.md`](docs/DATA-MODEL.md) | Tables, columns, constraints, indexes, the ownership rule, the delete rules |
 | [`docs/TESTING.md`](docs/TESTING.md) | How to run each suite, what each layer proves, the fakes, the evidence for the hard claims |
 | [`docs/TEST-REPORT.md`](docs/TEST-REPORT.md) | The actual last run: totals, durations, typecheck, build sizes, what each suite pins |
-| [`docs/OPERATIONS.md`](docs/OPERATIONS.md) | Deploy, secrets, migrations (and the DNS fallback), rollbacks, logs, `/api/health` |
+| [`docs/OPERATIONS.md`](docs/OPERATIONS.md) | Deploy, secrets, migrations (and the DNS fallback), rollbacks, logs, `/api/health`, the cron prune |
+| [`docs/CI.md`](docs/CI.md) | The pull-request gate: what runs, why it needs no secrets, the branch-protection payload, and the integration job that is still missing |
+| [`docs/SEO.md`](docs/SEO.md) | The static head a crawler gets, the runtime head a browser gets, the sitemap and the social card, and the limit no SPA can dodge |
 | [`docs/HANDOFF.md`](docs/HANDOFF.md) | Where the build stood when the documentation pass began |
 | [`docs/SCREENSHOTS/`](docs/SCREENSHOTS) | Nineteen screenshots of the deployed app |
 | [`DESIGN.md`](DESIGN.md) | The visual contract: direction, palette, type, shape, motion, component rules |
 | [`AGENTS.md`](AGENTS.md) | The durable rulebook for humans and agents: conventions, commands, platform ceilings |
 | [`decisions/README.md`](decisions/README.md) | Index of the per-phase decision records |
 | [`decisions/phase-0-foundation.md`](decisions/phase-0-foundation.md) … [`phase-9-design.md`](decisions/phase-9-design.md) | What each phase planned, built, broke and decided — including the bugs, the wrong guesses and the reversals |
+| [`decisions/phase-10-gap-closure.md`](decisions/phase-10-gap-closure.md) | The three defects the documentation pass found, closed red-first, with the arithmetic behind the smaller API suite |
+| [`decisions/phase-11-hardening.md`](decisions/phase-11-hardening.md) | CI and branch protection, the daily cron prune, equalised login timing, and the SEO pass — with the platform facts that ruled other options out |
 | [`decisions/tooling-api-collection.md`](decisions/tooling-api-collection.md) | The Bruno collection's shape and the register-budget consequence |
 | [`prompts/`](prompts/) | Every raw AI session export, unedited, plus [`prompts/README.md`](prompts/README.md) mapping each session to what it produced |
 
@@ -544,7 +560,8 @@ outcome.
 
 React 19 · Vite 8 · TypeScript 7 (strict) · Tailwind 4.3 (CSS-first `@theme`) · React Router 8 ·
 TanStack Query 5 · Express 5 on Cloudflare Workers (`node:http` bridge) · Prisma 7.10.1 +
-`@prisma/adapter-neon` (`PrismaNeonHttp`) · Neon Postgres · Vitest 5 · Bruno · Playwright for QA.
+`@prisma/adapter-neon` (`PrismaNeonHttp`) · Neon Postgres · Workers Cron Triggers · GitHub Actions ·
+Vitest 5 · Bruno · Playwright for QA and the social card.
 
 Built for the **Incubyte Software Craftsperson Apprentice** assessment. Every commit is
 AI-assisted and says so with a `Co-authored-by: DeepSeek <noreply@deepseek.com>` trailer.

@@ -19,9 +19,10 @@ Public repo: `https://github.com/Goutam-11/gatepass` · Deployed API: `https://g
 | 8 SPA rest (organizer console, shared pagination) | **done** |
 | 9 Design pass, a11y, multi-city, admin scope | **done** |
 | 10 Submission package: README, `docs/`, `prompts/`, test report | **done** |
-| 10b Gap closure (recorded as `decisions/phase-10-gap-closure.md`): malformed ids, email format, dead code | **done** |
+| 10b Gap closure (`decisions/phase-10-gap-closure.md`): malformed ids, email format, dead code | **done** |
+| 11 Hardening (`decisions/phase-11-hardening.md`): CI gate, cron prune, login timing, SEO | **done** |
 
-**Final state: 625 tests green — 367 API across 28 files, 258 web across 25 files — both `tsc --noEmit` clean.** (The API count fell from 375 in the gap closure: fifteen specs added for the malformed-id and email guards, twenty-three deleted with an unreachable helper — the arithmetic is in [`docs/TEST-REPORT.md`](docs/TEST-REPORT.md).) The last run, its durations and build sizes are there too. The build is complete; this file, [`docs/PLAN.md`](docs/PLAN.md) and `decisions/*` are the engineering record of how it got there.
+**Final state: 682 tests green — 372 API across 29 files, 310 web across 35 files — both `tsc --noEmit` clean, CI green, `main` protected behind it.** The arithmetic for every change in that count is in [`docs/TEST-REPORT.md`](docs/TEST-REPORT.md); the last run, durations and build sizes are there too. This file, [`docs/PLAN.md`](docs/PLAN.md) and `decisions/*` are the engineering record.
 
 ## Stack
 
@@ -61,6 +62,13 @@ npx prisma generate
 # API collection, from the collection root — the CLI resolves the collection
 # from the working directory, so a repo-root path argument fails
 cd gatepass-api && npm_config_cache="$PWD/../.npm-cache" npx --yes @usebruno/cli@4.4.0 run --env Production
+
+# docs: every relative link, image and #anchor in the tracked Markdown
+node scripts/check-docs-links.mjs
+
+# cron prune, locally (needs dist/ built, as wrangler dev serves Static Assets)
+XDG_CONFIG_HOME="$PWD/.wrangler-home" npx wrangler dev --port 8788   # then:
+curl "http://127.0.0.1:8788/cdn-cgi/local/scheduled?format=json"
 ```
 
 ### Environment quirks (all encountered the hard way)
@@ -92,6 +100,8 @@ cd gatepass-api && npm_config_cache="$PWD/../.npm-cache" npx --yes @usebruno/cli
 | Cloudflare Rate Limiting binding counts **per location** | Cannot be a global budget; rate limiting is counted in Postgres (`rate_limit_windows`) |
 | Batch-insert/query latency depends on **colo placement** | `placement.mode: "smart"` in `wrangler.jsonc`; `/api/health` reports `ms`, `steps`, `colo` |
 | Neon Free forbids changing `suspend_timeout_seconds` (`HTTP 412`) | First query after idle pays a compute wake |
+| Workers Cron Triggers exist on every plan — **5 per account on Free**, 1,000 on Paid — and a cron invocation gets 15 min wall time but the plan's CPU budget (10 ms on Free) | The daily prune is one statement, so it fits; anything heavier does not. A `--dry-run` does **not** validate a cron expression: verify with the deploy output or the local endpoint |
+| Neon `pg_cron` only runs while the compute is awake | Not usable as this project's scheduler: a scale-to-zero Free compute misses runs. The Worker's own `scheduled()` handler is the scheduler |
 
 ## Rate limiting
 
@@ -101,6 +111,26 @@ Register `5/60 s` per IP, login `10/60 s` per IP, counted in Postgres, fail-open
 
 `gatepass-api/` — Bruno v4 / OpenCollection YAML, root file `opencollection.yml`, requests are `.yml`, environments in `environments/`. Email and token are generated/captured at runtime, so no credential is committed. **Only add requests for endpoints that exist**; each phase grows the folder (`events/`, `bookings/`).
 
+## CI and branch protection
+
+`main` is protected: changes land through a pull request that CI has checked. Two required contexts
+— `verify` (typechecks, both suites, production build) and `docs` (the documentation link check) —
+run from [`.github/workflows/ci.yml`](.github/workflows/ci.yml) on every PR. `enforce_admins` is on,
+so the owner is bound by it too, and force pushes and deletion are refused. The full payload and the
+read-back command are in [`docs/CI.md`](docs/CI.md).
+
+What that means for an agent working here:
+
+- **Branch before you commit.** `git switch -c <slice>` from an up-to-date `main`; push the branch;
+  open a PR. A direct push to `main` is rejected.
+- **A red commit in a PR is expected and fine** — the repo commits red before green. A red commit on
+  `main` is not, because nothing can merge red: the gate is `strict`, so the PR must be green
+  against current `main` before it lands.
+- **Do not squash the TDD rhythm.** Merge with `--merge` or `--rebase`; `--squash` erases the
+  red → green evidence the assessment grades.
+- **CI needs no secrets** — both suites are hermetic. Adding a job that talks to a database means
+  adding a secret, which means it will not run on fork PRs; `docs/CI.md` explains the shape.
+
 ## Rules for agents
 
 1. Read `docs/PLAN.md` §1 (decision table) and the relevant `decisions/` file before touching behaviour.
@@ -108,4 +138,9 @@ Register `5/60 s` per IP, login `10/60 s` per IP, counted in Postgres, fail-open
 3. Do not add API requests, README claims, or screenshots for features that are not implemented.
 4. No destructive database operations (`DROP`, `TRUNCATE`, password resets) without an explicit instruction from the human, naming the target.
 5. Never print secrets; never commit `.env`, `.dev.vars`, `.npm-cache`, `.wrangler-home`.
-6. If two agents share the repo, partition files and use explicit `git add` paths — the index is shared and staging races corrupt commits.
+6. If two agents share the repo, partition files, wrap each `git add <paths> && git commit` in one
+   `flock .git/gatepass-commit.lock sh -c '...'`, and write the message to a file first — an apostrophe
+   inside the quoted heredoc truncates the message, and the shared index lets one agent's `add` land in
+   another's commit.
+7. Do not push `main`. Work on a branch and open a pull request; the gate is required status checks
+   `verify` and `docs` (`docs/CI.md`).

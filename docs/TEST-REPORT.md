@@ -1,34 +1,33 @@
 # Test report
 
-The results of the test run performed for the submission package. Every number in
-this file comes from a command run on 2026-12-13 against commit `cb2481f`; the raw
-command output is quoted verbatim in the sections below. Nothing here was copied
-from a previous report or from `docs/HANDOFF.md`. This is the report **after** the
-phase-10 gap closure (`9fe0c2d..cb2481f`), so the API suite is smaller than it was
-in the pre-fix snapshot and §2.3 explains exactly where the difference went.
+The results of the last run, on the tree that carries the submission. Every number in this file
+comes from a command run on 2026-12-13 against commit `11caf96`; the raw output is quoted below.
+Nothing here was copied from an earlier report or from `docs/HANDOFF.md`.
+
+Two edits moved the numbers since the first version of this report, and both are stated rather than
+absorbed: the phase-10 gap closure (the API suite got smaller on purpose — §2.3), and the phase-11
+hardening pass (CI, the cron prune, equalised login timing and the SEO work added 57 specs).
 
 ## 1. Environment and revision
 
 | Item | Value |
 | --- | --- |
 | Repository | `/home/goutamsharma/personal-projects/incubyte-assignment/gatepass` |
-| Commit | `cb2481f` (`git rev-parse --short HEAD`, read before and after the runs) |
-| Run window | 2026-12-13T01:08:35+05:30 to 2026-12-13T01:08:49+05:30 |
+| Commit | `11caf96` (`git rev-parse --short HEAD`, read before and after the runs) |
+| Run window | 2026-12-13T17:45:00+05:30 to 2026-12-13T17:45:18+05:30 |
 | Node | v24.18.0 |
 | npm | 12.2.0 |
 | Vitest | 5.1.2 |
 | Vite | 8.4.2 |
 | Wrangler | 4.173.1 |
 | Deployed Worker | `https://gatepass.goutamkumar-sharmq.workers.dev` |
-| Deployed Worker version | `428bb2f8-d2dd-44b8-be46-30ee25a66201`, created `2026-12-12T18:31:18.312Z`, 100% of traffic — verified on 2026-12-13 with `wrangler deployments list`. This build predates the gap closure: the malformed-id and email-format fixes are committed and tested here but **not deployed** (a deploy was out of scope for the documentation pass) |
+| Deployed Worker version | `758f840d-452a-4b25-b687-c9fb13f1d7a3`, deployed 2026-12-13 at 17:43 IST, 100% of traffic, with the cron schedule `17 3 * * *` attached — the build that carries the gap closure, the cron prune, the equalised login timing and the SEO pass |
 | Working directory for API tests | `apps/api` |
 | Working directory for web tests and build | repo root / `apps/web` |
 
 ## 2. Suite results
 
-Both suites ran with the repository's own configuration, sequentially, in one
-shell. Exit codes are each command's own status, captured immediately after it
-ran.
+Both suites ran with the repository's own configuration, sequentially, in one shell.
 
 ### 2.1 API suite
 
@@ -37,16 +36,14 @@ $ cd apps/api && npx vitest run
 
  RUN  v5.1.2 /home/goutamsharma/personal-projects/incubyte-assignment/gatepass/apps/api
 
- Test Files  28 passed (28)
-      Tests  367 passed (367)
-   Start at  01:08:36
-   Duration  5.23s (tests 51%, import 42%, worker 3%, transform 3%)
-
-api-vitest-exit=0
+ Test Files  29 passed (29)
+      Tests  372 passed (372)
+   Start at  17:45:00
+   Duration  6.00s (tests 54%, import 39%, worker 4%, transform 3%)
 ```
 
-The suite config (`apps/api/vitest.config.ts`) includes `tests/**/*.test.ts`,
-runs in `node`, and sets `fileParallelism: false` so files do not interleave.
+The suite config (`apps/api/vitest.config.ts`) includes `tests/**/*.test.ts`, runs in `node`, and
+sets `fileParallelism: false` so files do not interleave.
 
 ### 2.2 Web suite
 
@@ -55,51 +52,49 @@ $ npm test -w @gatepass/web
 
  RUN  v5.1.2 /home/goutamsharma/personal-projects/incubyte-assignment/gatepass/apps/web
 
- Test Files  25 passed (25)
-      Tests  258 passed (258)
-   Start at  01:08:41
-   Duration  7.99s (environment 43%, tests 42%, setup 8%, import 5%, transform 1%)
-
-web-test-exit=0
+ Test Files  35 passed (35)
+      Tests  310 passed (310)
+   Start at  17:45:07
+   Duration  10.54s (environment 46%, tests 38%, setup 9%, import 5%, transform 2%)
 ```
 
-The web suite runs in jsdom with `apps/web/tests/setup.ts`, which registers
-`@testing-library/jest-dom` and clears `localStorage` after every test.
+The web suite runs in jsdom with `apps/web/tests/setup.ts`, which registers `@testing-library/jest-dom`
+and clears `localStorage` after every test.
 
 ### 2.3 Totals
 
 | Suite | Files | Tests | Duration | Result |
 | --- | ---: | ---: | ---: | --- |
-| API (`npx vitest run` in `apps/api`) | 28 | 367 | 5.23 s | pass |
-| Web (`npm test -w @gatepass/web`) | 25 | 258 | 7.99 s | pass |
-| **Total** | **53** | **625** | 13.22 s sequential | **pass** |
+| API (`npx vitest run` in `apps/api`) | 29 | 372 | 6.00 s | pass |
+| Web (`npm test -w @gatepass/web`) | 35 | 310 | 10.54 s | pass |
+| **Total** | **64** | **682** | 16.54 s sequential | **pass** |
 
-**625 = 367 API + 258 web across 28 + 25 files.** The count moved down from the
-pre-fix snapshot's 633 on purpose, and the arithmetic is checkable: **15 specs
-were added and 23 were deleted**. The additions are the six malformed-id specs in
-`eventRoutes.test.ts`/`eventService.test.ts` and the nine email-format specs in
-`registration.test.ts`/`authRoutes.test.ts`. The deletions are all of
-`tests/unit/tickets.test.ts`, which exercised `assertValidTicketCount` — a helper
-no route or service imported (removed in `dc9bf6e`). That is coverage of code
-that could not run in production; the live ticket-limit and availability rules
-stay pinned in `bookingValidation.test.ts` and `bookingRoutes.test.ts`, and §6
-names both. Nobody should read the smaller number as lost coverage.
+**682 = 372 API + 310 web across 29 + 35 files.** Two changes produced this figure and both are
+checkable:
 
-`docs/HANDOFF.md` still states 633 / 375 / 29 because it predates the gap
-closure; this file is the current figure. File counts were also produced
-independently:
+- **Phase 10 made the API suite smaller** (−8): 15 specs were added for the malformed-id guard and
+  the email rule, and 23 were deleted with `tests/unit/tickets.test.ts`, which exercised
+  `assertValidTicketCount` — a helper no route or service imported (`dc9bf6e`). That was coverage of
+  code that could not run; the ticket-limit and availability rules stay pinned in
+  `bookingValidation.test.ts` and `bookingRoutes.test.ts`.
+- **Phase 11 made both suites larger** (+57): `rateLimitPrune.test.ts` (3), the login timing spec
+  (+1 unit, +1 HTTP), and 52 web specs across ten new files for the static head, `robots.txt`,
+  `sitemap.xml`, the 1200×630 social card, the route-head module and hook, the event page's copy and
+  `Event` JSON-LD, and `noindex` on the two session-only screens.
+
+`docs/HANDOFF.md` still states 633 / 375 / 29 because it is the record of the 00:23 handoff; it now
+opens with a header saying so. File counts were produced independently:
 
 ```text
 $ find apps/api/tests -name '*.test.ts' | wc -l
-28
-$ find apps/web/src \( -name '*.test.ts' -o -name '*.test.tsx' \) | wc -l
-25
+29
+$ find apps/web/src apps/web/tests \( -name '*.test.ts' -o -name '*.test.tsx' \) | wc -l
+35
 ```
 
 ## 3. Type checks
 
-Both projects type-check clean with no diagnostics. Each command exited `0` and
-printed nothing on stdout or stderr apart from npm's command notice.
+Both projects type-check clean with no diagnostics. Each command exited `0`.
 
 ```text
 $ npx tsc -p apps/api/tsconfig.json --noEmit
@@ -110,8 +105,7 @@ tsc-web-exit=0
 ```
 
 `npm run build -w @gatepass/web` repeats the web type check because its script is
-`tsc -p tsconfig.json --noEmit && vite build`; the build below therefore also
-proves the web type check.
+`tsc -p tsconfig.json --noEmit && vite build`; the build below therefore also proves it.
 
 ## 4. Production build
 
@@ -120,47 +114,55 @@ $ npm run build -w @gatepass/web
 
 vite v8.4.2 building client environment for production...
 transforming...
-✓ 227 modules transformed.
+✓ 230 modules transformed.
 rendering chunks...
 computing gzip size...
-dist/index.html                   0.90 kB │ gzip:   0.43 kB
-dist/assets/index-DV4GpvTI.css   71.72 kB │ gzip:  14.57 kB
-dist/assets/index-BAnKf3Qm.js   416.17 kB │ gzip: 122.21 kB
+dist/index.html                   4.49 kB │ gzip:   1.34 kB
+dist/assets/index-B_peGoIb.css   72.19 kB │ gzip:  14.64 kB
+dist/assets/index-frMkt9mv.js   420.48 kB │ gzip: 123.69 kB
 
-✓ built in 281ms
-build-exit=0
+✓ built in 266ms
 ```
 
-Sizes measured on the emitted files (`stat` for raw bytes; Vite's own gzip
-figures are the ones in the block above):
+`index.html` grew from 901 B to 4,495 B because it now carries the real static head: title,
+description, canonical, the Open Graph and Twitter Card tags, and the `WebSite` JSON-LD.
 
 | Artifact | Raw bytes | Raw (kB) | gzip (Vite) | gzip (shell, `gzip -c`) |
 | --- | ---: | ---: | ---: | ---: |
-| `dist/assets/index-BAnKf3Qm.js` | 416172 | 416.17 | 122.21 kB | 121037 B |
-| `dist/assets/index-DV4GpvTI.css` | 71725 | 71.72 | 14.57 kB | 14493 B |
-| `dist/index.html` | 901 | 0.90 | 0.43 kB | 446 B |
-| `dist/hero.png` | 455205 | 455.21 | not reported by Vite | 455050 B |
+| `dist/assets/index-frMkt9mv.js` | 420480 | 420.48 | 123.69 kB | 122529 B |
+| `dist/assets/index-B_peGoIb.css` | 72199 | 72.19 | 14.64 kB | 14561 B |
+| `dist/index.html` | 4495 | 4.49 | 1.34 kB | 1365 B |
+| `dist/og-image.png` | 279010 | 279.01 | not reported by Vite | 277068 B |
+| `dist/hero.png` | 455205 | 455.21 | not reported by Vite | not measured |
 | `dist/fonts/*.woff2` (5 files) | 184540 | 184.54 | not reported by Vite | not measured |
-| `dist/favicon.svg` | 473 | 0.47 | not reported by Vite | not measured |
+| `dist/robots.txt` | 134 | 0.13 | not reported by Vite | 138 B |
+| `dist/sitemap.xml` | 2671 | 2.67 | not reported by Vite | 523 B |
 
-The two gzip columns differ because Vite and `gzip(1)` use different compression
-settings; both are real measurements. The build directory (`apps/web/dist`) is
-gitignored and is regenerated by `npm run deploy`.
+The two gzip columns differ because Vite and `gzip(1)` use different settings; both are real. The
+build directory is gitignored and is regenerated by `npm run deploy`.
 
 ## 5. Deployed Worker health
 
 ```text
 $ curl -s https://gatepass.goutamkumar-sharmq.workers.dev/api/health
-{"ok":true,"db":"ok","ms":1103,"queries":1,"steps":[1103],"colo":"SIN"}
+{"ok":true,"db":"ok","ms":723,"queries":1,"steps":[723],"colo":"SIN"}
 ```
 
-`ms` is the total time for the health handler, `steps` is one entry per probe
-query, and `colo` is the Cloudflare location that served the request. The probe
-ran once (`queries=1`). The 1103 ms is a cold sample: the Neon Free compute had
-gone idle, so the first query paid the wake-up. An earlier warm probe during the
-documentation pass answered in 67 ms; both are real, and the difference is the
-documented suspend behaviour, not a regression. The handler is
-`apps/api/src/routes/health.ts`.
+`ms` is the health handler's own time, `steps` one entry per probe query, `colo` the Cloudflare
+location that served it. 723 ms is a cold sample — the Neon Free compute had suspended, so the first
+query paid the documented wake-up; warm probes in this session answered in 39–67 ms. Both are real,
+and the difference is suspend behaviour, not a regression.
+
+The same deploy printed its schedule, which is the only place wrangler reports it (a `--dry-run`
+does not validate cron syntax at all — `1d26be0`'s sibling experiment proved that with a deliberately
+invalid expression):
+
+```text
+Deployed gatepass triggers (3.07 sec)
+  https://gatepass.goutamkumar-sharmq.workers.dev
+  schedule: 17 3 * * *
+Current Version ID: 758f840d-452a-4b25-b687-c9fb13f1d7a3
+```
 
 ## 6. What each API test file pins
 
@@ -168,9 +170,9 @@ Counts are the per-file numbers printed by Vitest in the run above.
 
 | File | Tests | What it pins |
 | --- | ---: | --- |
-| `tests/unit/authRoutes.test.ts` | 9 | HTTP contract for register/login/become-organizer: 201 with a USER token, 400 envelope with `fields`, a malformed email as 400 `VALIDATION` with `fields.email`, 409 `EMAIL_TAKEN`, 401 `INVALID_CREDENTIALS`, 401 for a missing token, a malformed email at login still answering 401 (not 400), and promotion returning a token with the new role. |
+| `tests/unit/authRoutes.test.ts` | 10 | HTTP contract for register/login/become-organizer: 201 with a USER token, 400 envelope with `fields`, a malformed email as 400 `VALIDATION` with `fields.email`, 409 `EMAIL_TAKEN`, 401 `INVALID_CREDENTIALS`, 401 for a missing token, a malformed email at login still answering 401 (not 400), and promotion returning a token with the new role. |
 | `tests/unit/registration.test.ts` | 23 | Registration rules: USER account + claims-carrying token, stored hash is never the password, exactly-eight-character password accepted, duplicate email refused ignoring case and padding, validation before the repository, malformed addresses refused with 400 `VALIDATION` and a field error without creating an account — and a `+tag`/multi-label address still accepted. |
-| `tests/unit/login.test.ts` | 2 | Right password returns a token whatever the email casing; an unknown email and a wrong password are refused identically. |
+| `tests/unit/login.test.ts` | 3 | Right password returns a token whatever the email casing; an unknown email and a wrong password are refused identically (status, body, headers); and the unknown-email path performs exactly one `verifyPassword` call, which is the timing side channel stated as work rather than as a flaky stopwatch. |
 | `tests/unit/becomeOrganizer.test.ts` | 4 | `USER -> ORGANIZER` promotion, idempotence for an existing organizer, an ADMIN is never demoted, a vanished account is refused. |
 | `tests/unit/tokens.test.ts` | 5 | JWT claims round-trip (id, role, email), 24-hour expiry, and rejection of expired, foreign-secret and tampered tokens. |
 | `tests/unit/password.test.ts` | 14 | Self-describing `pbkdf2$sha256$…` record, the 100 000-iteration workerd ceiling, per-hash salt, empty-password refusal, verification. |
@@ -196,6 +198,7 @@ Counts are the per-file numbers printed by Vitest in the run above.
 | `tests/unit/errorMapping.test.ts` | 4 | Unexpected errors return a generic 500 and never echo the driver message; malformed JSON is 400 `VALIDATION`; oversized body is 413; an internal error carrying a 4xx status still answers 500. |
 | `tests/unit/geoRoutes.test.ts` | 5 | `/api/geo` is public, returns three nulls without visitor headers, reads CF city/region/country, is privately cacheable for 60 s, and never echoes the client IP. |
 | `tests/unit/visitorHeaders.test.ts` | 6 | The Worker's `request.cf` to `cf-ipcity`/`cf-region` forwarding: both, city only, no `cf`, blank fields, never overwrites an existing header, casing-insensitive preservation. |
+| `tests/unit/rateLimitPrune.test.ts` | 3 | The daily prune is one statement over `rate_limit_windows` only — no other table appears after `FROM`/`JOIN`/`INTO`/`UPDATE` — with `window_start <` and the cutoff **bound**, not interpolated, and it returns the deleted row count. |
 
 ## 7. What each web test file pins
 
@@ -226,6 +229,16 @@ Counts are the per-file numbers printed by Vitest in the run above.
 | `src/lib/format.test.ts` | 8 | IST date and 12-hour time, midnight rollover, card eyebrow, short date, month abbreviations, INR grouping and paise, `isStarted`. |
 | `src/lib/popoverPlacement.test.ts` | 6 | Below/above placement, exact fit counting as room, roomier-side choice, tiny window, configured gap. |
 | `src/lib/useFocusTrap.test.tsx` | 5 | First control focused, Tab and Shift+Tab wrap, preferred control, focus returned to the opener. |
+| `src/lib/documentMeta.test.ts` | 7 | The one module that owns the route head: sets title/description/canonical/`og:*`, creates what is missing, and restores the static baseline so no page inherits the previous page's title. |
+| `src/lib/useDocumentMeta.test.tsx` | 4 | The hook's lifecycle: applies on mount, re-applies when the value changes, restores on unmount, and does not fight a re-render. |
+| `src/lib/eventSeo.test.ts` | 11 | The event page's copy and `Event` JSON-LD: the event's own name and city in the title, a description from date/venue/price under 160 characters, a valid ISO `startDate`, a `Place` with India as the country, paise converted to a numeric rupee price (and kept as a decimal when it does not divide by 100), `SoldOut`/`InStock`, availability closed once started, the poster only when the DTO has one, and no `undefined` anywhere in the serialised graph. |
+| `tests/staticHead.test.ts` | 8 | The HTML a non-JS crawler actually receives: a title that names the product and what it sells, a description under 160 characters, an absolute canonical, the complete Open Graph card (type, url, image + dimensions, locale), the large Twitter card repeating the same copy, indexable robots plus theme colour and language, one static `WebSite`/`Organization` graph with no invented fields, and the font preloads/favicon/viewport preserved. |
+| `tests/crawlerAssets.test.ts` | 6 | `robots.txt` allows the public site and disallows only `/bookings` and `/organizer`, points at the absolute sitemap; `sitemap.xml` lists the three public pages plus the nine real event pages, never a session page, dates every entry, and is a well-formed `urlset` in the sitemap namespace. |
+| `tests/ogImage.test.ts` | 3 | The social card is a real PNG at exactly 1200×630, under the 400 kB the head promises, and keeps its generator alongside its copy so the image has a maintainer. |
+| `tests/authMeta.test.tsx` | 3 | Login and register get their own titles and descriptions rather than the site title. |
+| `tests/dashboardMeta.test.tsx` | 3 | The dashboard titles itself with the four cities it can actually serve. |
+| `tests/eventMeta.test.tsx` | 4 | The event page's head is right before the read (a skeleton title), after it (the event's own), and carries exactly one `Event` JSON-LD block. |
+| `tests/noindexMeta.test.tsx` | 3 | `/bookings` and `/organizer` emit `noindex, nofollow` — screens a crawler can never see past the login redirect. |
 
 ## 8. Hard claims and their evidence
 
@@ -252,6 +265,11 @@ Counts are the per-file numbers printed by Vitest in the run above.
 | Registration refuses a malformed email; login does not | `apps/api/tests/unit/registration.test.ts`, `authRoutes.test.ts` | `refuses the malformed email "not-an-email" without creating an account` (six shapes, 400 `VALIDATION`, `fields.email`, `users.rows` empty) and `answers 400 VALIDATION with a field error for a malformed email`. The control `still answers 401 INVALID_CREDENTIALS for a malformed email` keeps login at its single refusal, and `still accepts an address with a plus tag and a multi-label domain` keeps the rule conservative. |
 | A driver error never leaks the connection string | `apps/api/tests/unit/errorMapping.test.ts` | `returns a generic 500 without leaking driver detail`; the thrown error embeds a fake `postgresql://` string and the body must not contain it. |
 | The UI distinguishes loading, empty, error, 403, 404 and 409 | web files in section 7 | `shows exactly six skeleton cards while loading and no spinner`, `shows the empty state and Clear filters returns to an unfiltered URL`, `shows the fixed list error without the driver message, and Retry refetches`, `says you don't manage this event on a 403` (three write paths), `treats a 404 as not found, with no retry`, `explains a booked event and leaves the row in place`, `re-renders a stale 409 inline and keeps the form usable`. |
+
+| The daily prune deletes only rate-limit windows, older than the cutoff, in one bound statement | `apps/api/tests/unit/rateLimitPrune.test.ts` | `deletes from one table in exactly one statement`, `prunes on window_start, with the cutoff bound as a parameter`, `returns the number of rows the statement deleted` — the table-name assertion is a regex over `FROM`/`JOIN`/`INTO`/`UPDATE`, so a second table in that statement fails the spec. |
+| An unknown email does the same password work as a wrong password, and answers identically | `apps/api/tests/unit/login.test.ts`, `authRoutes.test.ts` | `does one real password verification for an unknown email, exactly as for a wrong password` (one `verifyPassword` call, asserted as work rather than milliseconds) and `rejects an unknown email and a wrong password identically` (status, body and headers). The HTTP twin in `authRoutes.test.ts` pins that a malformed address at login is still `401`, never `400`. |
+| A crawler that does not run JavaScript still receives the real head, the sitemap and the card | `apps/web/tests/staticHead.test.ts`, `crawlerAssets.test.ts`, `ogImage.test.ts` | `carries the complete Open Graph card`, `writes a real description under 160 characters`, `lists the three public pages plus the nine real event pages`, `never lists a page that needs a session`, `is a real PNG, exactly 1200 by 630`. These read the built/served files, not a rendered DOM, which is the only claim that means anything to a non-JS crawler. |
+| A route's head does not leak into the next route | `apps/web/src/lib/documentMeta.test.ts`, `useDocumentMeta.test.tsx` | `restores the baseline it started from`, `applies on mount and restores on unmount` — the failure this prevents is a page inheriting the previous page's title and canonical after client-side navigation. |
 
 ### Limits of that evidence
 
@@ -287,25 +305,26 @@ the difference is explained rather than hidden.
 
 | Handoff claim | This run | Verdict |
 | --- | --- | --- |
-| 633 tests: 375 API + 258 web | 367 + 258 = 625 | **stale**: 15 specs added and 23 deleted with the uncalled helper — §2.3 has the arithmetic |
-| 29 API test files, 25 web test files | 28 and 25 | **stale for API**: `tests/unit/tickets.test.ts` was deleted with `assertValidTicketCount` (`dc9bf6e`) |
+| 633 tests: 375 API + 258 web | 372 + 310 = 682 | **stale**: the API count moved −8 (23 deleted, 15 added) and the web count +52 for the SEO pass — §2.3 has the arithmetic |
+| 29 API test files, 25 web test files | 29 and 35 | **stale for web**: ten SEO spec files were added; the API file count is back to 29 because `tickets.test.ts` left and `rateLimitPrune.test.ts` arrived |
 | Both `tsc --noEmit` clean | both exited 0 with no diagnostics | correct |
-| Web JS ~415 kB (122 kB gzip) | 416.17 kB (122.21 kB gzip) | stale by ~1 kB; the current build is 416.17 kB |
-| CSS ~72 kB (14.5 kB gzip) | 71.72 kB (14.57 kB gzip) | consistent with the approximation |
+| Web JS ~415 kB (122 kB gzip) | 420.48 kB (123.69 kB gzip) | stale: the head, the meta module and the SEO copy added ~4 kB |
+| CSS ~72 kB (14.5 kB gzip) | 72.19 kB (14.64 kB gzip) | consistent with the approximation |
 | Fonts 184 kB | 184,540 bytes across five `.woff2` files | correct |
 | Hero art 455 kB | `hero.png` is 455,205 bytes | correct |
 | Nine seeded events in four cities, one sold out | live `/api/events?pageSize=48` returned `meta.total = 9`, cities Jaipur 6 / Mumbai 1 / Bengaluru 1 / New Delhi 1, and `GP-FOUNDERS-TABLE` at `0/120` | correct |
 
 ### 9.2 Discrepancies and defects found
 
-1. **No integration suite and no CI workflow in the repository.** `AGENTS.md`
-   says integration tests are "reserved for CI (see 'Integration tests')", but
-   the file has no such section; `docs/PLAN.md` D6 describes "a thin integration
-   suite on the `test` branch"; `docs/HANDOFF.md` and `decisions/phase-8-spa-rest.md`
-   list the CI integration spec for parallel booking as remaining work. At
-   `cb2481f`, `apps/api/tests/` has only `support/` and `unit/`, and no
-   `.github/workflows` file is tracked. The unit evidence above is real; the
-   claimed automated concurrency test does not exist in this checkout.
+1. **No integration suite — though CI now exists.** Phase 11 committed
+   `.github/workflows/ci.yml`, which runs the two suites, both typechecks, the
+   production build and the documentation link check on every pull request, and
+   `main` is protected behind it (`docs/CI.md`). What it does **not** run is
+   anything that touches a database: `apps/api/tests/` still contains only
+   `support/` and `unit/`, there is no `tests/integration` directory, and the
+   integration job described in D6 is not written. The unit evidence above is
+   real; the automated concurrency test still does not exist in this checkout,
+   and `docs/CI.md` records the secret and the job shape that would close it.
 2. **No coverage command.** D24 says CI "typecheck + lint + unit tests +
    coverage", but no package script produces coverage and no workflow consumes
    it. Not measured in this report.
@@ -319,14 +338,13 @@ the difference is explained rather than hidden.
    on the same files reports 121,037 B / 14,493 B. Both are correct for their
    compressor settings; the report uses Vite's because it comes from the build
    command.
-5. **`AGENTS.md`'s status table is now current.** During the documentation pass
+5. **`AGENTS.md`'s status table is current again.** During the documentation pass
    it still reported Phase 6 as "323 API tests" and Phase 8 as "120 web tests +
-   323 API = 443 total". It has since been updated to 625 tests — 367 API across
-   28 files, 258 web across 25 — with the 15-added / 23-deleted note. The only
-   document still carrying the old figures is `docs/HANDOFF.md` (§9.1), and that
-   is deliberate: it is the record of the state at the 2026-12-13 00:23 handoff,
-   and it now opens with a header saying so and pointing here for the current
-   numbers.
+   323 API = 443 total"; it has since been updated twice and now states 682 tests
+   — 372 API across 29 files, 310 web across 35. The only document still carrying
+   the old figures is `docs/HANDOFF.md` (§9.1), and that is deliberate: it is the
+   record of the state at the 2026-12-13 00:23 handoff, and it opens with a header
+   saying so and pointing here.
 6. **No flaky test was observed in this run.** All 53 files passed once, with no
    retries and no skipped tests. One green run cannot prove the absence of
    flakiness; the only timing-sensitive files are the jsdom component tests that
@@ -335,9 +353,10 @@ the difference is explained rather than hidden.
 
 ### 9.3 Closed by the phase-10 gap closure
 
-The fixes below are in `9fe0c2d..cb2481f`, green in this run, and **deployed**:
-version `289248a1-78c3-45d4-becf-bd1440995611` went live on 2026-12-13 at 01:23 IST. Each claim was then
-re-checked against the deployed Worker, not just the fakes:
+The fixes below are in `9fe0c2d..cb2481f`, green in this run, and **deployed** — first as
+`289248a1-78c3-45d4-becf-bd1440995611` on 2026-12-13 at 01:23 IST, and again as
+`758f840d-452a-4b25-b687-c9fb13f1d7a3` with the phase-11 build, so the live Worker answers the way
+this report says it does. Each claim was re-checked against the deployed Worker, not just the fakes:
 
 ```text
 $ curl -s -X PUT $BASE/api/events/not-a-uuid -H "authorization: Bearer $TOKEN" \
@@ -389,6 +408,19 @@ The stderr lines printed during the API run are expected, not failures: the
 not echoed, and the fail-open tests deliberately reject a counter and log
 `rate limit counter unavailable; allowing request`. Those messages come from the
 code under test, and both files passed.
+
+### 9.4 Closed by the phase-11 hardening pass
+
+| Gap | What closed it | Evidence |
+| --- | --- | --- |
+| `rate_limit_windows` was never pruned | A Cloudflare Cron Trigger (`17 3 * * *`) on the same Worker runs one `DELETE` of windows older than 24 h. GitHub Actions and Neon `pg_cron` were rejected — the first is a second scheduler for one statement, the second only runs while a scale-to-zero compute is awake. | `1d26be0` (red) → `a455178` (green) → `7214e30` (docs, `docs/OPERATIONS.md` §6.5). The live deploy printed `schedule: 17 3 * * *`. The local `scheduled` endpoint was exercised and returned `{"outcome":"ok","noRetry":true}` — on the *failure* branch, because Neon DNS was down on this machine; the success branch is covered by the unit spec and the compiled bundle, and this report says so rather than implying a live prune ran. |
+| An unknown email answered faster than a wrong password | Login now verifies PBKDF2 against a fixed dummy record when the email is unknown, so both failures do the same work and return the identical `401`. | `562ec0a` (red: `expected "vi.fn()" to be called 1 times, but got 0 times`) → `5c9a48d` → `77da6be` (docs). Measured before the change: both paths now ~12.6–13.3 ms of derivation over 15 interleaved samples; the committed spec asserts the call, because a wall-clock assertion in CI is a flake. |
+| CI did not exist, so `main` was a convention rather than a gate | `.github/workflows/ci.yml` runs both suites, both typechecks, the production build and a documentation link check on every pull request; `main` requires those two checks, a PR, no force pushes and no deletion — including for the owner. | `feb6d7a` and `5f43edb`; `docs/CI.md` carries the exact `gh api` payload and the read-back command. The workflow's own run is the check's evidence (§CI run `49106567369` failed only because it caught an agent's in-flight red commit, which is what the check is for). |
+| The app told a crawler nothing | A real static `<head>` (title, description, canonical, Open Graph, Twitter card, `WebSite` JSON-LD), `robots.txt`, a twelve-URL `sitemap.xml`, a 1200×630 social card rendered from the design tokens, and per-route heads plus `Event` JSON-LD at runtime. | Ten red-first pairs from `a717c89` to `8a82b62`, then two refactors (`63f2e90`, `11caf96`). `docs/SEO.md` states the limitation honestly: social crawlers do not execute JavaScript, so an event link unfurls with the site-level card. |
+
+The one gap in this table that is still a gap: the **integration suite**. CI is now a real gate, but
+it is a hermetic gate — nothing in it opens a socket, which is both why it needs no secrets and why
+the parallel-booking claim still rests on the live probes in `decisions/phase-6-bookings.md`.
 
 ## 10. Reproduction
 
