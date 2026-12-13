@@ -27,20 +27,19 @@ export function EventPage() {
     enabled: typeof id === "string" && id.length > 0,
   });
 
-  const event = eventQuery.data;
-
   // The detail page's head is the event's own facts. While the read is in
   // flight there is nothing honest to say yet, so the title is neutral and the
   // JSON-LD is absent; when it lands, the hook replaces both.
+  const data = eventQuery.data;
   useDocumentMeta(
-    event === undefined
+    data === undefined
       ? {
           title: "Event · Gatepass",
           description: "Event details, venue and tickets on Gatepass.",
           path: `/events/${id ?? ""}`,
           type: "website",
         }
-      : eventRouteMeta(event, new Date()),
+      : eventRouteMeta(data, new Date()),
   );
 
   if (eventQuery.isPending) {
@@ -57,6 +56,8 @@ export function EventPage() {
       <EventError onRetry={() => void eventQuery.refetch()} />
     );
   }
+
+  const event = eventQuery.data;
 
   return (
     <section className="page">
