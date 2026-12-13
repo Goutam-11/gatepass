@@ -236,7 +236,7 @@ Counts are the per-file numbers printed by Vitest in the run above.
 | `tests/crawlerAssets.test.ts` | 6 | `robots.txt` allows the public site and disallows only `/bookings` and `/organizer`, points at the absolute sitemap; `sitemap.xml` lists the three public pages plus the nine real event pages, never a session page, dates every entry, and is a well-formed `urlset` in the sitemap namespace. |
 | `tests/ogImage.test.ts` | 3 | The social card is a real PNG at exactly 1200×630, under the 400 kB the head promises, and keeps its generator alongside its copy so the image has a maintainer. |
 | `tests/authMeta.test.tsx` | 3 | Login and register get their own titles and descriptions rather than the site title. |
-| `tests/dashboardMeta.test.tsx` | 3 | The dashboard titles itself with the four cities it can actually serve. |
+| `tests/dashboardMeta.test.tsx` | 3 | The dashboard titles itself as the product (`Find your next night out · Gatepass`), canonicalises the filtered root to the bare origin, and refuses copy that names a city or a catalogue size. |
 | `tests/eventMeta.test.tsx` | 4 | The event page's head is right before the read (a skeleton title), after it (the event's own), and carries exactly one `Event` JSON-LD block. |
 | `tests/noindexMeta.test.tsx` | 3 | `/bookings` and `/organizer` emit `noindex, nofollow` — screens a crawler can never see past the login redirect. |
 
