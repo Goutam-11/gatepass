@@ -15,6 +15,13 @@ import type {
  * while it refreshes, which is the difference between a page view costing two
  * Neon round trips and costing none.
  *
+ * The header is the agreed shape, but the two directives are not additive:
+ * Cloudflare's cache-control reference says `s-maxage` disables
+ * `stale-while-revalidate` (RFC 9111 gives `s-maxage` proxy-revalidate
+ * semantics), and the Worker's own Cache API ignores `stale-while-revalidate`
+ * on `put`/`match` altogether. The 30 s shared TTL is what every path here
+ * enforces; the token stays on the wire as agreed, without extending it.
+ *
  * Everything scoped to the caller, or that changes the catalogue, must not be
  * stored by any cache: one organizer's console is not another's page.
  */
