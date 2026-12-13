@@ -11,7 +11,12 @@ import { FakeUserRepository } from "../support/fakeUsers.js";
 const SECRET = "unit-test-secret-that-is-long-enough";
 const NOW = fixedClock("2026-12-11T12:00:00.000Z");
 
-type HttpResult = { status: number; body: Record<string, unknown> | null };
+type HttpResult = {
+  status: number;
+  body: Record<string, unknown> | null;
+  /** The directive the route chose; `null` when the route sets none. */
+  cacheControl: string | null;
+};
 
 type Call = {
   token?: string;
@@ -51,6 +56,7 @@ async function call(method: string, path: string, options: Call = {}): Promise<H
   return {
     status: response.status,
     body: text.length === 0 ? null : (JSON.parse(text) as Record<string, unknown>),
+    cacheControl: response.headers.get("cache-control"),
   };
 }
 
@@ -688,6 +694,78 @@ describe("POST /api/events/:id/add-seats", () => {
     });
     expect(events.findByIdCalls).toBe(0);
     expect(events.addSeatsCalls).toBe(0);
+  });
+});
+
+/**
+ * The catalogue is public and identical for every reader, so a shared cache may
+ * hold it for half a minute; everything scoped to a caller or that changes the
+ * catalogue must not be stored by any cache. The literal values are pinned here,
+ * not imported from the module, so the wire contract is the test's.
+ */
+describe("Cache-Control on the events routes", () => {
+  const PUBLIC = "public, s-maxage=30, stale-while-revalidate=60";
+  const PRIVATE = "private, no-store";
+
+  it("lets a shared cache hold the three public reads for thirty seconds", async () => {
+    const list = await call("GET", "/api/events");
+    const search = await call("GET", "/api/events/search?q=neon");
+    const one = await call("GET", `/api/events/${eventA.id}`);
+
+    expect([list.status, search.status, one.status]).toEqual([200, 200, 200]);
+    expect([list.cacheControl, search.cacheControl, one.cacheControl]).toEqual([
+      PUBLIC,
+      PUBLIC,
+      PUBLIC,
+    ]);
+  });
+
+  it("keeps the organizer console private and uncacheable", async () => {
+    const result = await call("GET", "/api/events/mine", { token: tokenOrganizerA });
+
+    expect(result.status).toBe(200);
+    expect(result.cacheControl).toBe(PRIVATE);
+  });
+
+  it("keeps every write private and uncacheable", async () => {
+    const create = await call("POST", "/api/events", {
+      token: tokenOrganizerA,
+      body: createBody({ code: "GP-CACHE-ONE" }),
+    });
+    const update = await call("PUT", `/api/events/${eventA.id}`, {
+      token: tokenOrganizerA,
+      body: { name: "Alpha Neon (Cached)" },
+    });
+    const addSeats = await call("POST", `/api/events/${eventA.id}/add-seats`, {
+      token: tokenOrganizerA,
+      body: { seats: 2 },
+    });
+    const remove = await call("DELETE", `/api/events/${eventB.id}`, { token: tokenOrganizerB });
+
+    expect([create.status, update.status, addSeats.status, remove.status]).toEqual([
+      201,
+      200,
+      200,
+      204,
+    ]);
+    expect([create, update, addSeats, remove].map((result) => result.cacheControl)).toEqual([
+      PRIVATE,
+      PRIVATE,
+      PRIVATE,
+      PRIVATE,
+    ]);
+  });
+
+  it("does not mark a refused write as cacheable either", async () => {
+    const refused = await call("PUT", `/api/events/${eventA.id}`, {
+      token: tokenOrganizerB,
+      body: { name: "Hijacked" },
+    });
+
+    // The directive is set before authentication runs, so a 401/403 is covered
+    // by the same rule as the success it never became.
+    expect(refused.status).toBe(403);
+    expect(refused.cacheControl).toBe(PRIVATE);
   });
 });
 
