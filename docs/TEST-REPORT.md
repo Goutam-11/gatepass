@@ -15,7 +15,7 @@ request log, the edge cache, idempotent booking and the one-wait page read).
 | Item | Value |
 | --- | --- |
 | Repository | `/home/goutamsharma/personal-projects/incubyte-assignment/gatepass` |
-| Commit | `6b62370` (`git rev-parse --short HEAD` read before the runs). A documentation-only commit (`093af20`) landed on the branch during the pass; it changes no source, so the code under test is `6b62370` |
+| Commit | `0af324a` (`git rev-parse --short HEAD` read before the runs) |
 | Run window | 2026-12-13T19:32:00+05:30 to 2026-12-13T19:38:00+05:30 |
 | Node | v24.18.0 |
 | npm | 12.2.0 |
@@ -23,7 +23,7 @@ request log, the edge cache, idempotent booking and the one-wait page read).
 | Vite | 8.4.2 |
 | Wrangler | 4.173.1 |
 | Deployed Worker | `https://gatepass.goutamkumar-sharmq.workers.dev` |
-| Deployed Worker version | `8e456fd8-c853-4e97-97e8-5d48083ff9cd`, the deploy of `6b62370` — the request log, the edge cache, idempotent booking and the one-wait page read. The live probes in §5 and §9 were run against this version |
+| Deployed Worker version | `851355ac-979a-474b-98bf-c625cc78f46c` — the above plus `x-gatepass-cache`, which is what lets the edge-cache claim be checked rather than inferred. The live probes in §5 and §9 were run against this version |
 | Working directory for API tests | `apps/api` |
 | Working directory for web tests and build | repo root / `apps/web` |
 
@@ -39,9 +39,9 @@ $ cd apps/api && npx vitest run
  RUN  v5.1.2 /home/goutamsharma/personal-projects/incubyte-assignment/gatepass/apps/api
 
  Test Files  31 passed (31)
-      Tests  427 passed (427)
-   Start at  19:32:37
-   Duration  11.28s (tests 57%, import 35%, transform 5%, worker 2%)
+      Tests  428 passed (428)
+   Start at  20:05:23
+   Duration  6.58s (tests 57%, import 37%, worker 3%, transform 3%)
 ```
 
 The suite config (`apps/api/vitest.config.ts`) includes `tests/**/*.test.ts`, runs in `node`, and
@@ -56,8 +56,8 @@ $ npm test -w @gatepass/web
 
  Test Files  35 passed (35)
       Tests  312 passed (312)
-   Start at  19:32:36
-   Duration  12.20s (environment 45%, tests 39%, setup 9%, import 5%, transform 2%)
+   Start at  20:05:30
+   Duration  10.37s (environment 46%, tests 39%, setup 9%, import 5%, transform 2%)
 ```
 
 The web suite runs in jsdom with `apps/web/tests/setup.ts`, which registers `@testing-library/jest-dom`
@@ -67,11 +67,11 @@ and clears `localStorage` after every test.
 
 | Suite | Files | Tests | Duration | Result |
 | --- | ---: | ---: | ---: | --- |
-| API (`npx vitest run` in `apps/api`) | 31 | 427 | 11.28 s | pass |
-| Web (`npm test -w @gatepass/web`) | 35 | 312 | 12.20 s | pass |
-| **Total** | **66** | **739** | 23.48 s sequential | **pass** |
+| API (`npx vitest run` in `apps/api`) | 31 | 428 | 6.58 s | pass |
+| Web (`npm test -w @gatepass/web`) | 35 | 312 | 10.37 s | pass |
+| **Total** | **66** | **740** | 16.95 s sequential | **pass** |
 
-**739 = 427 API + 312 web across 31 + 35 files.** Three passes produced this figure and each is
+**740 = 428 API + 312 web across 31 + 35 files.** Three passes produced this figure and each is
 checkable:
 
 - **Phase 10 made the API suite smaller** (−8): 15 specs were added for the malformed-id guard and
@@ -342,7 +342,7 @@ the difference is explained rather than hidden.
 
 | Handoff claim | This run | Verdict |
 | --- | --- | --- |
-| 633 tests: 375 API + 258 web | 427 + 312 = 739 | **stale**: the API count moved +52 (phase 11 and phase 12), the web count +54 for the SEO pass — §2.3 has the arithmetic |
+| 633 tests: 375 API + 258 web | 428 + 312 = 740 | **stale**: the API count moved +52 (phase 11 and phase 12), the web count +54 for the SEO pass — §2.3 has the arithmetic |
 | 29 API test files, 25 web test files | 31 and 35 | **stale**: `requestLog.test.ts` and `httpCache.test.ts` arrived in phase 12, and ten SEO spec files in phase 11; the API count is 29 + 2 |
 | Both `tsc --noEmit` clean | both exited 0 with no diagnostics | correct |
 | Web JS ~415 kB (122 kB gzip) | 420.46 kB (123.66 kB gzip) | stale: the head, the meta module and the SEO copy added ~5 kB |
