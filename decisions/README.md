@@ -21,6 +21,7 @@ The point is not a highlight reel. Two of the most useful entries here are a tes
 | 9 | [Design pass](phase-9-design.md) | done |
 | 10 | [Gap closure](phase-10-gap-closure.md) | done |
 | 11 | [Hardening](phase-11-hardening.md) | done |
+| 12 | [Scaling tranche](phase-12-scale-tranche.md) | done |
 | — | [Tooling: Bruno collection](tooling-api-collection.md) | done |
 
 ## Conventions used in these records

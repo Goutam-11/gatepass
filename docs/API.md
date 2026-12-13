@@ -25,6 +25,8 @@ rejected by the browser, `curl` is unaffected.
 | IDs | UUID strings |
 | Authentication | `Authorization: Bearer <jwt>` |
 | Rate limiting | Register 5/min/IP, login 10/min/IP, booking 20/min/user (§4) |
+| Idempotency | Optional `Idempotency-Key` header on `POST /api/events/:id/book` (§9.1) |
+| Caching | The three public event reads are shared-cacheable for 30 s; anything that depends on the caller is not (§2.5) |
 
 A malformed JSON body is answered before routing with `400` and
 `{"error":{"code":"VALIDATION","message":"The request body could not be read."}}`;
@@ -111,12 +113,14 @@ Every list returns `{ "data": [...], "meta": { "page", "pageSize", "total" } }`
 | `page` | 1 | digits, ≥ 1 | Anything else, including `0` and `-4`, means page 1 |
 | `pageSize` | 12 | digits, 1–48 | Unparseable or below 1 → 12; above 48 → 48 |
 
-The service counts first, clamps the requested page to the last page, then fetches
-(`apps/api/src/events/service.ts`, `paginate`; `apps/api/src/bookings/service.ts`,
-`mine`). A page past the end returns the last page rather than `404`; an empty result
-set still reports `page: 1`. `total` and `data` are two statements, so a concurrent
-write can make `total` one request stale — inherent to offset pagination and documented
-in the code.
+The service asks for the total and the requested page at the same time, then clamps
+the answer on arrival (`apps/api/src/events/service.ts`, `paginate`;
+`apps/api/src/bookings/service.ts`, `mine`). A page in range — including an empty
+result set — is answered from that single wait. Only a page past the end costs a
+second read of the last page. A page past the end returns the last page rather than
+`404`; an empty result set still reports `page: 1`. `total` and `data` are still two
+statements, so a concurrent write can make `total` one request stale — inherent to
+offset pagination and documented in the code.
 
 List ordering is total, so rows cannot appear on two pages:
 
@@ -148,6 +152,67 @@ request field, and its value is the reason without the field name repeated.
 Three responses do not use this envelope: `/api/health` has its own
 `{ ok, db, ... }` body (§10.1), `/api/geo` always returns the three location fields
 (§10.2), and `204 No Content` has no body.
+
+### 2.5 Caching and what a client may assume
+
+Three public reads answer with a shared-cache directive and are stored in the
+Worker's own cache (`apps/api/src/lib/httpCache.ts`, `apps/api/src/events/routes.ts`).
+
+| Route | `Cache-Control` |
+| --- | --- |
+| `GET /api/events` | `public, s-maxage=30, stale-while-revalidate=60` |
+| `GET /api/events/search` | `public, s-maxage=30, stale-while-revalidate=60` |
+| `GET /api/events/:id` | `public, s-maxage=30, stale-while-revalidate=60` |
+| `GET /api/events/mine` | `private, no-store` |
+| `POST /api/events`, `PUT`/`DELETE /api/events/:id`, `POST /api/events/:id/add-seats` | `private, no-store` |
+| `GET /api/geo` | `private, max-age=60` (unchanged, §10.2) |
+| `/api/health`, `/api/auth/*`, `/api/bookings/*` | no `Cache-Control` header |
+
+The private directive on `/api/events/mine` and on the event writes is set
+before the auth guard runs, so a `401` or `403` carries it too — not only the
+success that may never happen. The booking and auth routes set no directive at
+all. They are not marked cacheable either, and a conforming shared cache must
+not reuse a response to a request that carried `Authorization` (RFC 9111 §3.5);
+the events router is the one place that says so explicitly.
+
+**The effective TTL is 30 seconds.** `stale-while-revalidate` is on the wire as
+agreed, but the two directives do not compose: `s-maxage` gives the response
+proxy-revalidate semantics under RFC 9111, Cloudflare's cache-control reference
+states that it disables `stale-while-revalidate`, and the Workers Cache API
+ignores the token when it stores a response. The code records this where the
+constants are declared rather than pretending the 60-second window exists. A hit
+is answered from the cache without running the read, so it costs no Neon round
+trip; a miss runs the read and stores the `200`.
+
+The cache key is the normalised URL: scheme and host lower-cased, the default
+port dropped, the fragment dropped, a trailing slash removed, query parameter
+names sorted, and form encoding unified. No parameter is ever dropped, and
+repeated names keep the order their values arrived in, so two different filters
+cannot alias one page. `?pageSize=5&city=Jaipur` and `?city=Jaipur&pageSize=5`
+share an entry; `?city=Jaipur` and `?city=Mumbai` do not.
+
+Two rules follow, and both are observable:
+
+- **A request carrying `Authorization` bypasses the cache entirely.** It is
+  answered uncached and marked `private, no-store`, so a signed-in caller's
+  response cannot become the anonymous page stored under the same URL. The
+  events payload is role-independent today; the rule is written once, ahead of
+  the handler, so it stays true if a public route ever stops being public.
+- **A refused read is not stored.** The handler marks the response private
+  before it produces the page, so a `400` from a bad filter or a `404` from a
+  missing event is `private, no-store` and never enters the cache — the error
+  middleware keeps the header the handler already set.
+
+What a client may assume:
+
+- A public page can be **up to 30 seconds old**. `seatsAvailable` is the part
+  that moves, and a stale count can lose a click, never oversell: the booking
+  statement re-checks `starts_at` and `seats_available` in the same `UPDATE`
+  that takes the seats (§9), and a lost race is `409 EVENT_NOT_BOOKABLE`.
+- There is no `ETag` and no `Last-Modified`, so there is no cheap revalidation:
+  a request is either a cache hit or a full read.
+- A write does not invalidate a cached page. `GET /api/events/mine` is uncached
+  and immediate, but the public list can lag the write by up to 30 seconds.
 
 ## 3. Authentication
 
@@ -232,6 +297,10 @@ count is ≤ the limit.
 | `POST /api/auth/login` | Client IP | 10 | 60 s | `login:<ip>` |
 | `POST /api/events/:id/book` | Authenticated user id | 20 | 60 s | `book:<user-id>` |
 
+Of the three, only the booking budget can be saved: a replay of an
+`Idempotency-Key` is answered before the limiter runs, so retrying a booking is free
+(§9.1). Register and login have no such shortcut.
+
 The IP is `cf-connecting-ip`, then Express's `req.ip`, then the literal `"unknown"`
 (`apps/api/src/lib/rateLimit.ts`, `clientIpOf`). `CF-Connecting-IP` is always present
 in production. The booking budget is keyed on the JWT subject because a shared office
@@ -246,7 +315,10 @@ Ordering, which is what makes the limits predictable:
   **not** charged.
 - Booking is limited **after** authentication and **before** ticket validation. An
   anonymous request spends nobody's budget; an authenticated request with
-  `tickets: 0` spends the caller's budget and then gets `400`.
+  `tickets: 0` spends the caller's budget and then gets `400`. A well-formed
+  `Idempotency-Key` is looked up before the charge: a replay returns the booking the
+  key already made and spends **no** budget, while a malformed key is charged and then
+  refused `400 VALIDATION` (§9.1).
 - Event reads and writes have no rate limit.
 - If the counter query fails, the limiter logs and allows the request (fail-open);
   an unavailable database must not lock everybody out of signing in. A misconfigured
@@ -330,6 +402,10 @@ Sixteen routes across five routers. "Bearer" means the route requires a valid
 | 14 | GET | `/api/bookings/me` | Bearer | any signed-in user | — | 200 |
 | 15 | GET | `/api/health` | public | — | — | 200 or 503 |
 | 16 | GET | `/api/geo` | public | — | — | 200 |
+
+Routes 4, 5 and 7 are the only responses a shared cache may store (§2.5); route 12
+accepts the optional `Idempotency-Key` header (§9.1). Every other route is
+`private, no-store` or carries no cache directive.
 
 Routers are mounted in this order in `apps/api/src/app.ts`: `/api/health`,
 `/api/geo`, `/api/auth`, `/api/events`, `/api/bookings` (the booking router is mounted
@@ -508,6 +584,7 @@ Routes: `apps/api/src/events/routes.ts`. Query parsing and body validation:
 | Auth | Public |
 | Success | `200 OK` |
 | Purpose | The catalogue: every upcoming event, filtered and paginated |
+| Cache-Control | `public, s-maxage=30, stale-while-revalidate=60` (§2.5) |
 
 This is the brief's list endpoint. It is exactly the search endpoint with no required
 filter (D18): `/api/events` and `/api/events/search` share `parseEventQuery` and
@@ -577,6 +654,7 @@ still return this one row; `city=Jaipur&category=concert` returns `GP-NEON-NIGHT
 | --- | --- |
 | Auth | Public |
 | Success | `200 OK` |
+| Cache-Control | `public, s-maxage=30, stale-while-revalidate=60` (§2.5) |
 
 Identical to `GET /api/events` in parameters, response shape, ordering and status
 codes; only the path differs. The brief asked for a search endpoint and D18 makes the
@@ -603,6 +681,7 @@ An invalid filter is `400`, never an ignored parameter:
 | Role | Any signed-in user; the result depends on the role |
 | Query | `page`, `pageSize` only |
 | Success | `200 OK` |
+| Cache-Control | `private, no-store` (§2.5) |
 
 The organizer console. Unlike the public list it includes past and sold-out events and
 does not accept the catalogue filters (they are ignored; only pagination is read —
@@ -658,6 +737,7 @@ An `ORGANIZER`'s rows do **not** contain `organizerEmail` at all — absent, not
 | Auth | Public |
 | Success | `200 OK` |
 | Added by | D32 (beyond the brief) |
+| Cache-Control | `public, s-maxage=30, stale-while-revalidate=60` (§2.5) |
 
 One event by id, including sold-out and already-started events. Unlike the list, this
 read applies no clock and no ownership filter: it is the public catalogue's by-id
@@ -933,7 +1013,22 @@ Routes: `apps/api/src/bookings/routes.ts`. Validation: `validation.ts`. Service:
 Repository: `repository.ts`.
 
 The Neon HTTP adapter has no interactive transactions, so both inventory mutations are
-single statements (D13). The booking statement is:
+single statements (D13). A booking row also carries an optional `idempotency_key`,
+unique per user:
+
+```sql
+-- 20261213134410_add_booking_idempotency_key
+ALTER TABLE "bookings" ADD COLUMN "idempotency_key" TEXT;
+CREATE UNIQUE INDEX "bookings_user_id_idempotency_key_key"
+  ON "bookings"("user_id", "idempotency_key");
+```
+
+The column is nullable and Postgres treats nulls as distinct in a unique index, so a
+keyless booking never collides with another keyless booking and no backfill was
+needed. The key is unique per user, never globally: two customers may pick the same
+opaque string.
+
+The booking statement is:
 
 ```sql
 WITH picked AS (
@@ -944,9 +1039,10 @@ WITH picked AS (
      AND seats_available >= $tickets
   RETURNING id, code, price_paise
 ), taken AS (
-  INSERT INTO bookings (id, event_id, user_id, tickets, total_paise, status, booked_at)
+  INSERT INTO bookings
+         (id, event_id, user_id, tickets, total_paise, status, booked_at, idempotency_key)
   SELECT gen_random_uuid(), picked.id, $userId::uuid, $tickets,
-         picked.price_paise * $tickets, 'confirmed', $now
+         picked.price_paise * $tickets, 'confirmed', $now, $idempotencyKey::text
     FROM picked
   RETURNING id, event_id, user_id, tickets, total_paise, status, booked_at, cancelled_at
 )
@@ -958,7 +1054,10 @@ SELECT taken.id, taken.event_id, picked.code, taken.user_id, taken.tickets,
 The conditional `UPDATE ... WHERE seats_available >= $tickets RETURNING` is the
 oversell guard: two concurrent buyers cannot both see the same seat. Zero rows means
 "not bookable", which becomes one `409`. The price is snapshotted in the same
-statement, so a later price change cannot rewrite a completed purchase.
+statement, so a later price change cannot rewrite a completed purchase. When a key is
+present it rides in the same INSERT, so the unique index refuses a concurrent
+duplicate inside the one statement — and because it is one statement, the loser's
+seat decrement is rolled back with the refused insert.
 
 ### 9.1 `POST /api/events/:id/book`
 
@@ -966,7 +1065,9 @@ statement, so a later price change cannot rewrite a completed purchase.
 | --- | --- |
 | Auth | Bearer |
 | Role | Any signed-in user (USER, ORGANIZER or ADMIN) |
-| Rate limit | 20 per 60 s per user, checked after authentication |
+| Rate limit | 20 per 60 s per user, checked after authentication; a replayed key spends none |
+| Idempotency | Optional `Idempotency-Key` header, 8–255 characters |
+| Cache-Control | none: the route sets no directive, and it is bearer-only (§2.5) |
 | Success | `201 Created` |
 
 Request body:
@@ -1009,20 +1110,92 @@ come from the seeded event):
 The response is the booking itself, not a page and not the event. It deliberately does
 not include a nested `event`; use `GET /api/bookings/me` for that shape.
 
+#### The `Idempotency-Key` header
+
+A client that may retry a booking sends a key with the first attempt. The header is
+optional, and its absence is exactly the behaviour above.
+
+| | |
+| --- | --- |
+| Header | `Idempotency-Key` |
+| Required | No |
+| Rule | 8 to 255 characters — `value.length >= 8 && value.length <= 255` (`apps/api/src/bookings/validation.ts`, `isIdempotencyKey`) |
+| Scope | `(user_id, key)`: one key per caller, not global |
+| Storage | The booking row's nullable `idempotency_key` column, unique per user (§9) |
+
+A malformed key — present, but shorter than 8 or longer than 255 characters — is
+refused rather than ignored, because ignoring it is what would double-book:
+
+```http
+HTTP/2 400
+Content-Type: application/json; charset=utf-8
+
+{"error":{"code":"VALIDATION","message":"The Idempotency-Key header must be 8–255 characters.","fields":{"idempotencyKey":"must be 8–255 characters"}}}
+```
+
+The rule is a length rule, not a character-set rule: any characters are accepted
+within those bounds. The key is judged before the ticket count, so a request carrying
+both a short key and `tickets: 0` answers the key.
+
+**A replay.** A request whose key already has a booking for this caller does not run
+the statement at all. It answers `201` with the booking the key already made, plus one
+header:
+
+```http
+HTTP/2 201
+Idempotent-Replay: true
+Content-Type: application/json; charset=utf-8
+```
+
+The body is the same booking object as the first `201` — same `id`, `eventId`,
+`eventCode`, `tickets`, `totalPaise` and `bookedAt` — with the row's current `status`
+and `cancelledAt`. Anything else would be a second answer to the same request.
+
+Because the row is re-read rather than replayed from a stored response, replaying a
+key whose booking has since been cancelled returns the cancelled booking.
+`Idempotent-Replay` is set only on a replay; a first attempt that created a booking
+looks exactly like the response above without it.
+
+A replay spends **no** booking rate-limit budget. The replay read is mounted ahead of
+the per-user limiter (`apps/api/src/bookings/routes.ts`, `bookGuards`), which is the
+point of the key: a retry must be free as well as safe. A first attempt is charged
+exactly like a keyless booking. A request with a malformed key is charged before it is
+refused, because it was still an attempt.
+
+**The race.** Two retries can both miss the pre-charge read and both run the
+statement. The unique index lets exactly one insert win; the loser gets SQLSTATE
+`23505` (or Prisma `P2002` client-side), is re-read by key, and answers `201` with the
+winner's booking and `Idempotent-Replay: true` — never a `500`. Its seat decrement is
+rolled back with its refused insert, because the decrement and the insert are one
+statement. One booking row exists and the seats moved once. The losing request has
+already spent its own attempt, since its budget was charged before the insert; only a
+replay served by the lookup is free.
+
+The key is scoped to the caller and the key alone, not to the request body or to the
+event id in the path: the replay read happens before the event is looked at, so
+reusing a key on a different event returns the booking that key already made. A client
+that wants a second booking must send a second key.
+
 | Status | Code | Condition |
 | --- | --- | --- |
-| 201 | — | Seats taken and booking written |
+| 201 | — | Seats taken and booking written; or a replay returned the booking its key already made (`Idempotent-Replay: true`, no seats moved, no budget spent) |
+| 400 | `VALIDATION` | The `Idempotency-Key` header is present but shorter than 8 or longer than 255 characters; `fields.idempotencyKey` names the rule. The attempt was charged before the refusal |
 | 400 | `TICKET_INVALID_COUNT` | `tickets` missing, not an integer, or < 1; also a body that is not a JSON object |
 | 400 | `TICKET_LIMIT` | `tickets > 10` |
-| 401 | `NOT_AUTHENTICATED` | No or invalid token; the limiter is downstream, so this spends no budget |
+| 401 | `NOT_AUTHENTICATED` | No or invalid token; the replay lookup and the limiter are downstream, so this spends no budget |
 | 409 | `EVENT_NOT_BOOKABLE` | The CTE matched no row: unknown event, an event id that is not a UUID shape, an event that has already started, a sold-out event, or not enough remaining seats. One code and message (`"This event is not bookable."`) for all of them, so the endpoint cannot be used to probe which ids exist or how full an event is |
-| 429 | `RATE_LIMITED` | The caller's 20 attempts are spent; no database work happens |
+| 429 | `RATE_LIMITED` | The caller's 20 attempts are spent; the booking statement never runs |
 | 500 | `INTERNAL_ERROR` | Unexpected failure |
 
-Check order: auth → rate limit → ticket validation → event id shape → single
-statement. Ticket validation comes first, so a request with both an invalid count and
-a bad event id is `400 TICKET_*`, not `409`. A non-UUID `:id` is turned into
-`EVENT_NOT_BOOKABLE` before it can reach Postgres (`service.ts`, `uuidOr`).
+Check order: auth → idempotency replay → rate limit → idempotency-key shape → ticket
+validation → event id shape → single statement. The replay lookup runs before the
+charge and before any body validation, so a replay is never refused for a ticket count
+it is not going to use. A malformed key falls through the lookup (it cannot be a
+replay), is charged, and is refused before the ticket count. Ticket validation comes
+before the event lookup, so a request with both an invalid count and a bad event id is
+`400 TICKET_*`, not `409`. A non-UUID `:id` is turned into `EVENT_NOT_BOOKABLE` before
+it can reach Postgres (`service.ts`, `uuidOr`) — unless the request was a replay, which
+never reads the id at all.
 
 ### 9.2 `POST /api/bookings/:id/cancel`
 
@@ -1030,6 +1203,7 @@ a bad event id is `400 TICKET_*`, not `409`. A non-UUID `:id` is turned into
 | --- | --- |
 | Auth | Bearer |
 | Role | The booking's owner only — an `ADMIN` has no override |
+| Cache-Control | none: the route sets no directive, and it is bearer-only (§2.5) |
 | Success | `200 OK` |
 
 Cancels a confirmed booking and restores its seats in one statement:
@@ -1103,6 +1277,7 @@ same statement as the status change, so a crash cannot lose seats.
 | Auth | Bearer |
 | Role | Any signed-in user |
 | Query | `page`, `pageSize` |
+| Cache-Control | none: bearer-only, and not reusable by a shared cache (§2.5) |
 | Success | `200 OK` |
 
 The caller's bookings, newest first, each with enough event data to render without a
@@ -1285,6 +1460,7 @@ Properties:
 | `VALIDATION` | 400 | A body or query field fails its rule: missing, blank or malformed email, short password, non-object body, empty update, bad category, unparseable date, inverted range, add-seats out of range | Field-specific, e.g. `"venue is required."`, `"Email is not valid."`, `"No updatable fields were provided."`, `"category must be one of …"`; `fields` names the offender |
 | `VALIDATION` | 400 | The JSON body cannot be parsed | `"The request body could not be read."` |
 | `VALIDATION` | 413 | The body exceeds 256 kB | `"The request body is too large."` |
+| `VALIDATION` | 400 | The `Idempotency-Key` header is present but shorter than 8 or longer than 255 characters | `"The Idempotency-Key header must be 8–255 characters."`; `fields.idempotencyKey: "must be 8–255 characters"` (§9.1) |
 | `TICKET_INVALID_COUNT` | 400 | Booking body is not an object, or `tickets` is not an integer ≥ 1 | `"Tickets must be a whole number of at least 1."`; `fields.tickets: "must be an integer >= 1"` |
 | `TICKET_LIMIT` | 400 | `tickets > 10` | `"You can book at most 10 tickets in one booking."`; `fields.tickets: "must be <= 10"` |
 | `EVENT_CODE_INVALID` | 400 | `code` is not text, or does not match `^[A-Z0-9-]{4,32}$` after trimming/uppercasing | `"Event code must be text."` or `"Event code must be 4 to 32 characters using letters, digits or hyphens."`; `fields.code` |
@@ -1368,15 +1544,19 @@ For any request, apply these in order:
    (auth, event and booking routes are not mounted without a database and signing
    secret).
 3. **Authentication** (Bearer routes): failure → `401 NOT_AUTHENTICATED`.
-4. **Rate limit**: register/login before validation; booking after authentication.
-   Spent → `429 RATE_LIMITED`.
-5. **Role** (`POST /api/events` only): `USER` → `403 FORBIDDEN`.
-6. **Id shape and ownership** (`PUT`, `DELETE`, `add-seats`): a non-UUID `:id` is
+4. **Idempotent replay** (`POST /api/events/:id/book` only): a well-formed
+   `Idempotency-Key` already used by this caller answers `201` with the original
+   booking and `Idempotent-Replay: true`, before the budget is charged (§9.1).
+5. **Rate limit**: register/login before validation; booking after authentication
+   and after the replay lookup. Spent → `429 RATE_LIMITED`.
+6. **Role** (`POST /api/events` only): `USER` → `403 FORBIDDEN`.
+7. **Id shape and ownership** (`PUT`, `DELETE`, `add-seats`): a non-UUID `:id` is
    `404` before any query; missing → `404`; not owner/admin → `403`.
-7. **Validation** → `400` with the specific code or `VALIDATION`.
-8. **Domain conflict** → `404` or `409` (`EVENT_CODE_TAKEN`, `EVENT_HAS_BOOKINGS`,
+8. **Validation** → `400` with the specific code or `VALIDATION`. On booking the
+   `Idempotency-Key` shape is judged before `tickets` (§9.1).
+9. **Domain conflict** → `404` or `409` (`EVENT_CODE_TAKEN`, `EVENT_HAS_BOOKINGS`,
    `EVENT_NOT_BOOKABLE`, `NOT_CANCELLABLE`).
-9. **Unexpected** → `500 INTERNAL_ERROR`.
+10. **Unexpected** → `500 INTERNAL_ERROR`.
 
 The exceptions are the dedicated health (`200`/`503`, own body) and geo (`200`, always)
 endpoints, and `POST /api/auth/register`/`login`, whose limiter runs before validation
@@ -1427,6 +1607,12 @@ README.
 | Book/cancel page assembly, collapsed 409s | `apps/api/src/bookings/service.ts` |
 | Atomic book/cancel SQL | `apps/api/src/bookings/booking.sql.ts` |
 | Booking list query with event include | `apps/api/src/bookings/repository.ts` |
+| `Idempotency-Key` rule, replay guard and the 201 replay | `apps/api/src/bookings/validation.ts`, `apps/api/src/bookings/routes.ts`, `apps/api/src/bookings/service.ts` |
+| Replay read by `(user_id, key)`, and the key inside the booking INSERT | `apps/api/src/bookings/booking.sql.ts` |
+| Idempotency column and unique index | `apps/api/prisma/migrations/20261213134410_add_booking_idempotency_key/migration.sql` |
+| One-wait page read: total and page together, clamp on arrival | `apps/api/src/events/service.ts`, `apps/api/src/bookings/service.ts`, `apps/api/src/lib/pagination.ts` |
+| Public/private cache directives, normalised cache key, cache read and write | `apps/api/src/lib/httpCache.ts`, `apps/api/src/events/routes.ts` |
+| One JSON log line per request, no request data spread into it | `apps/api/src/lib/requestLog.ts` |
 | Fixed-window limiter and 429 response | `apps/api/src/lib/rateLimit.ts`, `apps/api/src/lib/postgresRateLimiter.ts` |
 | Atomic window counter | `apps/api/src/lib/rateLimitCounter.ts` |
 | Health probe | `apps/api/src/routes/health.ts` |

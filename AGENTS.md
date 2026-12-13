@@ -21,8 +21,9 @@ Public repo: `https://github.com/Goutam-11/gatepass` · Deployed API: `https://g
 | 10 Submission package: README, `docs/`, `prompts/`, test report | **done** |
 | 10b Gap closure (`decisions/phase-10-gap-closure.md`): malformed ids, email format, dead code | **done** |
 | 11 Hardening (`decisions/phase-11-hardening.md`): CI gate, cron prune, login timing, SEO | **done** |
+| 12 Scaling tranche (`decisions/phase-12-scale-tranche.md`): request log, edge cache, idempotent booking, one-wait pages | **done** |
 
-**Final state: 682 tests green — 372 API across 29 files, 310 web across 35 files — both `tsc --noEmit` clean, CI green, `main` protected behind it.** The arithmetic for every change in that count is in [`docs/TEST-REPORT.md`](docs/TEST-REPORT.md); the last run, durations and build sizes are there too. This file, [`docs/PLAN.md`](docs/PLAN.md) and `decisions/*` are the engineering record.
+**Final state: 739 tests green — 427 API across 31 files, 312 web across 35 files — both `tsc --noEmit` clean, CI green, `main` protected behind it.** The arithmetic for every change in that count is in [`docs/TEST-REPORT.md`](docs/TEST-REPORT.md); the last run, durations and build sizes are there too. This file, [`docs/PLAN.md`](docs/PLAN.md) and `decisions/*` are the engineering record.
 
 ## Stack
 
@@ -85,7 +86,7 @@ curl "http://127.0.0.1:8788/cdn-cgi/local/scheduled?format=json"
 - **Conventional Commits**, and every AI-assisted commit ends with two blank lines then a trailer naming the tool actually used:
   `Co-authored-by: DeepSeek <noreply@deepseek.com>`
 - **One behaviour per cycle.** If a test reveals the spec is wrong, fix the spec in its own `test:` commit and say so in the message.
-- **Decisions are written, not remembered.** `docs/PLAN.md` holds the decision table (D1–D33) and is the contract; `decisions/*.md` holds the per-phase narrative including what went wrong. Changing a decision means amending the table in the same commit.
+- **Decisions are written, not remembered.** `docs/PLAN.md` holds the decision table (D1–D35) and is the contract; `decisions/*.md` holds the per-phase narrative including what went wrong. Changing a decision means amending the table in the same commit.
 - **Git hygiene.** `git add <explicit paths>`, never `git add -A`. If `.git/index.lock` exists, wait and retry.
 - **Errors.** Domain failures are `DomainError(code, message, status, fields?)` mapped to `{ error: { code, message, fields? } }`. Unexpected errors return a generic 500 — **never** echo `error.message`, drivers embed connection strings.
 
@@ -106,6 +107,21 @@ curl "http://127.0.0.1:8788/cdn-cgi/local/scheduled?format=json"
 ## Rate limiting
 
 Register `5/60 s` per IP, login `10/60 s` per IP, counted in Postgres, fail-open if the counter is unreachable. **Failed registrations are charged before validation**, so the Bruno collection's four register-family requests (register, duplicate, weak password, second organizer) spend 4 of the 5 budget per run; a second run within a minute gets a legitimate `429`, and the IDOR requests then fail as `401` because the second organizer never got a token. Booking is `20/60 s` per verified user, charged per attempt (a refused booking still spends one).
+
+## Observability
+
+One JSON line per request from `apps/api/src/lib/requestLog.ts`: `ts`, `ray` (cf-ray), `method`, `route`
+(pattern, never the path), `status`, `ms`, and when present `code` (the domain code) and `actor`/`role`.
+Writes, refusals and reads slower than 500 ms are always logged; only uneventful 2xx GETs are sampled, so a
+sampled-away line is never the one you needed. Nothing is spread from the request: no body, no token, no
+email — a spec sends all three and asserts their absence. Read it with
+`XDG_CONFIG_HOME="$PWD/.wrangler-home" npx wrangler tail --format pretty`; filter on `code` to count
+refusals.
+
+**Caching.** Public catalogue reads are cached in the Worker for 30 s (`public, s-maxage=30`); per-user
+reads and every mutation are `private, no-store`, and `Authorization` always bypasses the cache. A list seat
+count may therefore lag by up to 30 s — the booking form re-reads and the server enforces the truth. Do not
+"fix" that by caching a write.
 
 ## API collection
 
