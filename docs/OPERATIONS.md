@@ -379,6 +379,46 @@ Neon Free suspends the compute paying a wake. `colo: "SIN"` next to a warm
 `steps` value means Smart Placement is co-locating the Worker with the database;
 a distant colo shows up as hundreds to thousands of milliseconds per step.
 
+## 9a. Reading the logs
+
+Every request leaves one JSON line, written by `apps/api/src/lib/requestLog.ts` and mounted in `app.ts`
+before the body parser (a rejected body is still a request worth seeing):
+
+```json
+{"ts":"2026-12-13T19:41:02.114Z","ray":"8f2c1d4e5b6a7c8d-SIN","method":"POST","route":"/api/events/:id/book","status":409,"ms":78,"code":"EVENT_NOT_BOOKABLE","actor":"0b6f…","role":"USER"}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `ray` | Cloudflare's `cf-ray`. Quote it to a user and it matches the dashboard and `wrangler tail` |
+| `route` | The **pattern**, never the path, so fifty thousand event ids do not fragment a query |
+| `code` | The domain code the response carried (`EVENT_NOT_BOOKABLE`, `RATE_LIMITED`, …) — absent on success |
+| `actor`, `role` | The verified user's id and role. Never the email, never a token |
+| `ms` | Wall time of the request |
+
+**What is always logged:** every write, every response with a status ≥ 400, and any read slower than
+500 ms. **What is sampled:** only uneventful 2xx GETs (default: all of them; the sampler exists so a busy
+deployment can set a rate without ever hiding a refusal). Nothing is spread from the request, so a body, a
+password or an `Authorization` header cannot reach a line — a spec sends all three and asserts their
+absence.
+
+Read it live:
+
+```bash
+XDG_CONFIG_HOME="$PWD/.wrangler-home" npx wrangler tail --format pretty
+# count refusals by code over a window
+XDG_CONFIG_HOME="$PWD/.wrangler-home" npx wrangler tail --format json \
+  | jq -r 'select(.logs[0].message | startswith("{")) | .logs[0].message | fromjson | .code // "ok"' \
+  | sort | uniq -c
+```
+
+The queries worth having: refusals by `code` (how many people hit a sold-out event?), 5xx by `route`,
+p99 by `route` from `ms`, and `actor` counts for the rate limiter's behaviour.
+
+**What this does not do yet:** nothing watches these lines. There is no alert on a 5xx spike or a crawl
+failure, and no Logpush sink beyond Workers Logs — `decisions/phase-12-scale-tranche.md` lists both as
+next steps rather than pretending the log is monitoring.
+
 ## 10. Demo data and the seed
 
 ### 10.1 Commands

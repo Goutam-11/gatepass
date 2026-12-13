@@ -291,6 +291,15 @@ Browser ── HTTPS ──> Cloudflare Worker "gatepass"        (one origin, D2
   not run JavaScript; the per-route head and `Event` JSON-LD are applied at runtime for the crawlers that
   do. `robots.txt` and a twelve-URL `sitemap.xml` are static assets beside the SPA
   ([`docs/SEO.md`](docs/SEO.md)).
+- **Every request leaves one line.** A JSON log with `cf-ray` as the correlation id, the route *pattern*
+  and — when there is one — the domain code and the actor's id and role. Writes, refusals and slow reads
+  are always logged; only uneventful 2xx GETs are sampled, and the field list is fixed so a body or a
+  token cannot land in it. That is what makes a 409 countable instead of silent
+  ([`docs/OPERATIONS.md`](docs/OPERATIONS.md#9a-reading-the-logs)).
+- **The catalogue is cached, the money is not.** Public reads answer `public, s-maxage=30` and are served
+  from the Worker's own cache on a hit; per-user reads and every write answer `private, no-store`, and a
+  request carrying `Authorization` bypasses the cache entirely. A list seat count may be 30 s old; a
+  booking never is.
 - **The visual contract is a file.** [`DESIGN.md`](DESIGN.md) is the direction ("box office"),
   the palette, and the rules; `apps/web/src/styles.css` is its only implementation; the approved
   prototype is `opendesign/mockups/box-office/`.
@@ -376,9 +385,9 @@ and 103 commit messages carry an explicit `(red)` marker.
 
 | Suite | Tests | Files | Proves |
 | --- | --- | --- | --- |
-| API (`apps/api/tests/unit`) | 372 | 29 | auth, rate limits, ownership/IDOR, the booking CTE, cancellation, filters, pagination, error mapping |
-| Web (`apps/web/src/**/*.test.tsx`, `apps/web/tests`) | 310 | 35 | every screen state, URL-synced filters, dialog behaviour, the calendar, the console, a11y roles |
-| **Total** | **682** | **64** | both `tsc --noEmit` clean; build 420.48 kB JS (123.69 kB gzip) + 72.19 kB CSS (14.64 kB gzip) |
+| API (`apps/api/tests/unit`) | 427 | 31 | auth, rate limits, ownership/IDOR, the booking CTE, cancellation, filters, pagination, error mapping |
+| Web (`apps/web/src/**/*.test.tsx`, `apps/web/tests`) | 312 | 35 | every screen state, URL-synced filters, dialog behaviour, the calendar, the console, a11y roles |
+| **Total** | **739** | **66** | both `tsc --noEmit` clean; build 420.48 kB JS (123.69 kB gzip) + 72.19 kB CSS (14.64 kB gzip) |
 
 The arithmetic, because a changing count should always be explainable: the API suite went
 375 → 367 in the gap closure (fifteen specs added, twenty-three deleted with the unreachable helper)
@@ -551,6 +560,7 @@ outcome.
 | [`decisions/phase-0-foundation.md`](decisions/phase-0-foundation.md) … [`phase-9-design.md`](decisions/phase-9-design.md) | What each phase planned, built, broke and decided — including the bugs, the wrong guesses and the reversals |
 | [`decisions/phase-10-gap-closure.md`](decisions/phase-10-gap-closure.md) | The three defects the documentation pass found, closed red-first, with the arithmetic behind the smaller API suite |
 | [`decisions/phase-11-hardening.md`](decisions/phase-11-hardening.md) | CI and branch protection, the daily cron prune, equalised login timing, and the SEO pass — with the platform facts that ruled other options out |
+| [`decisions/phase-12-scale-tranche.md`](decisions/phase-12-scale-tranche.md) | The request log, the edge cache, idempotent booking and one-wait pages — and the two findings that cost real debugging |
 | [`decisions/tooling-api-collection.md`](decisions/tooling-api-collection.md) | The Bruno collection's shape and the register-budget consequence |
 | [`prompts/`](prompts/) | Every raw AI session export, unedited, plus [`prompts/README.md`](prompts/README.md) mapping each session to what it produced |
 
