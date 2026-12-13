@@ -102,15 +102,20 @@ beforeEach(() => {
 });
 
 describe("dashboard — the catalogue's head", () => {
-  it("titles the root with the four cities the catalogue actually covers", () => {
+  it("titles the root with what the product does, not which cities it has", () => {
     renderDashboard();
 
-    expect(document.title).toBe(
-      "Events in Jaipur, Mumbai, Bengaluru and New Delhi · Gatepass",
-    );
-    expect(meta('meta[name="description"]')).toContain("nine upcoming events");
+    expect(document.title).toBe("Find your next night out · Gatepass");
     expect(meta('meta[name="description"]')).toContain("INR");
     expect(meta('meta[name="description"]')!.length).toBeLessThan(160);
+
+    // The catalogue decides its own cities at runtime; the page's copy must not
+    // bake one in, or it lies as soon as the next event is published elsewhere.
+    const copy = [document.title, meta('meta[name="description"]') ?? ""];
+    for (const line of copy) {
+      expect(line).not.toMatch(/Jaipur|Mumbai|Bengaluru|New Delhi/i);
+      expect(line).not.toMatch(/\b(nine|six|twelve)\b/i);
+    }
   });
 
   it("canonicalises the filtered root to the bare origin, not a dev server", () => {
