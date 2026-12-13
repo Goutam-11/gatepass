@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /bookings
+Disallow: /organizer
+
+Sitemap: https://gatepass.goutamkumar-sharmq.workers.dev/sitemap.xml
