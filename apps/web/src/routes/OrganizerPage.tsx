@@ -1,4 +1,5 @@
 import { useAuth } from "../auth/AuthContext";
+import { useDocumentMeta } from "../lib/useDocumentMeta";
 import { BecomeOrganizer } from "../features/organizer/BecomeOrganizer";
 import { OrganizerConsole } from "../features/organizer/OrganizerConsole";
 import { canPublish } from "../features/organizer/roles";
@@ -10,6 +11,15 @@ import { canPublish } from "../features/organizer/roles";
  */
 export function OrganizerPage() {
   const { session } = useAuth();
+
+  // Session-only screen: never indexed, and never left noindex behind.
+  useDocumentMeta({
+    title: "Organizer console · Gatepass",
+    description:
+      "Publish events, edit details, add seats and see what is on sale.",
+    path: "/organizer",
+    noindex: true,
+  });
 
   if (session === null) {
     return null;
