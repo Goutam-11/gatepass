@@ -444,6 +444,19 @@ like an unknown one: applying registration's format check here would give the en
 a second, distinguishable failure mode for the same question, and would tell a caller
 which strings are accounts.
 
+An unknown email and a wrong password do the same work. `login()` always runs one
+PBKDF2-HMAC-SHA256 verification: against the account's stored record when the email is
+known, and against a fixed dummy record (`DUMMY_PASSWORD_HASH` in
+`apps/api/src/lib/password.ts` — a real `pbkdf2$sha256$100000$…` record whose random
+plaintext was discarded when it was generated) when it is not. Both paths then throw
+the same `401 INVALID_CREDENTIALS` with the same message, envelope and headers, so
+neither the bytes nor the work left undone distinguishes them. Timing is **equalised,
+not proven constant**: the dummy removes the PBKDF2-shaped difference, not every timing
+source — the database lookup, request parsing and scheduler noise remain — and the
+`10/min/IP` budget above bounds how many samples an attacker can take. The spec asserts
+the work (exactly one `verifyPassword` call on each failure path) rather than elapsed
+milliseconds, which would flake in CI.
+
 ### 7.3 `POST /api/auth/become-organizer`
 
 | | |
