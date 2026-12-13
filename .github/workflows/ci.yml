@@ -1,0 +1,84 @@
+# CI for Gatepass.
+#
+# The gate is deliberately the same commands a reviewer runs by hand in
+# README's quick start, because a pipeline that needs its own definition of
+# "works" is a second product. Nothing here needs a secret: both suites run
+# against faked repositories and a stubbed `fetch` (see docs/TESTING.md), so a
+# pull request from a fork gets the full check without holding any credential.
+#
+# The database side — the parallel-booking race, the RESTRICT refusal, the
+# rate-limit windows — is NOT covered by this workflow, because no integration
+# suite is committed yet. docs/CI.md records that gap, the secret it needs, and
+# the job that would close it rather than pretending the green tick proves
+# everything.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# One run per ref: a second push to a PR cancels the first rather than queueing
+# two twelve-second suites behind each other.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      # `npm ci` runs the repository's `postinstall` (prisma generate), which
+      # needs no database: the Prisma 7 schema carries no URL and the runtime
+      # connection comes from the driver adapter.
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck the API
+        run: npx tsc -p apps/api/tsconfig.json --noEmit
+
+      - name: Typecheck the web app
+        run: npx tsc -p apps/web/tsconfig.json --noEmit
+
+      - name: API tests
+        run: npm test -w @gatepass/api
+
+      - name: Web tests
+        run: npm test -w @gatepass/web
+
+      # The build is part of the gate because `npm run deploy` depends on it:
+      # a PR that typechecks and tests but cannot produce dist/ would fail at
+      # deploy time, on main, after the merge.
+      - name: Build the SPA
+        run: npm run build -w @gatepass/web
+
+  docs:
+    name: docs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      # No install: the checker is a single file that imports only `node:*` and
+      # shells out to git. It verifies that every relative link and image in
+      # every tracked Markdown file resolves, anchors included.
+      - name: Check documentation links
+        run: node scripts/check-docs-links.mjs
