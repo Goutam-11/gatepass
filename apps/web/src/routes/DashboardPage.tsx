@@ -46,9 +46,9 @@ export function DashboardPage() {
   // `/` is the sitemap's front door. The filters live in the query string and
   // never in the canonical: one catalogue, one indexable URL.
   useDocumentMeta({
-    title: "Events in Jaipur, Mumbai, Bengaluru and New Delhi · Gatepass",
+    title: "Find your next night out · Gatepass",
     description:
-      "Browse nine upcoming events in four cities — concerts, conferences, sport, theatre and food. Prices in INR, seats held instantly, free cancellation.",
+      "Browse upcoming concerts, conferences, sport, theatre and food events. Filter by city, date and price — prices in INR, seats held instantly, free cancellation.",
     path: "/",
     type: "website",
   });
