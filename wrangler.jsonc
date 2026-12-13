@@ -23,6 +23,15 @@
   "observability": {
     "enabled": true
   },
+  // Daily housekeeping on the same Worker: the `scheduled` handler deletes
+  // `rate_limit_windows` rows older than 24 hours (one DELETE, see
+  // apps/api/src/worker.ts). 03:17 UTC, off the hour on purpose — Cloudflare
+  // runs crons on a shared scheduler and the top of the hour is its busiest
+  // minute. Cron Triggers are on every plan: 5 per account on Free, 1,000 on
+  // Paid (developers.cloudflare.com/workers/platform/limits/).
+  "triggers": {
+    "crons": ["17 3 * * *"]
+  },
   // Native Rate Limiting bindings. The period must be 10 or 60 seconds, and the
   // limit is requests per period per key; the Worker keys them by client IP.
   "ratelimits": [
