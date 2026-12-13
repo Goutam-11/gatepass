@@ -22,7 +22,7 @@ for d in "$SRC"/*/; do
 done
 ```
 
-The export covers the **37** session directories that existed when it was taken on 2026-12-13: every session that built the product, the four subagent sessions the documentation pass opened (`api-docs`, `arch-docs`, `test-docs`, `prompts-export`, all parented by `session-aeb99c6f…`), and the documentation session itself and the gap-closure subagent it opened. A live session keeps appending, so `session-aeb99c6f…` was exported last, after the other files; that makes it a snapshot of a session that was still running, and its tail therefore stops a few commits short of `HEAD` — by construction, no export of a live session can contain the commit that writes it.
+The export covers the **40** session directories that existed when it was taken on 2026-12-13: every session that built the product, the four subagent sessions the documentation pass opened (`api-docs`, `arch-docs`, `test-docs`, `prompts-export`, all parented by `session-aeb99c6f…`), and the documentation session itself and the subagents the two later passes opened (gap closure, and the hardening pass's three: login timing, the cron prune, the SEO work). A live session keeps appending, so `session-aeb99c6f…` was exported last, after the other files; that makes it a snapshot of a session that was still running, and its tail therefore stops a few commits short of `HEAD` — by construction, no export of a live session can contain the commit that writes it.
 
 ## Redactions
 
@@ -41,10 +41,10 @@ Scan coverage, so the absence of other redactions is explicit:
 
 ## Integrity
 
-**37 files · 30,173 lines · 98,102,952 bytes (98.1 MB / 93.6 MiB).** Every line of every file parses independently as JSON (`jq -c .` / `json.loads`), with no blank or truncated lines:
+**40 files · 32,825 lines · 105,376,559 bytes (105.4 MB / 100.5 MiB).** Every line of every file parses independently as JSON (`jq -c .` / `json.loads`), with no blank or truncated lines:
 
 ```
-files=37 lines=30173 bytes=98102952 bad=0
+files=40 lines=32825 bytes=105376559 bad=0
 ```
 
 | Session file | Lines | Bytes |
@@ -85,8 +85,11 @@ files=37 lines=30173 bytes=98102952 bad=0
 | `cf7614b7-47e8-46f7-9aa6-4522e5c176b7.jsonl` | 296 | 1,382,762 |
 | `dbebae36-0002-42be-aeba-115c9b5cdf79.jsonl` | 487 | 1,806,175 |
 | `813e6547-48f4-4d68-ab59-352689ea1f92.jsonl` | 1,016 | 2,826,460 |
-| `session-aeb99c6f-58c8-4a19-9e97-2d9cf1218901.jsonl` | 468 | 1,450,866 |
-| **total (37 files)** | **30,173** | **98,102,952** |
+| `1b1ce90e-536d-405a-851e-29f7497c4f6a.jsonl` | 281 | 900,730 |
+| `3ac4c741-24cf-41a0-b8f3-655755892fa5.jsonl` | 589 | 1,230,131 |
+| `edc2ac56-7432-4c9c-88ab-4fe8a01e7cf0.jsonl` | 688 | 2,172,125 |
+| `session-aeb99c6f-58c8-4a19-9e97-2d9cf1218901.jsonl` | 1,562 | 4,421,487 |
+| **total (40 files)** | **32,825** | **105,376,559** |
 
 ## What each session produced
 
@@ -130,13 +133,16 @@ Every session ran in `cwd=/home/goutamsharma/personal-projects/incubyte-assignme
 | `cf7614b7-47e8-46f7-9aa6-4522e5c176b7.jsonl` | 2026-12-13 00:29 – 00:38 | subagent → aeb99c6f | **Submission — `docs/TEST-REPORT.md`, `docs/TESTING.md`, `docs/OPERATIONS.md`** — Ran both suites, both `tsc --noEmit` checks, the production build, the health probe and the DB probe; recorded the real totals (633 = 375 + 258, 54 files) and then stated what those tests do **not** prove — no committed integration suite, no CI workflow, the literal 20-attempt booking budget untested. | 0 |
 | `dbebae36-0002-42be-aeba-115c9b5cdf79.jsonl` | 2026-12-13 00:29 – 00:40 | subagent → aeb99c6f | **Submission — this folder** — Decompressed every session with `zstdcat`, verified each line parses as JSON, diffed the exports against their sources, found and redacted exactly one live Neon password, and wrote the mapping in this file. | 0 |
 | `813e6547-48f4-4d68-ab59-352689ea1f92.jsonl` | 2026-12-13 00:57 – 01:13 | subagent → aeb99c6f | **Phase 10b — gap closure** — Closed three defects the documentation pass found, test-first: a malformed id is now a `404 NOT_FOUND` on `PUT`/`DELETE`/`add-seats` (refused before the store, asserted by a call counter), registration refuses a malformed email with `400 VALIDATION` before it hashes anything, and the two unreachable error codes went with the ticket-count helper nothing called. Amended D32, wrote `decisions/phase-10-gap-closure.md`, then updated the four technical documents the change made false. | 9 |
-| `session-aeb99c6f-58c8-4a19-9e97-2d9cf1218901.jsonl` | 2026-12-13 00:26 – 00:56 | root | **Submission — documentation lead session** — Read `docs/HANDOFF.md`, fanned four agents across disjoint files, wrote the README, corrected `AGENTS.md`, and committed the package per artifact. Its own export is the last file written, so it stops a few commits short of `HEAD`. | 6 |
+| `1b1ce90e-536d-405a-851e-29f7497c4f6a.jsonl` | 2026-12-13 17:22 – 17:29 | subagent → aeb99c6f | **Phase 11 — equalised login timing** — A dummy PBKDF2 record so an unknown email costs the same work as a wrong password, pinned as one `verifyPassword` call rather than as a stopwatch reading. `562ec0a` → `5c9a48d` → `77da6be`. | 3 |
+| `3ac4c741-24cf-41a0-b8f3-655755892fa5.jsonl` | 2026-12-13 17:22 – 17:39 | subagent → aeb99c6f | **Phase 11 — the daily rate-limit prune** — One `DELETE` over `rate_limit_windows` from a `scheduled()` handler on a Cron Trigger, after proving that Neon `pg_cron` misses runs on a suspended compute and that `wrangler --dry-run` does not validate cron syntax at all. `1d26be0` → `a455178` → `7214e30`. | 3 |
+| `edc2ac56-7432-4c9c-88ab-4fe8a01e7cf0.jsonl` | 2026-12-13 17:23 – 17:41 | subagent → aeb99c6f | **Phase 11 — the SEO pass** — A real static head for the crawlers that do not run JavaScript, `robots.txt`, a twelve-URL sitemap, a 1200×630 card rendered from the design tokens, per-route heads and `Event` JSON-LD for the ones that do. Twenty-one commits, half of them red. | 21 |
+| `session-aeb99c6f-58c8-4a19-9e97-2d9cf1218901.jsonl` | 2026-12-13 00:26 – 18:05 | root | **Submission — documentation lead session** — Read `docs/HANDOFF.md`, fanned four agents across disjoint files, wrote the README, corrected `AGENTS.md`, and committed the package per artifact. Its own export is the last file written, so it stops a few commits short of `HEAD`. | 6 |
 
 Window = first and last event timestamp in the file (IST). `subagent → xxxxxxxx` names the parent session by its first eight characters.
 
 ## Commit attribution
 
-Shas recovered per session (from the `[main <sha>]` output of that session's commits and from the `git commit -m/-F` messages it ran). Sorted lexicographically; the lists are disjoint and cover the build's 381 commits, the documentation session's fourteen, and the gap-closure session's nine.
+Shas recovered per session (from the `[main <sha>]` output of that session's commits and from the `git commit -m/-F` messages it ran). Sorted lexicographically; the lists are disjoint and cover the build's 381 commits, the documentation session's eighteen, and the subagent sessions' thirty-six.
 
 - `session-e32d9610-5419-47cc-ba63-5576bb649c47.jsonl` (32) — `0ac6ed1`, `0b48a2b`, `18783f2`, `1c294d6`, `2b8e493`, `32748bc`, `3c9a0d6`, `3e39dc6`, `40b5647`, `4c27c4b`, `4fad4e1`, `568c2ca`, `6ec0281`, `70e88c2`, `7200ea7`, `83b7751`, `927aaa6`, `9e87f57`, `a2b2550`, `b159ad2`, `b479c45`, `b51c03f`, `c145944`, `c41181b`, `c522866`, `c69d072`, `d800d3b`, `d8d1879`, `e81d2ab`, `e903bb6`, `ea3f473`, `f4227fe`
 - `14fc612e-3111-43d3-841f-5b27163102e9.jsonl` (0) — session content reviewed; no commits attributable from this file.
@@ -169,7 +175,10 @@ Shas recovered per session (from the `[main <sha>]` output of that session's com
 - `d5c253c2-c888-42be-b2fe-a800b106167a.jsonl` (20) — `2136ba2`, `35234c0`, `3ebe9d1`, `3f855c0`, `497ecb6`, `582bee1`, `5ffd76d`, `70c2874`, `7868b84`, `7ebf048`, `84a0f99`, `8da79be`, `9437dc4`, `a1e9299`, `a2ca891`, `ab70355`, `be77ec1`, `ea5ab3c`, `ee4c091`, `ff03300`
 - `54ecda0f-cf71-4fc7-9e62-dc38687de76d.jsonl` (12) — `0a10b78`, `159ed4c`, `3389cfa`, `3475aee`, `56982e1`, `5fa6b32`, `7295edb`, `8a603e8`, `91963ad`, `abd2934`, `ae7650f`, `cea7488`
 - `5774e605-6425-4ece-84b0-b5f108754f42.jsonl` (7) — `03c1182`, `0932653`, `20fc9d1`, `4ea687b`, `85f0981`, `cae76e2`, `e192aed`
-- `session-aeb99c6f-58c8-4a19-9e97-2d9cf1218901.jsonl` (14) — `069e14a`, `23dc490`, `2e535b4`, `416d105`, `5128f45`, `75a0c61`, `7aaa312`, `8aa34f7`, `97eb86a`, `a675506`, `bfa395a`, `c82b97d`, `d864861`, `dae3374`. The commits that touch `prompts/` are written by this session, so they cannot all cite themselves; the fourteen above are every commit it made before this refresh.
+- `session-aeb99c6f-58c8-4a19-9e97-2d9cf1218901.jsonl` (18) — `069e14a`, `23dc490`, `2e535b4`, `416d105`, `5128f45`, `5f43edb`, `75a0c61`, `7aaa312`, `8aa34f7`, `97eb86a`, `a675506`, `bfa395a`, `c14537e`, `c82b97d`, `d864861`, `dae3374`, `efd397a`, `feb6d7a`. Every commit after `04ea870` that is not claimed by a subagent below (CI, the phase-10/11 records, the README, `AGENTS.md`, `prompts/`), up to the refresh of this export; the commit that writes this file cannot cite itself.
+- `1b1ce90e-536d-405a-851e-29f7497c4f6a.jsonl` (3) — `562ec0a`, `5c9a48d`, `77da6be`
+- `3ac4c741-24cf-41a0-b8f3-655755892fa5.jsonl` (3) — `1d26be0`, `a455178`, `7214e30`
+- `edc2ac56-7432-4c9c-88ab-4fe8a01e7cf0.jsonl` (21) — `03ee9aa`, `09d4aad`, `0a30d8d`, `11caf96`, `20b69a4`, `2ec4498`, `3c4fdbd`, `63f2e90`, `6991cf8`, `751d8fd`, `7a8dd54`, `89a68a8`, `8a82b62`, `a717c89`, `ad8f013`, `b3d3ae3`, `b5fa08c`, `d1485aa`, `e98d6d4`, `fe40200`, `65e80e4`
 - `813e6547-48f4-4d68-ab59-352689ea1f92.jsonl` (9) — `2ed2425`, `619c5a2`, `7e09de3`, `9fe0c2d`, `a061c83`, `b3d7bfb`, `cb2481f`, `dc9bf6e`, `f92d098`
 - `bac6937e-fa3a-43b2-b759-b3221390f94a.jsonl` (0) — session content reviewed; no commits attributable from this file (documentation subagent: files only).
 - `5d818fcc-aa37-4ed3-8ac4-4704c5ac2f93.jsonl` (0) — session content reviewed; no commits attributable from this file (documentation subagent: files only).
