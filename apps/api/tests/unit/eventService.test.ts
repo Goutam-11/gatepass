@@ -507,6 +507,67 @@ describe("pagination", () => {
     expect(codes(beyond)).toEqual(["GP-FIVE"]);
   });
 
+  it("reads the total and the requested page at the same time", async () => {
+    const { service, events } = catalogue();
+    const order: string[] = [];
+    const realCount = events.count.bind(events);
+    const realPage = events.page.bind(events);
+    let countSettled = false;
+
+    events.count = async (query) => {
+      const total = await realCount(query);
+      countSettled = true;
+      return total;
+    };
+    events.page = async (query, window) => {
+      // The page is requested while the count is still in flight; sequential
+      // code would only ask after the count had come back.
+      order.push(countSettled ? "page-after-count" : "page-with-count");
+      return realPage(query, window);
+    };
+
+    await service.search({ page: "1", pageSize: "2" });
+
+    expect(order).toEqual(["page-with-count"]);
+  });
+
+  it("asks for the page once more only when it was past the end", async () => {
+    const { service, events } = catalogue();
+    const skips: number[] = [];
+    const realPage = events.page.bind(events);
+
+    events.page = async (query, window) => {
+      skips.push(window.skip);
+      return realPage(query, window);
+    };
+
+    const first = await service.search({ page: "1", pageSize: "2" });
+    expect(first.data).toHaveLength(2);
+    expect(skips).toEqual([0]);
+
+    const beyond = await service.search({ page: "99", pageSize: "2" });
+    expect(beyond.meta.page).toBe(3);
+    expect(skips.slice(1)).toEqual([196, 4]);
+  });
+
+  it("does not ask again when the catalogue is empty", async () => {
+    const events = new FakeEventRepository();
+    const service = createEventService({ events, clock: NOW });
+    const calls: number[] = [];
+    const realPage = events.page.bind(events);
+
+    events.page = async (query, window) => {
+      calls.push(window.skip);
+      return realPage(query, window);
+    };
+
+    const page = await service.search({ page: "3", pageSize: "12" });
+
+    expect(page.meta).toEqual({ page: 1, pageSize: 12, total: 0 });
+    expect(page.data).toEqual([]);
+    expect(calls).toEqual([24]);
+  });
+
   it("clamps pageSize above the ceiling instead of refusing it", async () => {
     const { service } = catalogue();
 
