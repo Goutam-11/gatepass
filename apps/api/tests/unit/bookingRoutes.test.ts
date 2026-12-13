@@ -352,7 +352,9 @@ describe("GET /api/bookings/me", () => {
 
     expect(result.status).toBe(200);
     expect(result.body).toMatchObject({ meta: { page: 1, pageSize: 24 } });
-    expect(bookings.mineCalls[0]).toMatchObject({ skip: 0, take: 24 });
+    // The requested window goes out first now, and the clamped one only when it
+    // came back empty; what must not change is the page the caller receives.
+    expect(bookings.mineCalls.at(-1)).toMatchObject({ skip: 0, take: 24 });
   });
 
   it("answers 401 without a token", async () => {
