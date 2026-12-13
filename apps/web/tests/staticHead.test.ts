@@ -36,6 +36,24 @@ describe("index.html — the head a crawler actually receives", () => {
     expect(description!).toMatch(/INR|₹/);
   });
 
+  // The head is the product's shopfront, not this week's catalogue. A title
+  // that names the seeded cities is wrong the moment the seed changes, and a
+  // count ("nine events") is wrong the moment somebody publishes one.
+  it("describes the product, never a city or a catalogue size", () => {
+    const copy = [
+      title(),
+      meta('meta[name="description"]') ?? "",
+      meta('meta[property="og:image:alt"]') ?? "",
+      meta('meta[name="twitter:image:alt"]') ?? "",
+    ];
+
+    for (const line of copy) {
+      expect(line).not.toMatch(/Jaipur|Mumbai|Bengaluru|New Delhi/i);
+      expect(line).not.toMatch(/\b(nine|six|twelve)\b/i);
+    }
+    expect(meta('meta[property="og:image:alt"]')).toBeTruthy();
+  });
+
   it("points the canonical at the deployed root", () => {
     expect(doc.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe(`${SITE}/`);
   });

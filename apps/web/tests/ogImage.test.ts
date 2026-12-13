@@ -27,7 +27,15 @@ describe("og-image.png — the card every social crawler will show", () => {
   it("keeps its generator with the copy in it, so the image has a maintainer", () => {
     expect(generator).toContain("width: 1200px");
     expect(generator).toContain("height: 630px");
-    expect(generator).toContain("Nine events");
-    expect(generator).toContain("pink city");
+    expect(generator).toContain("Book the seat");
+  });
+
+  // Same rule as the static head: the card is the product's shopfront. A card
+  // that names four cities and counts the seed is a card that goes stale, and
+  // it is the thing most people will ever see of this app.
+  it("describes the product, never a city or one event from the seed", () => {
+    expect(generator).not.toMatch(/Jaipur|Mumbai|Bengaluru|New Delhi|pink city/i);
+    expect(generator).not.toMatch(/Neon Nights|Jawahar Kala Kendra/i);
+    expect(generator).not.toMatch(/\b(nine|six|twelve)\b/i);
   });
 });

@@ -38,8 +38,8 @@ non-JS crawler actually reads:
 
 | Tag | Value / decision |
 | --- | --- |
-| `<title>` | `Gatepass — event tickets in Jaipur, Mumbai, Bengaluru and New Delhi` |
-| `meta[name=description]` | A real sentence under 160 characters: concerts, conferences, sport, theatre and food in four cities; seats held instantly; INR; free cancellation. |
+| `<title>` | `Gatepass — event tickets, seats held instantly` — the product, never the seeded catalogue: a city in the title is wrong for every reader outside it, and a count is wrong the moment somebody publishes |
+| `meta[name=description]` | A real sentence under 160 characters: publish, find, book, cancel; prices in INR; seats held instantly; inventory that never oversells. No city, no count. |
 | `link[rel=canonical]` | `https://gatepass.goutamkumar-sharmq.workers.dev/` |
 | `meta[property=og:site_name]` | `Gatepass` |
 | `meta[property=og:type]` | `website` |
@@ -82,7 +82,7 @@ Routes wired today:
 
 | Route | Runtime title | Structured data | Indexing |
 | --- | --- | --- | --- |
-| `/` | `Events in Jaipur, Mumbai, Bengaluru and New Delhi · Gatepass` | none (a list is not an Event) | indexable; canonical is always `/`, never the filtered query string |
+| `/` | `Find your next night out · Gatepass` | none (a list is not an Event) | indexable; canonical is always `/`, never the filtered query string |
 | `/events/:id` | `<event name> in <city> · Gatepass` | `Event` + `Offer` | indexable; neutral `Event · Gatepass` while loading |
 | `/login` | `Sign in · Gatepass` | none | indexable |
 | `/register` | `Create your account · Gatepass` | none | indexable |
@@ -104,12 +104,13 @@ Tests: [`documentMeta.test.ts`](../apps/web/src/lib/documentMeta.test.ts),
 
 ## The OG card
 
-[`apps/web/public/og-image.png`](../apps/web/public/og-image.png) is 1200×630 and 279,010 bytes
+[`apps/web/public/og-image.png`](../apps/web/public/og-image.png) is 1200×630 and 272,355 bytes
 at the time of writing, under the 400 kB budget. It carries the `gatepass` wordmark, the line
-**“Find your next night out in the pink city”**, the truthful sub-line **“Nine events in four
-cities”**, the two product promises the API supports (seats held instantly, free cancellation
-before the event starts), and a ticket stub for a real seeded event (Neon Nights at Jawahar Kala
-Kendra, ₹1,499). It is legible at 600 px wide: the headline is 63 px at full size, the sub-line
+**“Book the seat. Skip the queue.”**, a dek about publishing, finding, booking and cancelling,
+the two promises that hold for any catalogue (seats held instantly, inventory that never
+oversells), and a stub about a seat rather than an event — one seat, one confirmation, prices in
+INR. It names no city, no seeded event and no count, because those expire; the spec pins that
+(`apps/web/tests/ogImage.test.ts`). It is legible at 600 px wide: the headline is 63 px at full size, the sub-line
 27 px.
 
 It is **not** a screenshot. The source is
@@ -270,7 +271,7 @@ You can see the limitation directly:
 ```bash
 curl -s 'https://gatepass.goutamkumar-sharmq.workers.dev/events/<id>' \
   | grep -o '<title>[^<]*</title>'
-# <title>Gatepass — event tickets in Jaipur, Mumbai, Bengaluru and New Delhi</title>
+# <title>Gatepass — event tickets, seats held instantly</title>
 ```
 
 ## Verifying after a deploy
