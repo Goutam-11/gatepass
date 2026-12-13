@@ -63,10 +63,17 @@ being rewritten before it was ever pushed (`89224ae` → `d7b527d`). Every later
 its own `/tmp`, so a message file written in one call is invisible to the next — the message has to be
 written and used in the same invocation.
 
-**7. The cache is not exercised in node.** `caches` does not exist in the test environment, so the router
-resolves `globalThis.caches?.default` and runs uncached, and the specs inject a fake. That is honest but it
-means the *real* Cache API is only proven by the deployed behaviour: a 30-second-old seat count after a
-booking, observed during the live check below.
+**7. The cache was invisible until a header said so — and the docs promised before measuring.** `caches` does
+not exist in the test environment, so the router resolves `globalThis.caches?.default` and runs uncached and
+the specs inject a fake; the *real* Cache API could only be judged from the deployment, and at first it
+could not be judged at all: a hit and a miss looked identical, and client-side `time_total` was dominated by
+the network and by which colo answered (the `cf-ray` bounced between SIN and CDG during the check).
+
+`x-gatepass-cache: hit | miss | bypass | off` was added afterwards, red spec first, and it settles the
+platform question the docs had only implied. Cloudflare documents functional cache operations for Workers
+on **custom domains** and stops short of `*.workers.dev`; the deployment reports `hit` there, so the
+in-Worker cache does work on this host, and a token-carrying request reports `bypass`. It also caught its own
+bug on the way: headers set after `send` never reach the client.
 
 ## Decisions
 

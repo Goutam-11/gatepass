@@ -118,10 +118,12 @@ email — a spec sends all three and asserts their absence. Read it with
 `XDG_CONFIG_HOME="$PWD/.wrangler-home" npx wrangler tail --format pretty`; filter on `code` to count
 refusals.
 
-**Caching.** Public catalogue reads are cached in the Worker for 30 s (`public, s-maxage=30`); per-user
-reads and every mutation are `private, no-store`, and `Authorization` always bypasses the cache. A list seat
-count may therefore lag by up to 30 s — the booking form re-reads and the server enforces the truth. Do not
-"fix" that by caching a write.
+**Caching.** Public catalogue reads are cached in the Worker for 30 s (`public, s-maxage=30`) and answer
+`x-gatepass-cache: hit | miss | bypass | off` — `off` means the runtime has no usable Cache API, `miss` that
+the store exists but was empty. Verified live on `*.workers.dev`: `hit` happens there, and a request
+carrying a token is `bypass`. Per-user reads and every mutation are `private, no-store`, and
+`Authorization` always bypasses the cache. A list seat count may therefore lag by up to 30 s — the booking
+form re-reads and the server enforces the truth. Do not "fix" that by caching a write.
 
 ## API collection
 
