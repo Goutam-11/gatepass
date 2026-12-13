@@ -130,9 +130,10 @@ Operational consequences:
   still spends an attempt. A second Bruno run inside one minute gets a legitimate
   `429` on its register-family requests.
 - `rate_limit_windows` accumulates one row per key per window. It is indexed on
-  `window_start` for a periodic prune, but **no prune is scheduled** (recorded as
-  an open item in `decisions/phase-4b-rate-limiting.md`). Pruning is a destructive
-  database operation; do it only with explicit instruction.
+  `window_start`, and a Cron Trigger deletes rows older than 24 hours every day
+  at 03:17 UTC (see §6.5). Pruning is automatic and needs no operator action; on
+  a shared or restored database, delete rows by hand only with explicit
+  instruction naming the target.
 - Both budgets are 60-second fixed windows, so `Retry-After` is a flat 60 s.
 
 ## 6. Database and migrations
@@ -243,6 +244,67 @@ The Phase 3 row was hand-written for `20261211124000_init` with checksum
 recomputed the checksum, agreed, and answered "Database schema is up to date!".
 That agreement is the only acceptable verification of the shortcut. Do not
 hand-write a ledger row for a migration the CLI actually applied.
+
+### 6.5 Scheduled maintenance: the daily rate-limit window prune
+
+`rate_limit_windows` grows by one row per bucket per 60-second window (§5) and
+never shrinks on its own. A Cron Trigger on the same Worker deletes the rows
+that can no longer matter:
+
+| | |
+| --- | --- |
+| Schedule | `17 3 * * *` — 03:17 UTC, daily (`wrangler.jsonc` → `triggers.crons`) |
+| Cutoff | `now - 24 h` (`PRUNE_GRACE_MS` in `apps/api/src/worker.ts`) |
+| Deletes | `DELETE FROM rate_limit_windows WHERE window_start < <cutoff>` — one statement, one table (`apps/api/src/lib/rateLimitPrune.ts`) |
+| Success log | `[cron] rate_limit_windows pruned: deleted=<n> cutoff=<iso>` |
+| Failure log | `[cron] rate_limit_windows prune failed: cutoff=<iso> -> <error>` at error level, connection string redacted |
+
+Why a day of grace on a 60-second window: the margin is capacity, not
+correctness. Even two missed runs cannot touch a window a live request is still
+using, so a failed night costs a little table growth and nothing else.
+
+**Failure policy: log and do not retry** (`controller.noRetry()`). A database
+unreachable at 03:17 must not become a retry storm, and the job is idempotent
+and due again 24 hours later. The opposite failure is treated as the worse one:
+every run logs its deleted count and the cutoff, so a silent no-op cannot pass
+for a successful prune. A missing `DATABASE_URL` secret fails the same way,
+loudly.
+
+Running and observing it:
+
+- **It is not live until deployed.** `triggers.crons` ships with the Worker
+  version: `wrangler deploy` publishes it, and Cloudflare can take up to
+  15 minutes to propagate a new or changed schedule. `wrangler deploy
+  --dry-run` prints the triggers block without touching production.
+- **Dashboard:** Workers & Pages → `gatepass` → **Cron Triggers** for the
+  schedule, and **Logs** (or `wrangler tail`) filtered to the scheduled event
+  for the one line per run. Observability is enabled in `wrangler.jsonc`.
+- **Locally:** `wrangler dev` exposes a cron endpoint that invokes the handler
+  on demand:
+
+  ```bash
+  npm run build:web     # wrangler dev serves apps/web/dist
+  XDG_CONFIG_HOME="$PWD/.wrangler-home" npx wrangler dev --port 8788
+  # in a second terminal, while it runs:
+  curl "http://127.0.0.1:8788/cdn-cgi/local/scheduled?format=json"
+  ```
+
+  The request runs the real handler against the `DATABASE_URL` in `.dev.vars`,
+  so it deletes rows older than 24 hours in whatever database that file names —
+  point it at development, never at production.
+
+Plan limits (checked 2026-12-13): Cron Triggers are available on every plan,
+5 per account on Free and 1,000 on Paid. A cron invocation gets 10 ms of CPU on
+Free (inside the free CPU limit) and 5 minutes on Paid, with 15 minutes of wall
+time — see
+[Cloudflare Workers limits](https://developers.cloudflare.com/workers/platform/limits/).
+This deployment already needs Workers Paid for PBKDF2 (§11), and one DELETE plus
+one client construction is far inside either budget.
+
+The statement is spec'd in `apps/api/tests/unit/rateLimitPrune.test.ts` — one
+table, the `window_start` predicate, the bound cutoff, the returned count. The
+`scheduled` handler itself has no unit harness: its wiring is verified by
+`wrangler deploy --dry-run` and by the local cron endpoint above.
 
 ## 7. Rollback
 
@@ -436,7 +498,6 @@ when something fails.
 
 ## 13. Known operational gaps
 
-- `rate_limit_windows` pruning is not scheduled.
 - Neon password rotation is deferred by the owner
   (`decisions/phase-6-bookings.md`). Worth raising: one early session's log
   contained a live Neon password, which is redacted in `prompts/` (§ the
