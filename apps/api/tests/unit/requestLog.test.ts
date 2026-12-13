@@ -142,9 +142,11 @@ describe("request log — one line per request, in one shape", () => {
     quick.finish();
     expect(sink.lines).toHaveLength(0);
 
-    clock += 750;
+    // Start the clock at 1_000, then let 750 ms pass before the response ends:
+    // the middleware captured `started` when it was called.
     const slow = exchange({ status: 200 });
     log(slow.req, slow.res, () => {});
+    clock += 750;
     slow.finish();
     expect(sink.lines).toHaveLength(1);
     expect(sink.lines[0]!.json.ms).toBeGreaterThanOrEqual(750);

@@ -1,5 +1,6 @@
 import express, {
   type Express,
+  type RequestHandler,
   type NextFunction,
   type Request,
   type Response,
@@ -17,6 +18,7 @@ import type { EventRepository } from "./events/types.js";
 import { geoRouter } from "./geo/routes.js";
 import { systemClock, type Clock } from "./lib/clock.js";
 import { isDomainError } from "./lib/errors.js";
+import { createRequestLogger } from "./lib/requestLog.js";
 import { isBodyParserError } from "./lib/httpErrors.js";
 import { createPostgresRateLimiter } from "./lib/postgresRateLimiter.js";
 import type { WindowCounter } from "./lib/postgresRateLimiter.js";
@@ -86,6 +88,21 @@ function buildBookingLimiters(counter: WindowCounter): BookingLimiters {
   };
 }
 
+
+/**
+ * Mounts a router and leaves its mount path on the request.
+ *
+ * Express restores `baseUrl` as an error unwinds out of a router, so by the time
+ * the response is written the mount prefix is gone — and a 4xx/5xx is exactly the
+ * line worth having. The request log reads this instead (see `lib/requestLog.ts`).
+ */
+function mountRouter(app: Express, path: string, handler: RequestHandler): void {
+  app.use(path, (req, _res, next) => {
+    req.mountPath = path;
+    next();
+  }, handler);
+}
+
 export function createApp(config: AppConfig): Express {
   const prisma: PrismaHandle | null =
     config.databaseUrl.length > 0 ? createPrisma(config.databaseUrl) : null;
@@ -105,31 +122,29 @@ export function createApp(config: AppConfig): Express {
 
   const app = express();
   app.disable("x-powered-by");
+  // Before the body parser: a rejected body is still a request, and the one
+  // request a month that fails there is exactly the one you want a line for.
+  app.use(createRequestLogger());
   app.use(express.json({ limit: "256kb" }));
 
-  app.use("/api", healthRouter(prisma));
+  mountRouter(app, "/api", healthRouter(prisma));
   // D33: public, header-only, and registered without any dependency so it keeps
   // answering when the database or the signing secret is missing.
-  app.use("/api", geoRouter());
+  mountRouter(app, "/api", geoRouter());
   if (users !== null && jwtSecret.length > 0) {
-    app.use(
-      "/api/auth",
-      registerAuthRouter({
+    mountRouter(app, "/api/auth", registerAuthRouter({
         users,
         secret: jwtSecret,
         ...(limiters === undefined ? {} : { limiters }),
-      }),
-    );
+      }));
   }
 
   if (events !== null && jwtSecret.length > 0) {
-    app.use("/api/events", registerEventRouter({ events, secret: jwtSecret, clock }));
+    mountRouter(app, "/api/events", registerEventRouter({ events, secret: jwtSecret, clock }));
   }
 
   if (bookings !== null && jwtSecret.length > 0) {
-    app.use(
-      "/api",
-      registerBookingRouter({
+    mountRouter(app, "/api", registerBookingRouter({
         bookings,
         secret: jwtSecret,
         clock,
@@ -202,6 +217,8 @@ function respondWithError(
   message: string,
   extra: Record<string, unknown> = {},
 ): void {
+  // The logger reads this off `res.locals`; the response body is the client's.
+  res.locals.errorCode = code;
   res.status(status).json({ error: { code, message, ...extra } });
 }
 
