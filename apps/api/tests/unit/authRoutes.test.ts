@@ -51,6 +51,19 @@ async function post(path: string, payload: unknown, token?: string): Promise<Htt
   return { status: response.status, body: (await response.json()) as Record<string, unknown> };
 }
 
+type RawResult = { status: number; body: string; headers: Headers };
+
+/** Same request as `post`, but keeps the literal body bytes and the headers. */
+async function postRaw(path: string, payload: unknown): Promise<RawResult> {
+  const response = await fetch(`${baseUrl}${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  return { status: response.status, body: await response.text(), headers: response.headers };
+}
+
 beforeAll(async () => {
   users = new FakeUserRepository();
   server = createServer(createApp({ databaseUrl: "", jwtSecret: SECRET, users })).listen(0);
@@ -154,6 +167,32 @@ describe("POST /api/auth/login", () => {
 
     expect(result.status).toBe(401);
     expect(result.body.error).toMatchObject({ code: "INVALID_CREDENTIALS" });
+  });
+
+  it("answers an unknown email with the same bytes as a wrong password", async () => {
+    await post("/api/auth/register", { email: "identical@example.com", password: PASSWORD });
+
+    const wrongPassword = await postRaw("/api/auth/login", {
+      email: "identical@example.com",
+      password: "not-the-password",
+    });
+    const unknownEmail = await postRaw("/api/auth/login", {
+      email: "nobody@example.com",
+      password: "not-the-password",
+    });
+
+    // The timing fix must not change a byte of the reply. Status, literal JSON
+    // body, content type and length all stay identical; a branch on "was this
+    // the dummy" when building the response would fail here.
+    expect(unknownEmail.status).toBe(wrongPassword.status);
+    expect(unknownEmail.status).toBe(401);
+    expect(unknownEmail.body).toBe(wrongPassword.body);
+    expect(unknownEmail.headers.get("content-type")).toBe(
+      wrongPassword.headers.get("content-type"),
+    );
+    expect(unknownEmail.headers.get("content-length")).toBe(
+      wrongPassword.headers.get("content-length"),
+    );
   });
 
   it("still answers 401 INVALID_CREDENTIALS for a malformed email", async () => {
