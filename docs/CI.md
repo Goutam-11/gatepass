@@ -4,8 +4,14 @@
 when two checks are green. This file is the record of what those checks are, why they need no
 secrets, and what they deliberately do **not** prove.
 
-The workflow is [`.github/workflows/ci.yml`](../.github/workflows/ci.yml). It runs on every push to
-`main` and every pull request targeting `main`.
+The workflow is [`.github/workflows/ci.yml`](../.github/workflows/ci.yml). It runs on every pull
+request targeting `main`, and on demand from the Actions tab.
+
+**It deliberately does not run on pushes to `main`.** This repository commits red before it commits
+green — 103 commit subjects say `(red)` — so a push-triggered run would flash red on `main` during
+every TDD cycle and teach everyone that a red build is normal. Inside a pull request that same red
+is the evidence the reviewer is meant to see. Protection is `strict`, so by the time anything merges
+the checks have run against the tree that lands.
 
 ## What runs
 

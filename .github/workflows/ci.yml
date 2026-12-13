@@ -14,11 +14,17 @@
 
 name: CI
 
+# Pull requests are the unit of the gate, not pushes to main.
+#
+# This repository commits red before it commits green — 103 commit subjects say
+# "(red)" — so a push-triggered run would flash red on main during every cycle
+# and teach everyone that a red build is normal. Within a pull request that same
+# red is exactly what the reviewer is meant to see, and `strict: true` on the
+# branch protection means the checks ran against the tree that actually lands.
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 # One run per ref: a second push to a PR cancels the first rather than queueing
 # two twelve-second suites behind each other.
