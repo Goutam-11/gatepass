@@ -13,10 +13,10 @@ use the repository cache configured in `.npmrc`; if a command is invoked through
 
 | What | Command | Result |
 | --- | --- | --- |
-| API suite | `cd apps/api && npx vitest run` | 28 files, 367 tests |
+| API suite | `cd apps/api && npx vitest run` | 31 files, 427 tests |
 | API watch mode | `cd apps/api && npx vitest` | same files, reruns on change |
 | API type check | `npx tsc -p apps/api/tsconfig.json --noEmit` | clean |
-| Web suite | `npm test -w @gatepass/web` | 25 files, 258 tests |
+| Web suite | `npm test -w @gatepass/web` | 35 files, 312 tests |
 | Web watch mode | `npm run test:watch -w @gatepass/web` | same files, reruns on change |
 | Web type check | `npx tsc -p apps/web/tsconfig.json --noEmit` | clean |
 | Web production build | `npm run build -w @gatepass/web` | type-checks, then Vite build |
@@ -35,7 +35,7 @@ Configuration:
 
 - `apps/api/vitest.config.ts` includes `tests/**/*.test.ts`, `environment: "node"`,
   and `fileParallelism: false`. Serial files are deliberate: the suites share
-  process-wide module state and are cheap enough (5.23 s for 28 files) that
+  process-wide module state and are cheap enough (11.28 s for 31 files) that
   parallel workers buy little.
 - `apps/web/vite.config.ts` adds a `test` block: `environment: "jsdom"`,
   `setupFiles: ["./tests/setup.ts"]`, `css: false`,
@@ -54,28 +54,34 @@ integration layer.
 Examples: `tests/unit/eventCode.test.ts`, `tests/unit/city.test.ts`,
 `tests/unit/bookingValidation.test.ts`, `tests/unit/eventFilter.test.ts`,
 `tests/unit/postgresRateLimiter.test.ts`, `tests/unit/tokens.test.ts`,
-`tests/unit/password.test.ts`.
+`tests/unit/password.test.ts`, `tests/unit/requestLog.test.ts`,
+`tests/unit/httpCache.test.ts`.
 
 They prove one rule per test against plain values or a small seam (an injected
-clock, a fake counter). They are fast and precise, and they are where boundary
-conditions live: the 4-to-32-character event code, the 80-character city clamp,
-the ten-ticket cap, expiry and tampering, the fixed-window boundary. The
-ten-ticket cap is pinned in `bookingValidation.test.ts` (the refusal) and
-`bookingRoutes.test.ts` (the `400 TICKET_LIMIT` over HTTP); the uncalled
-`assertValidTicketCount` and its 23 specs were deleted in `dc9bf6e`, so there is
-no longer a second, unreachable copy of that rule to test.
+clock, a fake counter, a captured log sink, a fake cache). They are fast and
+precise, and they are where boundary conditions live: the 4-to-32-character event
+code, the 80-character city clamp, the ten-ticket cap, expiry and tampering, the
+fixed-window boundary, the 8-to-255-character idempotency key, the 500 ms slow-read
+cut-off, and every transformation in the cache key. The ten-ticket cap is pinned in
+`bookingValidation.test.ts` (the refusal) and `bookingRoutes.test.ts` (the
+`400 TICKET_LIMIT` over HTTP); the uncalled `assertValidTicketCount` and its 23
+specs were deleted in `dc9bf6e`, so there is no longer a second, unreachable copy of
+that rule to test.
 
 ### 2.2 Service tests against faked repositories
 
-Examples: `tests/unit/eventService.test.ts` (61 tests),
-`tests/unit/bookingService.test.ts` (12), `tests/unit/registration.test.ts` (23),
-`tests/unit/login.test.ts` (2), `tests/unit/becomeOrganizer.test.ts` (4).
+Examples: `tests/unit/eventService.test.ts` (64 tests),
+`tests/unit/bookingService.test.ts` (22), `tests/unit/registration.test.ts` (23),
+`tests/unit/login.test.ts` (3), `tests/unit/becomeOrganizer.test.ts` (4).
 
 They prove the application rules with the persistence boundary replaced:
 ownership and IDOR, validation ordering, the `409` decisions, code
-normalisation, city re-derivation, pagination clamps. The fakes are not mocks of
-individual calls; they are small in-memory implementations of the repository
-interfaces, so a test exercises the real service code and the real branching.
+normalisation, city re-derivation, pagination clamps, the one-wait page read
+(total and page asked for together, a second read only past the end), and the
+booking replay — a key that already made a booking returns that row without
+running the statement again. The fakes are not mocks of individual calls; they
+are small in-memory implementations of the repository interfaces, so a test
+exercises the real service code and the real branching.
 
 ### 2.3 HTTP route tests against fakes
 
@@ -104,7 +110,13 @@ That means these are full-stack HTTP tests minus Postgres: Express 5, the JSON
 body parser, the auth guard, the rate-limit middleware, the validators, the
 services, the error mapper, and the 404 fallback all run for real. They pin the
 wire contract — status codes, the `{ error: { code, message, fields? } }`
-envelope, headers — which is what the SPA and the Bruno collection consume.
+envelope, headers — which is what the SPA and the Bruno collection consume. The
+new headers are pinned here: the three public reads answer
+`public, s-maxage=30, stale-while-revalidate=60`, the organizer console and every
+write answer `private, no-store` (a refused write included), and idempotency is
+proven at the wire — the replay's `201` and `Idempotent-Replay: true`, the empty
+booking budget, and the losing side of the unique-index race answering `201`
+rather than `500`.
 
 ### 2.4 Web component and route tests (jsdom)
 
@@ -132,11 +144,13 @@ each file truncates `Booking`, `Event`, `User` in `beforeEach` and runs serially
 The parallel-booking race is the first spec that belongs there
 (`docs/PLAN.md`§2 risks table).
 
-The repository at `cb2481f` does not contain that suite yet.
+The repository at `6b62370` does not contain that suite yet.
 `apps/api/tests/` holds only `support/` and `unit/`; there is no
-`tests/integration` directory and no `.github/workflows` file. The statements
-above describe the intended CI layer, not something this checkout runs. The
-consequence is spelled out in §5.
+`tests/integration` directory. `.github/workflows/ci.yml` exists, but it runs only
+the hermetic local layers — both suites, both type checks, the build and the docs
+link check — and opens no database socket. The statements above describe the
+intended CI layer, not something this checkout runs. The consequence is spelled
+out in §7.
 
 ## 3. Why integration tests are CI-only
 
@@ -159,7 +173,7 @@ database suite unreliable here:
 The suite is consequently structured so that everything that can be proven
 without a database is local, and everything that needs real concurrency,
 constraints or the migration ledger is deferred to CI. Unit files stay local and
-fast (5.23 s for the API suite), and a reviewer needs no credentials to run them.
+fast (11.28 s for the API suite), and a reviewer needs no credentials to run them.
 
 ## 4. The fakes and the `createApp(config)` seams
 
@@ -169,7 +183,7 @@ fast (5.23 s for the API suite), and a reviewer needs no credentials to run them
 | --- | --- | --- | --- |
 | `apps/api/tests/support/fakeUsers.ts` | `FakeUserRepository` | In-memory users, the unique email index (`DuplicateEmailError`), find-by-email/id, role update. | Password hashing, timestamps, database errors. |
 | `apps/api/tests/support/fakeEvents.ts` | `FakeEventRepository` | The unique event-code index (`DuplicateEventCodeError`), search predicates (q over name/venue, venue contains, exact city, category, inclusive date/price bounds), upcoming filter, organizer scope, ordering, page slicing, `pageWithOrganizer`'s address join, counters (`createCalls`, `updateCalls`, `addSeatsCalls`, `findByIdCalls`) and a `blockedByBookings` lever. It mints uuid-shaped ids so a test cannot pass on an id the real `uuid` column would refuse. | SQL semantics, transactions, the `ON DELETE RESTRICT` constraint, timestamp precision. |
-| `apps/api/tests/support/stubBookings.ts` | `StubBookingRepository` | Records every `book`/`cancel`/`pageByUser` call and returns canned rows. The booking rules live in SQL, so this is a stub, not a fake: it drives outcomes (a row, no row, a thrown error) rather than reimplementing the predicate. | The CTE itself; that is covered by the SQL text and parameter assertions in `bookingRepository.test.ts`. |
+| `apps/api/tests/support/stubBookings.ts` | `StubBookingRepository` | Records every `book`/`cancel`/`pageByUser` call and returns canned rows. The booking rules live in SQL, so this is a stub, not a fake: it drives outcomes (a row, no row, a thrown error) rather than reimplementing the predicate. Its replay levers are `replayResult` (the row the key already made), `replayMisses` (make the pre-charge lookup lose a race) and `bookError` (the unique violation the driver raises). | The CTE itself; that is covered by the SQL text and parameter assertions in `bookingRepository.test.ts`. |
 
 Additional doubles live inside the test files that need them, and are
 intentionally not shared:
@@ -177,6 +191,9 @@ intentionally not shared:
 - `bookingRoutes.test.ts` defines `bookLimiter`, an object with `allowed`, `keys`
   and `check(key)`, so the test can prove the budget key is the user id and can
   force the `429` branch without making twenty requests.
+- `eventRoutes.test.ts` defines `FakeHttpCache`, a `match`/`put` double with
+  `matchCalls` and `putCalls`, because node has no `caches` global. It is what lets
+  the route spec prove a hit does not reach the repository.
 - `rateLimitRoutes.test.ts` and `rateLimitMiddleware.test.ts` use the real
   `createMemoryRateLimiter` as the limiter behind the route/middleware, so the
   HTTP behaviour is tested against a working counter.
@@ -215,6 +232,11 @@ Two consequences worth stating:
   Postgres window counter, so the same `createApp` powers the Worker, the Node
   adapter and the route tests. The seams are optional overrides, not a separate
   test application.
+- The event router carries one seam `createApp` does not expose:
+  `registerEventRouter({ cache })`. In production the router resolves
+  `caches.default` once at mount; under node it resolves `null` and every read
+  runs uncached, which is what lets the suite run without a Cache API. The route
+  spec mounts the router directly with a fake to prove the hit.
 
 ## 5. Evidence for the hard claims
 
@@ -284,7 +306,7 @@ confirm which bookings exist (`decisions/phase-6-bookings.md`).
 | --- | --- | --- |
 | Register 5 per 60 s per IP | `createPostgresRateLimiter` with `scope: "register"`, `REGISTER_LIMIT = 5` | `rateLimitRoutes.test.ts` — `allows five registrations from one IP and rejects the sixth` (`[201 × 5, 429]`, `RATE_LIMITED`, positive `Retry-After`); `keeps a separate registration budget for another IP` (`[429, 201]`) |
 | Login 10 per 60 s per IP | same adapter, `scope: "login"`, `LOGIN_LIMIT = 10` | `rateLimitRoutes.test.ts` — `allows ten login attempts from one IP and rejects the eleventh` (`[401 × 10, 429]`) |
-| Book 20 per 60 s per user | same adapter, `scope: "book"`, `BOOK_LIMIT = 20`, mounted after authentication and keyed by `req.user.id` | `bookingRoutes.test.ts` — `spends the caller's own budget, not the address's` (`bookLimiter.keys === ["user-1"]`); `answers 429 RATE_LIMITED with Retry-After when the budget is spent` (`429`, `retry-after: 60`, no repository call); `charges an attempt even when the ticket count is invalid` |
+| Book 20 per 60 s per user | same adapter, `scope: "book"`, `BOOK_LIMIT = 20`, mounted after authentication and keyed by `req.user.id`, with the replay lookup ahead of it | `bookingRoutes.test.ts` — `spends the caller's own budget, not the address's` (`bookLimiter.keys === ["user-1"]`); `answers 429 RATE_LIMITED with Retry-After when the budget is spent` (`429`, `retry-after: 60`, no repository call); `charges an attempt even when the ticket count is invalid`; and the control `returns the booking the key already made, without booking or spending budget` (a replay spends none) |
 
 The literal 20 is the `BOOK_LIMIT` constant in `apps/api/src/app.ts`; no local
 test makes twenty booking calls, and the 20-then-21st sequence is a recorded live
@@ -393,6 +415,114 @@ The SPA's state coverage is spread across the feature tests rather than a single
   the row in place`; `BookingsPage.test.tsx` — `keeps the dialog open and says
   the booking can no longer be cancelled`.
 
+### 5.7 Idempotent booking
+
+An `Idempotency-Key` exists for one claim: a client that retries must get the
+booking it already made, not a second one. The claim is pinned at three levels.
+
+Service, `apps/api/tests/unit/bookingService.test.ts` (`book with an Idempotency-Key`):
+
+- `returns the row the key already made, without running the statement again`
+- `does not turn any other failure into a replay` — only a unique violation is
+  re-read; a different error stays an error rather than being disguised.
+
+Wire, `apps/api/tests/unit/bookingRoutes.test.ts`
+(`Idempotency-Key on POST /api/events/:id/book`):
+
+- `returns the booking the key already made, without booking or spending budget`
+  — `201`, the original row, `Idempotent-Replay: true`, `bookCalls` empty and
+  `bookLimiter.keys` empty. No statement means no seat can move.
+- `passes a well-formed key through on a first attempt and charges it` — the
+  first attempt carries the key into the insert and spends one attempt.
+- `leaves a first attempt without a key exactly as it was` — absent means the
+  old behaviour, byte for byte.
+- `answers 400 VALIDATION for a malformed key, after charging the attempt` —
+  `400`, `fields.idempotencyKey`, one budget key, no booking call.
+- `turns the losing side of a duplicate-key race into the winner's replay` —
+  `replayMisses = 1` and a crafted `23505`: `201` with the winner's row,
+  `Idempotent-Replay: true`, one insert attempt and two lookups.
+
+Statement, `apps/api/tests/unit/bookingRepository.test.ts`:
+
+- `carries the idempotency key in the same insert, so the index can refuse a replay`
+- `binds null when the caller sent no key, so nulls never collide`
+- `reads the booking the caller already made under this key` and
+  `answers null when the key has never been seen`
+
+The unique index on `(user_id, idempotency_key)` is a schema constraint, not a
+test: it lives in `20261213134410_add_booking_idempotency_key`. The 400 for a
+malformed key was also observed against the deployed Worker, not only in the
+suite.
+
+### 5.8 The edge cache
+
+`apps/api/tests/unit/httpCache.test.ts` pins the parts that are pure functions:
+
+- the cache key is normalised — sorted parameter names, lower-cased scheme and
+  host, default port and trailing slash dropped, `+`/`%20` unified;
+- no parameter is dropped, repeated names keep their value order, and distinct
+  pages stay distinct;
+- `resolveHttpCache` prefers the injected cache, falls back to `caches.default`
+  when one exists, and answers `null` under node.
+
+`apps/api/tests/unit/eventRoutes.test.ts` pins the behaviour over HTTP, in
+`Cache-Control on the events routes` and `the Worker's own cache on the public
+reads`:
+
+- `lets a shared cache hold the three public reads for thirty seconds`
+- `keeps the organizer console private and uncacheable`
+- `keeps every write private and uncacheable` and
+  `does not mark a refused write as cacheable either` — the directive is set
+  before the auth guard, so a 403 carries it too;
+- `serves a repeated list read from the cache without touching the repository` —
+  after the first read, `count` and `page` are never called again and the body is
+  identical;
+- `treats a different parameter order as the same page`
+- `serves a repeated by-id read without another findById`
+- `neither reads nor writes the cache for a request carrying a token`
+- `does not store a refused read` — a `404` is not cached and is marked private.
+
+The limit is stated in §7: node has no `caches.default`, so the hit is proven
+against the injected seam. The deployed Worker's header was observed live.
+
+### 5.9 One-wait pagination
+
+The page read used to be count → clamp → fetch, two Neon round trips in series.
+Now the total and the requested page are asked for together and the clamp happens
+when they arrive; only a request past the end costs a second read.
+
+- `apps/api/tests/unit/eventService.test.ts` —
+  `reads the total and the requested page at the same time` (the page is requested
+  while the count is still in flight — sequential code would ask only after it
+  settled) and `asks for the page once more only when it was past the end`.
+- `apps/api/tests/unit/bookingService.test.ts` —
+  `asks for the total and the page at the same time`,
+  `asks for a second page only when the requested one was past the end`, and
+  `clamps a page past the end to the last one`.
+- The meta and clamping behaviour is unchanged: page 99 of a five-row catalogue
+  still answers the last page, and an empty set still reports page 1.
+
+### 5.10 The request log
+
+`apps/api/tests/unit/requestLog.test.ts` reads the line as JSON and asserts its
+shape, because the shape is the safety property:
+
+- `writes a line with the actor id and role but never the email`
+- `logs a refusal with its domain code, at info`
+- `raises a 5xx to error level`
+- `names the requests that matched no route, instead of a path`
+- `samples uneventful reads, and never samples a slow one`
+- `never samples a write or a refusal`
+- `cannot log a body or an authorization header, because it never reads them` —
+  the request carries an email, a password and a token, and none appears
+- `swallows its own failures rather than breaking a response`
+- `is mounted by the app and carries the real response through` — a real server,
+  asserting the line names `/api/auth/login` and still omits the credentials
+
+What these do not cover: the Worker's stdout. The specs capture the `write` seam;
+in production the line goes to `console.log`/`console.error` and is read back with
+`wrangler tail`, which is outside the suite.
+
 ## 6. Conventions when adding a test
 
 - The repository's TDD rule is three commits: a failing test (`test: … (red)`),
@@ -412,17 +542,22 @@ The SPA's state coverage is spread across the feature tests rather than a single
 - Name the test for the behaviour and the expected outcome. The hard-claim table
   in `TEST-REPORT.md` is the index; a rename there should be a deliberate,
   reviewable change.
+- When the claim is "this did not happen", assert the counter, not only the
+  status: a replay proves itself by `bookCalls` and `bookLimiter.keys` being
+  empty, and a cache hit proves itself by `count`/`page` never being called. A
+  status-only assertion passes for the wrong implementation too.
 - Do not add network-dependent tests to the local suites. Anything that needs
   Postgres belongs in the CI integration layer described in §2.5.
 
 ## 7. Known gaps
 
-These are the honest limits of the local suite at `cb2481f`:
+These are the honest limits of the local suite at `6b62370`:
 
-1. No committed integration suite and no CI workflow, so no test in this
-   checkout runs against Postgres. The SQL predicates and the schema constraints
-   are tested separately, and live behaviour is recorded in `decisions/`, but the
-   two are not joined by an automated race test.
+1. No committed integration suite. CI exists (`.github/workflows/ci.yml`, two
+   required checks), but it is hermetic: no job in it runs against Postgres. The
+   SQL predicates and the schema constraints are tested separately, and live
+   behaviour is recorded in `decisions/`, but the two are not joined by an
+   automated race test.
 2. No coverage tooling. D24 describes a coverage artifact; no coverage script or
    workflow exists here, so no coverage percentage is reported anywhere.
 3. The booking budget's literal value (20) is a constant, not a counted test, as
@@ -431,3 +566,10 @@ These are the honest limits of the local suite at `cb2481f`:
    `P2002` and `23001` vs `23503` class of bug) unless the test crafts that code;
    the repository tests do craft the codes that have actually occurred, and the
    500 log prints `code` and `meta` for the next unknown one.
+5. The edge cache is not exercised in node. There is no `caches.default` under
+   node, so the route spec injects a fake and proves the hit through it; the
+   Worker's real cache store is only observable in production (the deployed
+   `Cache-Control` header was checked by hand).
+6. The request log's production sink is not tested. The specs capture the
+   `write` seam; whether the line reaches Workers Logs is a platform fact, read
+   back with `wrangler tail`.

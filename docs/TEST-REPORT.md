@@ -1,28 +1,29 @@
 # Test report
 
 The results of the last run, on the tree that carries the submission. Every number in this file
-comes from a command run on 2026-12-13 against the merge commit `1105dcd`; the raw output is quoted
-below.
+comes from a command run on 2026-12-13 against the merge commit `6b62370` (PR #5, the scaling
+tranche); the raw output is quoted below. Only documentation commits sit above it.
 Nothing here was copied from an earlier report or from `docs/HANDOFF.md`.
 
-Two edits moved the numbers since the first version of this report, and both are stated rather than
-absorbed: the phase-10 gap closure (the API suite got smaller on purpose — §2.3), and the phase-11
-hardening pass (CI, the cron prune, equalised login timing and the SEO work added 57 specs).
+Three passes have moved the numbers since the first version of this report, and each is stated
+rather than absorbed: the phase-10 gap closure (the API suite got smaller on purpose — §2.3), the
+phase-11 hardening pass (+57 specs), and the phase-12 scaling tranche (+55 API specs for the
+request log, the edge cache, idempotent booking and the one-wait page read).
 
 ## 1. Environment and revision
 
 | Item | Value |
 | --- | --- |
 | Repository | `/home/goutamsharma/personal-projects/incubyte-assignment/gatepass` |
-| Commit | `1105dcd` (`git rev-parse --short HEAD`, read before and after the runs) |
-| Run window | 2026-12-13T18:04:00+05:30 to 2026-12-13T18:04:19+05:30 |
+| Commit | `6b62370` (`git rev-parse --short HEAD` read before the runs). A documentation-only commit (`093af20`) landed on the branch during the pass; it changes no source, so the code under test is `6b62370` |
+| Run window | 2026-12-13T19:32:00+05:30 to 2026-12-13T19:38:00+05:30 |
 | Node | v24.18.0 |
 | npm | 12.2.0 |
 | Vitest | 5.1.2 |
 | Vite | 8.4.2 |
 | Wrangler | 4.173.1 |
 | Deployed Worker | `https://gatepass.goutamkumar-sharmq.workers.dev` |
-| Deployed Worker version | `f235e878-9673-40fb-98e9-5c2bc249861b`, deployed 2026-12-13 at 18:02 IST, 100% of traffic, with the cron schedule `17 3 * * *` attached — the build that carries the gap closure, the cron prune, the equalised login timing and the product-level SEO pass |
+| Deployed Worker version | `8e456fd8-c853-4e97-97e8-5d48083ff9cd`, the deploy of `6b62370` — the request log, the edge cache, idempotent booking and the one-wait page read. The live probes in §5 and §9 were run against this version |
 | Working directory for API tests | `apps/api` |
 | Working directory for web tests and build | repo root / `apps/web` |
 
@@ -37,10 +38,10 @@ $ cd apps/api && npx vitest run
 
  RUN  v5.1.2 /home/goutamsharma/personal-projects/incubyte-assignment/gatepass/apps/api
 
- Test Files  29 passed (29)
-      Tests  372 passed (372)
-   Start at  18:04:01
-   Duration  5.87s (tests 54%, import 39%, worker 3%, transform 3%)
+ Test Files  31 passed (31)
+      Tests  427 passed (427)
+   Start at  19:32:37
+   Duration  11.28s (tests 57%, import 35%, transform 5%, worker 2%)
 ```
 
 The suite config (`apps/api/vitest.config.ts`) includes `tests/**/*.test.ts`, runs in `node`, and
@@ -55,8 +56,8 @@ $ npm test -w @gatepass/web
 
  Test Files  35 passed (35)
       Tests  312 passed (312)
-   Start at  18:04:07
-   Duration  10.90s (tests 46%, environment 41%, setup 8%, import 4%, transform 1%)
+   Start at  19:32:36
+   Duration  12.20s (environment 45%, tests 39%, setup 9%, import 5%, transform 2%)
 ```
 
 The web suite runs in jsdom with `apps/web/tests/setup.ts`, which registers `@testing-library/jest-dom`
@@ -66,11 +67,11 @@ and clears `localStorage` after every test.
 
 | Suite | Files | Tests | Duration | Result |
 | --- | ---: | ---: | ---: | --- |
-| API (`npx vitest run` in `apps/api`) | 29 | 372 | 6.00 s | pass |
-| Web (`npm test -w @gatepass/web`) | 35 | 312 | 10.90 s | pass |
-| **Total** | **64** | **684** | 16.77 s sequential | **pass** |
+| API (`npx vitest run` in `apps/api`) | 31 | 427 | 11.28 s | pass |
+| Web (`npm test -w @gatepass/web`) | 35 | 312 | 12.20 s | pass |
+| **Total** | **66** | **739** | 23.48 s sequential | **pass** |
 
-**684 = 372 API + 312 web across 29 + 35 files.** Three passes produced this figure and each is
+**739 = 427 API + 312 web across 31 + 35 files.** Three passes produced this figure and each is
 checkable:
 
 - **Phase 10 made the API suite smaller** (−8): 15 specs were added for the malformed-id guard and
@@ -83,13 +84,18 @@ checkable:
   `sitemap.xml`, the 1200×630 social card, the route-head module and hook, the event page's copy and
   `Event` JSON-LD, and `noindex` on the two session-only screens; then two more when the head and the
   card were generalised away from the seeded cities (`3b57bf4`, `675bb65`).
+- **Phase 12 made the API suite larger** (+55), with no web change: two new files,
+  `requestLog.test.ts` (9) and `httpCache.test.ts` (10), plus the specs for behaviour that did not
+  exist before — `bookingService.test.ts` +10, `eventRoutes.test.ts` +9, `bookingRoutes.test.ts` +5,
+  `bookingValidation.test.ts` +5, `bookingRepository.test.ts` +4, `eventService.test.ts` +3. The
+  web suite is unchanged at 312 across 35 files.
 
 `docs/HANDOFF.md` still states 633 / 375 / 29 because it is the record of the 00:23 handoff; it now
 opens with a header saying so. File counts were produced independently:
 
 ```text
 $ find apps/api/tests -name '*.test.ts' | wc -l
-29
+31
 $ find apps/web/src apps/web/tests \( -name '*.test.ts' -o -name '*.test.tsx' \) | wc -l
 35
 ```
@@ -123,11 +129,12 @@ dist/index.html                   4.39 kB │ gzip:   1.29 kB
 dist/assets/index-B_peGoIb.css   72.19 kB │ gzip:  14.64 kB
 dist/assets/index-CB6eGa81.js   420.46 kB │ gzip: 123.66 kB
 
-✓ built in 297ms
+✓ built in 342ms
 ```
 
-`index.html` grew from 901 B to 4,395 B because it now carries the real static head: title,
-description, canonical, the Open Graph and Twitter Card tags, and the `WebSite` JSON-LD.
+The hashes are byte-identical to the previous report: the scaling tranche changed the API, not the
+SPA, so the bundle is the same file. `index.html` is 4,395 B because it carries the real static head:
+title, description, canonical, the Open Graph and Twitter Card tags, and the `WebSite` JSON-LD.
 
 | Artifact | Raw bytes | Raw (kB) | gzip (Vite) | gzip (shell, `gzip -c`) |
 | --- | ---: | ---: | ---: | ---: |
@@ -146,25 +153,36 @@ build directory is gitignored and is regenerated by `npm run deploy`.
 ## 5. Deployed Worker health
 
 ```text
-$ curl -s https://gatepass.goutamkumar-sharmq.workers.dev/api/health
-{"ok":true,"db":"ok","ms":2092,"queries":1,"steps":[2092],"colo":"SIN"}
+$ curl -s -w '\nHTTP %{http_code}\n' https://gatepass.goutamkumar-sharmq.workers.dev/api/health
+{"ok":true,"db":"ok","ms":22,"queries":1,"steps":[22],"colo":"CDG"}
+HTTP 200
 ```
 
 `ms` is the health handler's own time, `steps` one entry per probe query, `colo` the Cloudflare
-location that served it. 2092 ms is a cold sample — the Neon Free compute had suspended, so the first
-query paid the documented wake-up; warm probes in this session answered in 39–67 ms. Both are real,
-and the difference is suspend behaviour, not a regression.
+location that served it. 22 ms is a warm sample — the previous report's 2092 ms was a cold sample
+after the Neon Free compute had suspended, and the difference is suspend behaviour, not a
+regression.
 
-The same deploy printed its schedule, which is the only place wrangler reports it (a `--dry-run`
-does not validate cron syntax at all — `1d26be0`'s sibling experiment proved that with a deliberately
-invalid expression):
+The same deployment answers the cache contract on the wire. The three public reads carry the shared
+directive, the caller-scoped routes carry the private one, and a token turns a public URL private:
 
 ```text
-Deployed gatepass triggers (3.07 sec)
-  https://gatepass.goutamkumar-sharmq.workers.dev
-  schedule: 17 3 * * *
-Current Version ID: f235e878-9673-40fb-98e9-5c2bc249861b
+$ curl -s -D- -o /dev/null "$BASE/api/events" | grep -i cache-control
+cache-control: public, s-maxage=30, stale-while-revalidate=60
+$ curl -s -D- -o /dev/null "$BASE/api/events/search?q=neon" | grep -i cache-control
+cache-control: public, s-maxage=30, stale-while-revalidate=60
+$ curl -s -D- -o /dev/null "$BASE/api/events/<id>" | grep -i cache-control
+cache-control: public, s-maxage=30, stale-while-revalidate=60
+$ curl -s -D- -o /dev/null -H "authorization: Bearer $TOKEN" "$BASE/api/events" | grep -i cache-control
+cache-control: private, no-store
+$ curl -s -D- -o /dev/null -H "authorization: Bearer $TOKEN" "$BASE/api/events/mine" | grep -i cache-control
+cache-control: private, no-store
+$ curl -s -D- -o /dev/null -H "authorization: Bearer $TOKEN" "$BASE/api/bookings/me" | grep -i cache-control
+(no header)
 ```
+
+The last line is a finding, not a typo: the directive is written by the events router, so the
+booking and auth routes set no `Cache-Control` at all. §9.2 records it with the reason it is safe.
 
 ## 6. What each API test file pins
 
@@ -186,17 +204,19 @@ Counts are the per-file numbers printed by Vitest in the run above.
 | `tests/unit/memoryRateLimiter.test.ts` | 3 | The in-memory port used by the route tests: limit, window reopen, per-key budgets. |
 | `tests/unit/cloudflareRateLimiter.test.ts` | 2 | The unwired binding adapter maps `{ success }` to a decision and propagates binding failures. |
 | `tests/unit/clientIp.test.ts` | 4 | Key preference: `CF-Connecting-IP`, then socket address, then the literal `unknown`; an empty CF header is ignored. |
-| `tests/unit/eventRoutes.test.ts` | 51 | The whole event HTTP surface: create 201/409/400/401/403, list and search filters, exact `?city=`, page/pageSize clamps, `/mine` and ADMIN email-exposure rules, public by-id read with 404 for unknown and malformed ids, PUT/DELETE, `409 EVENT_HAS_BOOKINGS`, IDOR 403s, a 401 sweep across every protected route, and a malformed id on `PUT`/`DELETE`/`add-seats` answering 404 without reaching the store. |
-| `tests/unit/eventService.test.ts` | 61 | Service rules without HTTP: create/update/delete, code normalisation and duplicates, ownership (IDOR), validation ordering, delete-with-bookings `409`, list/search filters including city, pagination, and a malformed id on update/remove/add-seats refused before `findById`. |
+| `tests/unit/requestLog.test.ts` | 9 | The log line's shape and its safety property: actor id and role but never the email, the domain `code` on a refusal at info, error level for 5xx, `unmatched` for a 404, sampling of only uneventful 2xx GETs (a slow read is never sampled), no body or `Authorization` in the line, a broken sink swallowed, and the app's real mount carrying a real response through with the route pattern intact. |
+| `tests/unit/httpCache.test.ts` | 10 | The cache key's normalisation — sorted parameter names, lower-cased scheme/host, dropped default port and trailing slash, `+`/`%20` unified, no parameter dropped, repeated values keep their order, distinct pages distinct — and `resolveHttpCache`'s precedence: injected cache, then `caches.default`, then `null` under node. |
+| `tests/unit/eventRoutes.test.ts` | 60 | The whole event HTTP surface: create 201/409/400/401/403, list and search filters, exact `?city=`, page/pageSize clamps, `/mine` and ADMIN email-exposure rules, public by-id read with 404 for unknown and malformed ids, PUT/DELETE, `409 EVENT_HAS_BOOKINGS`, IDOR 403s, a 401 sweep across every protected route, malformed ids on `PUT`/`DELETE`/`add-seats` answering 404 without reaching the store, the `Cache-Control` directive on every route (a refused write included), and the injected cache serving a repeated list or by-id read without touching the repository while `Authorization` and a refused read bypass it. |
+| `tests/unit/eventService.test.ts` | 64 | Service rules without HTTP: create/update/delete, code normalisation and duplicates, ownership (IDOR), validation ordering, delete-with-bookings `409`, list/search filters including city, pagination and clamping, the total-and-page read going out together with a second read only past the end, and a malformed id on update/remove/add-seats refused before `findById`. |
 | `tests/unit/eventValidation.test.ts` | 49 | Code shape and normalisation, future `startsAt`, https-only `imageUrl`, int4 ceilings including the ten-ticket price ceiling, partial-update semantics, city re-derivation. |
 | `tests/unit/eventFilter.test.ts` | 12 | The Prisma `where` builder: upcoming-only, `q` as the only OR over name/venue, exact city, inclusive date/price bounds, LIKE wildcard escaping, organizer scope. |
 | `tests/unit/eventRepository.test.ts` | 17 | Repository mapping, `23505`/`P2002` duplicate translation, both seat counters written together, add-seats as one statement, null on a vanished row. |
 | `tests/unit/eventCode.test.ts` | 16 | `trim -> uppercase`, 4-32 characters, case-only duplicates collapsing to one normalised code. |
 | `tests/unit/city.test.ts` | 5 | `deriveCity` from the last comma-separated segment, trimming, single-segment fallback, empty segment fallback, 80-character clamp. |
-| `tests/unit/bookingRoutes.test.ts` | 14 | Book: 201 with snapshotted price, 400 `TICKET_LIMIT` / `TICKET_INVALID_COUNT`, 409 `EVENT_NOT_BOOKABLE`, 401, budget keyed per user, 429 + `Retry-After`, an invalid count still charges one attempt. Cancel: 200, 409 `NOT_CANCELLABLE`, 401. `/me`: page envelope with the event. |
-| `tests/unit/bookingService.test.ts` | 12 | Book/cancel decisions, malformed ids answered 409 before the repository is read, validation before the write, unexpected failures not disguised as domain errors, `/me` page clamping. |
-| `tests/unit/bookingRepository.test.ts` | 10 | The booking and cancel CTEs are each one statement with the required predicates and bound values, no `$transaction`; null means "not bookable" / "not cancellable"; `/me` ordering and join mapping. |
-| `tests/unit/bookingValidation.test.ts` | 13 | Whole ticket counts, `>10` refused as `TICKET_LIMIT`, page defaults and clamps (pageSize max 48, page minimum 1). This file and `bookingRoutes.test.ts` are now the only places the ticket-limit rule is pinned; the uncalled `assertValidTicketCount` and its 23 specs were deleted in `dc9bf6e`. |
+| `tests/unit/bookingRoutes.test.ts` | 19 | Book: 201 with snapshotted price, 400 `TICKET_LIMIT` / `TICKET_INVALID_COUNT`, 409 `EVENT_NOT_BOOKABLE`, 401, budget keyed per user, 429 + `Retry-After`, an invalid count still charging one attempt. Idempotency: the replay's 201 and `Idempotent-Replay: true` with no booking call and no budget spent, a first keyed attempt charged and passed through, an absent key unchanged, a malformed key 400 `VALIDATION` after the charge, and the losing side of a `23505` race answering the winner's replay. Cancel: 200, 409 `NOT_CANCELLABLE`, 401. `/me`: page envelope with the event. |
+| `tests/unit/bookingService.test.ts` | 22 | Book/cancel decisions, malformed ids answered 409 before the repository is read, validation before the write, unexpected failures not disguised as domain errors, the replay returning the row the key already made (and only a unique violation becoming a replay), `/me` page clamping, and the total-and-page read going out together with a second read only past the end. |
+| `tests/unit/bookingRepository.test.ts` | 14 | The booking and cancel CTEs are each one statement with the required predicates and bound values, no `$transaction`; the idempotency key rides in the same INSERT and binds `null` when absent; the replay read is scoped to `(user_id, key)` and answers null when unseen; null means "not bookable" / "not cancellable"; `/me` ordering and join mapping. |
+| `tests/unit/bookingValidation.test.ts` | 18 | Whole ticket counts, `>10` refused as `TICKET_LIMIT`, the optional `Idempotency-Key` at 8 to 255 characters (both bounds, absent, and the refusal's `fields.idempotencyKey`), page defaults and clamps (pageSize max 48, page minimum 1). |
 | `tests/unit/errorMapping.test.ts` | 4 | Unexpected errors return a generic 500 and never echo the driver message; malformed JSON is 400 `VALIDATION`; oversized body is 413; an internal error carrying a 4xx status still answers 500. |
 | `tests/unit/geoRoutes.test.ts` | 5 | `/api/geo` is public, returns three nulls without visitor headers, reads CF city/region/country, is privately cacheable for 60 s, and never echoes the client IP. |
 | `tests/unit/visitorHeaders.test.ts` | 6 | The Worker's `request.cf` to `cf-ipcity`/`cf-region` forwarding: both, city only, no `cf`, blank fields, never overwrites an existing header, casing-insensitive preservation. |
@@ -253,10 +273,18 @@ Counts are the per-file numbers printed by Vitest in the run above.
 | Booking is limited per user, not per address | `apps/api/tests/unit/bookingRoutes.test.ts` | `spends the caller's own budget, not the address's`: `expect(bookLimiter.keys).toEqual(["user-1"])`. |
 | A refused booking attempt still spends budget | same file | `charges an attempt even when the ticket count is invalid`: the limiter is keyed for `tickets: 0`. |
 | The booking 429 carries `Retry-After: 60` and never reaches SQL | same file | `answers 429 RATE_LIMITED with Retry-After when the budget is spent`: status 429, header `"60"`, `bookCalls` length 0. |
+| A replay returns the booking the key already made, and moves no seats | `apps/api/tests/unit/bookingRoutes.test.ts` | `returns the booking the key already made, without booking or spending budget`: `201`, the original `id`, `idempotent-replay: "true"`, and `bookCalls` has length 0 — the seat-decrementing statement never runs, so no seat can move. The service-level twin is `returns the row the key already made, without running the statement again` in `bookingService.test.ts`. |
+| A replay spends no booking rate-limit budget | same file | in the same spec, `expect(bookLimiter.keys).toHaveLength(0)`; the control `passes a well-formed key through on a first attempt and charges it` asserts `bookLimiter.keys` is `["user-1"]` for a first attempt, and `answers 400 VALIDATION for a malformed key, after charging the attempt` asserts a malformed key is charged before its refusal. |
+| The losing side of an idempotency race is a replay, never a 500 | same file | `turns the losing side of a duplicate-key race into the winner's replay`: `replayMisses = 1` plus a crafted `23505` — `201` with the winner's row, `idempotent-replay: "true"`, one `book` call and two lookups. `bookingService.test.ts`'s `does not turn any other failure into a replay` keeps every non-unique error an error. |
+| A cache hit does not reach the repository | `apps/api/tests/unit/eventRoutes.test.ts` | `serves a repeated list read from the cache without touching the repository`: after the first read (`cache.putCalls === 1`), `count` and `page` are not called again, the body is identical, and `matchCalls === 2`. The by-id twin is `serves a repeated by-id read without another findById` (`events.findByIdCalls === 0`), and `treats a different parameter order as the same page` proves the normalised key. |
+| The cache is bypassed by `Authorization` and never stores a refusal | same file | `neither reads nor writes the cache for a request carrying a token` (`matchCalls` and `putCalls` both 0, response `private, no-store`) and `does not store a refused read` (a `404` with `putCalls === 0`). |
+| The total and the requested page go out together | `apps/api/tests/unit/eventService.test.ts`, `bookingService.test.ts` | `reads the total and the requested page at the same time` and `asks for a page once more only when it was past the end`; the bookings twins are `asks for the total and the page at the same time` and `asks for a second page only when the requested one was past the end`. Both pairs assert the page was requested before the count settled — sequential code cannot do that — and the clamp still lands on the last page. |
+| The request log cannot carry a body, a token or an email, and samples only the boring lines | `apps/api/tests/unit/requestLog.test.ts` | `cannot log a body or an authorization header, because it never reads them` (a request carrying all three logs none of them), `samples uneventful reads, and never samples a slow one`, `never samples a write or a refusal`, and `is mounted by the app and carries the real response through` (a real `401` names `route: "/api/auth/login"` and omits the credentials). |
 | An organizer cannot mutate another organizer's event (IDOR) | `apps/api/tests/unit/eventRoutes.test.ts` and `eventService.test.ts` | Routes: `gets 403 on update, add-seats and delete, and changes nothing` asserts `[403, 403, 403]`, three `FORBIDDEN` codes, the row byte-identical, and `updateCalls === 0` / `addSeatsCalls === 0`. Service: `refuses organizer B on organizer A's event with 403 and writes nothing`. |
 | Ownership is checked before body validation, so a stranger learns nothing | `apps/api/tests/unit/eventService.test.ts` | `checks ownership before it validates the body, so a stranger learns nothing`; the route equivalent is `is still refused when organizer B's request body is invalid`. |
 | A platform ADMIN may mutate an event it does not own | same files | Service: `lets a platform ADMIN mutate an event they do not own`; routes: `is allowed when the platform ADMIN acts on the same event`. |
 | Booking decrements and inserts atomically, with no oversell window | `apps/api/tests/unit/bookingRepository.test.ts` | `decrements and inserts in a single statement, with no transaction` (`expect(calls).toHaveLength(1)`) and `guards the decrement with the bookable event and the available seats` (the SQL text must contain `UPDATE events`, `seats_available = seats_available -`, `seats_available >=`, `starts_at >`, `INSERT INTO bookings`, `price_paise *`; the params must bind the event id, user id, ticket count and clock). The fake Prisma's `$transaction` throws, so reaching for one fails the test. |
+| The idempotency key rides in that same statement, so the index can refuse a replay | same file | `carries the idempotency key in the same insert, so the index can refuse a replay` and `binds null when the caller sent no key, so nulls never collide`; the replay read is pinned by `reads the booking the caller already made under this key` and `answers null when the key has never been seen`. |
 | Cancelling restores seats in the same statement | same file | `cancels and restores the seats in a single statement, with no transaction` and `puts the owner, the status and the start time inside that statement`. |
 | A second cancel is refused, not applied twice | same file plus `bookingRoutes.test.ts` | `answers null when nothing matched — already cancelled, started, or not yours`; the route answers `answers 409 NOT_CANCELLABLE when nothing matched`. |
 | The database refuses an oversell even if application code is wrong | `apps/api/prisma/migrations/20261211124000_init/migration.sql` (CHECK constraint), recorded verification in `decisions/phase-3-schema-and-migration.md` | `events_seats_sane` (`seats_available >= 0 AND seats_available <= seats_total`) rejected a manual oversell with SQLSTATE `23514`; this is a schema constraint, not a unit test. |
@@ -267,7 +295,6 @@ Counts are the per-file numbers printed by Vitest in the run above.
 | Registration refuses a malformed email; login does not | `apps/api/tests/unit/registration.test.ts`, `authRoutes.test.ts` | `refuses the malformed email "not-an-email" without creating an account` (six shapes, 400 `VALIDATION`, `fields.email`, `users.rows` empty) and `answers 400 VALIDATION with a field error for a malformed email`. The control `still answers 401 INVALID_CREDENTIALS for a malformed email` keeps login at its single refusal, and `still accepts an address with a plus tag and a multi-label domain` keeps the rule conservative. |
 | A driver error never leaks the connection string | `apps/api/tests/unit/errorMapping.test.ts` | `returns a generic 500 without leaking driver detail`; the thrown error embeds a fake `postgresql://` string and the body must not contain it. |
 | The UI distinguishes loading, empty, error, 403, 404 and 409 | web files in section 7 | `shows exactly six skeleton cards while loading and no spinner`, `shows the empty state and Clear filters returns to an unfiltered URL`, `shows the fixed list error without the driver message, and Retry refetches`, `says you don't manage this event on a 403` (three write paths), `treats a 404 as not found, with no retry`, `explains a booked event and leaves the row in place`, `re-renders a stale 409 inline and keeps the form usable`. |
-
 | The daily prune deletes only rate-limit windows, older than the cutoff, in one bound statement | `apps/api/tests/unit/rateLimitPrune.test.ts` | `deletes from one table in exactly one statement`, `prunes on window_start, with the cutoff bound as a parameter`, `returns the number of rows the statement deleted` — the table-name assertion is a regex over `FROM`/`JOIN`/`INTO`/`UPDATE`, so a second table in that statement fails the spec. |
 | An unknown email does the same password work as a wrong password, and answers identically | `apps/api/tests/unit/login.test.ts`, `authRoutes.test.ts` | `does one real password verification for an unknown email, exactly as for a wrong password` (one `verifyPassword` call, asserted as work rather than milliseconds) and `rejects an unknown email and a wrong password identically` (status, body and headers). The HTTP twin in `authRoutes.test.ts` pins that a malformed address at login is still `401`, never `400`. |
 | A crawler that does not run JavaScript still receives the real head, the sitemap and the card | `apps/web/tests/staticHead.test.ts`, `crawlerAssets.test.ts`, `ogImage.test.ts` | `carries the complete Open Graph card`, `writes a real description under 160 characters`, `lists the three public pages plus the nine real event pages`, `never lists a page that needs a session`, `is a real PNG, exactly 1200 by 630`. These read the built/served files, not a rendered DOM, which is the only claim that means anything to a non-JS crawler. |
@@ -287,16 +314,24 @@ distinguishes them:
    produced exactly one `201` and seven `409`; the independent verifier ran 24
    concurrent books against a two-seat event and granted exactly two).
 
-What is **not** present at commit `cb2481f` is an automated integration test that
+What is **not** present at commit `6b62370` is an automated integration test that
 performs those parallel requests. `apps/api/tests/` contains only `support/` and
-`unit/`; there is no `tests/integration` directory and no CI workflow file in the
-repository (`git ls-files` matches no `.github`, `workflow` or `integration`
-path). The policy that integration specs belong in CI is documented in
+`unit/`; there is no `tests/integration` directory, and the CI workflow that does
+exist (`.github/workflows/ci.yml`) is hermetic — it runs the suites, both type
+checks, the build and the docs link check, and opens no database socket. The policy
+that integration specs belong in CI is documented in
 `decisions/phase-3-schema-and-migration.md` and `docs/PLAN.md` D6, but the suite
 itself has not been committed. The same is true of the "double cancel" live
 sequence (`200` then `409` with seats restored once): it is recorded in
 `decisions/phase-6-bookings.md`, and its rule is unit-tested, but no committed
 test fires two HTTP calls.
+
+The two claims added by the scaling tranche carry the same kind of limit, stated
+where they are claimed: the cache hit is proven against an injected `HttpCache`,
+because node has no `caches.default`, and the Worker's real cache store is only
+observable in production; the request log is proven against its `write` seam, and
+whether the line reaches Workers Logs is a platform fact read back with
+`wrangler tail`.
 
 ## 9. Findings
 
@@ -307,58 +342,77 @@ the difference is explained rather than hidden.
 
 | Handoff claim | This run | Verdict |
 | --- | --- | --- |
-| 633 tests: 375 API + 258 web | 372 + 310 = 682 | **stale**: the API count moved −8 (23 deleted, 15 added) and the web count +52 for the SEO pass — §2.3 has the arithmetic |
-| 29 API test files, 25 web test files | 29 and 35 | **stale for web**: ten SEO spec files were added; the API file count is back to 29 because `tickets.test.ts` left and `rateLimitPrune.test.ts` arrived |
+| 633 tests: 375 API + 258 web | 427 + 312 = 739 | **stale**: the API count moved +52 (phase 11 and phase 12), the web count +54 for the SEO pass — §2.3 has the arithmetic |
+| 29 API test files, 25 web test files | 31 and 35 | **stale**: `requestLog.test.ts` and `httpCache.test.ts` arrived in phase 12, and ten SEO spec files in phase 11; the API count is 29 + 2 |
 | Both `tsc --noEmit` clean | both exited 0 with no diagnostics | correct |
-| Web JS ~415 kB (122 kB gzip) | 420.48 kB (123.69 kB gzip) | stale: the head, the meta module and the SEO copy added ~4 kB |
+| Web JS ~415 kB (122 kB gzip) | 420.46 kB (123.66 kB gzip) | stale: the head, the meta module and the SEO copy added ~5 kB |
 | CSS ~72 kB (14.5 kB gzip) | 72.19 kB (14.64 kB gzip) | consistent with the approximation |
 | Fonts 184 kB | 184,540 bytes across five `.woff2` files | correct |
 | Hero art 455 kB | `hero.png` is 455,205 bytes | correct |
-| Nine seeded events in four cities, one sold out | live `/api/events?pageSize=48` returned `meta.total = 9`, cities Jaipur 6 / Mumbai 1 / Bengaluru 1 / New Delhi 1, and `GP-FOUNDERS-TABLE` at `0/120` | correct |
+| Nine seeded events in four cities, one sold out | live `/api/events?pageSize=48` returned `meta.total = 9`, cities Jaipur 6 / Mumbai 1 / Bengaluru 1 / New Delhi 1, and `GP-FOUNDERS-TABLE` at `0/120`; the QA runs had left `GP-NEON-NIGHTS` at 237/240 and `GP-RAJASTHAN-DERBY` at 499/500 | correct |
 
 ### 9.2 Discrepancies and defects found
 
-1. **No integration suite — though CI now exists.** Phase 11 committed
-   `.github/workflows/ci.yml`, which runs the two suites, both typechecks, the
-   production build and the documentation link check on every pull request, and
-   `main` is protected behind it (`docs/CI.md`). What it does **not** run is
-   anything that touches a database: `apps/api/tests/` still contains only
-   `support/` and `unit/`, there is no `tests/integration` directory, and the
-   integration job described in D6 is not written. The unit evidence above is
-   real; the automated concurrency test still does not exist in this checkout,
-   and `docs/CI.md` records the secret and the job shape that would close it.
+1. **No integration suite, though CI is a real gate.** `.github/workflows/ci.yml`
+   runs the two suites, both typechecks, the production build and the documentation
+   link check on every pull request, and `main` is protected behind two required
+   checks (`docs/CI.md`). What it does **not** run is anything that touches a
+   database: `apps/api/tests/` still contains only `support/` and `unit/`, there is
+   no `tests/integration` directory, and the integration job described in D6 is not
+   written. The unit evidence above is real; the automated concurrency test still
+   does not exist in this checkout.
 2. **No coverage command.** D24 says CI "typecheck + lint + unit tests +
    coverage", but no package script produces coverage and no workflow consumes
    it. Not measured in this report.
 3. **Booking's literal 20-attempt budget is not counted by a local test.** The
    route tests prove the limiter is called per user, that a refusal is 429 with
-   `Retry-After`, and that an invalid count is charged; the number 20 is the
-   `BOOK_LIMIT` constant in `apps/api/src/app.ts`. The 20-then-21st behaviour is
-   recorded as a live verifier result in `decisions/phase-6-bookings.md`, not as
-   an in-repo test.
-4. **Two different gzip figures.** Vite reports 122.21 kB / 14.57 kB; `gzip -c`
-   on the same files reports 121,037 B / 14,493 B. Both are correct for their
-   compressor settings; the report uses Vite's because it comes from the build
-   command.
-5. **`AGENTS.md`'s status table is current again.** During the documentation pass
-   it still reported Phase 6 as "323 API tests" and Phase 8 as "120 web tests +
-   323 API = 443 total"; it has since been updated twice and now states 682 tests
-   — 372 API across 29 files, 310 web across 35. The only document still carrying
-   the old figures is `docs/HANDOFF.md` (§9.1), and that is deliberate: it is the
-   record of the state at the 2026-12-13 00:23 handoff, and it opens with a header
-   saying so and pointing here.
-6. **No flaky test was observed in this run.** All 53 files passed once, with no
+   `Retry-After`, that an invalid count is charged and that a replay is not; the
+   number 20 is the `BOOK_LIMIT` constant in `apps/api/src/app.ts`. The
+   20-then-21st behaviour is recorded as a live verifier result in
+   `decisions/phase-6-bookings.md`, not as an in-repo test.
+4. **The gzip figures now agree.** The previous version of this item quoted
+   122.21 kB / 14.57 kB and 121,037 B / 14,493 B while §4 quoted 123.66 kB /
+   122,499 B for the same files; the §4 numbers were the ones measured on this
+   machine, and this item was the stale copy. This run measures 123.66 kB
+   (122,499 B by `gzip -c`) and 14.64 kB (14,561 B), and §4 says the same.
+5. **Only the events router writes `Cache-Control`.** The summary of the change
+   says per-user and mutating routes answer `private, no-store`; that is true of
+   `GET /api/events/mine` and the four event writes, where the directive is set
+   before the auth guard. The booking and auth routes set no directive at all, and
+   the live probe in §5 shows `GET /api/bookings/me` with no `Cache-Control`. It is
+   not exploitable — a conforming shared cache must not reuse an authenticated
+   response (RFC 9111 §3.5), and `POST` is not cacheable without explicit
+   directives — but the header is weaker than the description suggests. This
+   report and `API.md` §2.5 describe what the code does, not the summary.
+6. **`s-maxage` disables `stale-while-revalidate`.** The public header advertises
+   both, but the effective TTL is 30 seconds: RFC 9111 gives `s-maxage`
+   proxy-revalidate semantics and Cloudflare's cache-control reference says it
+   disables the revalidation token, which the Workers Cache API ignores anyway.
+   The code records this beside the constant (`c0748aa`) rather than extending the
+   TTL on paper; `API.md` §2.5 tells a client to assume 30 seconds, not 90.
+7. **The replay is scoped to `(user, key)`, not to the event or the body.** The
+   lookup runs before the event id is read, so reusing a key on a different event
+   returns the booking that key already made. That is the correct idempotency
+   semantic for a key — one key names one operation — but a client that reuses a
+   key by accident gets a `201` for an operation it did not just ask for. `API.md`
+   §9.1 states it; a client that wants a second booking must send a second key.
+8. **Two charges a replay avoids, and two it does not.** A replay served by the
+   lookup spends no budget and runs no SQL. A malformed key is charged before its
+   `400`, and the losing side of a race has already paid its attempt before its
+   insert was refused. The distinction is asserted, not assumed: `bookLimiter.keys`
+   is empty in the replay spec, one key in the malformed-key spec, and one key on
+   each first attempt.
+9. **No flaky test was observed in this run.** All 66 files passed once, with no
    retries and no skipped tests. One green run cannot prove the absence of
    flakiness; the only timing-sensitive files are the jsdom component tests that
-   use fake timers or user-event (the run took 7.99 s for 258 web tests), and
-   none failed or warned.
+   use fake timers or user-event (12.20 s for 312 web tests), and none failed or
+   warned.
 
 ### 9.3 Closed by the phase-10 gap closure
 
-The fixes below are in `9fe0c2d..cb2481f`, green in this run, and **deployed** — first as
-`289248a1-78c3-45d4-becf-bd1440995611` on 2026-12-13 at 01:23 IST, and again as
-`758f840d-452a-4b25-b687-c9fb13f1d7a3` with the phase-11 build, so the live Worker answers the way
-this report says it does. Each claim was re-checked against the deployed Worker, not just the fakes:
+The fixes below are in `9fe0c2d..cb2481f` and green in this run; they were deployed then, and the
+current version `8e456fd8-c853-4e97-97e8-5d48083ff9cd` still carries them. Each claim was re-checked
+against the deployed Worker for this report, not just against the fakes:
 
 ```text
 $ curl -s -X PUT $BASE/api/events/not-a-uuid -H "authorization: Bearer $TOKEN" \
@@ -369,6 +423,9 @@ $ curl -s -X DELETE      $BASE/api/events/not-a-uuid -H "authorization: Bearer $
 $ curl -s -X POST        $BASE/api/events/not-a-uuid/add-seats -H "authorization: Bearer $TOKEN" \
        -H 'content-type: application/json' -d '{"seats":1}'
 404 {"error":{"code":"NOT_FOUND","message":"No such event."}}
+$ curl -s -X POST        $BASE/api/events/not-a-uuid/book -H "authorization: Bearer $TOKEN" \
+       -H 'content-type: application/json' -d '{"tickets":1}'
+409 {"error":{"code":"EVENT_NOT_BOOKABLE","message":"This event is not bookable."}}
 $ curl -s -X POST $BASE/api/auth/register -H 'content-type: application/json' \
        -d '{"email":"not-an-email","password":"Gatepass#2027"}'
 400 {"error":{"code":"VALIDATION","message":"Email is not valid.","fields":{"email":"is not a valid email"}}}
@@ -377,11 +434,10 @@ $ curl -s -X POST $BASE/api/auth/login -H 'content-type: application/json' \
 401 {"error":{"code":"INVALID_CREDENTIALS","message":"Invalid email or password."}}
 ```
 
-The last line matters as much as the fourth: login stays `401` and stays
+The last line matters as much as the fifth: login stays `401` and stays
 indistinguishable from a wrong password, which is what keeps the register-only
 check from becoming an account oracle. `GET /api/events/:id` still answers `404`
-for a malformed id, the catalogue still reads `meta.total = 9`, and a deep link
-still returns the SPA.
+for a malformed id and the catalogue still reads `meta.total = 9`.
 
 1. **A malformed id on the three event write routes was a 500.** `PUT`,
    `DELETE` and `add-seats` passed the raw `:id` to Postgres and the `uuid` cast
@@ -390,7 +446,8 @@ still returns the SPA.
    "No such event." the by-id read already used), tidied in `a061c83` into one
    shared `assertEventId`. Pinned in `9fe0c2d`: six specs, three naming their
    route, on `findByIdCalls === 0`. The bookings routes deliberately keep their
-   `409 NOT_CANCELLABLE` / `409 EVENT_NOT_BOOKABLE` for a malformed id.
+   `409 NOT_CANCELLABLE` / `409 EVENT_NOT_BOOKABLE` for a malformed id — the
+   booking statement above is the fresh confirmation.
 2. **Registration accepted any non-empty string as an email.** Fixed in
    `b3d7bfb`: `assertEmailFormat` runs after trim/lowercase on the
    account-creation path only, answering `400 VALIDATION` with
@@ -401,7 +458,7 @@ still returns the SPA.
    duplicated.** `dc9bf6e` deletes `assertValidTicketCount` — a second
    implementation of the booking rules that no route imported — together with
    `SEATS_INSUFFICIENT` and `EVENT_PAST`, and removes its 23 specs (390 → 367
-   API tests). `2ed2425` removes the unused `notImplemented()` and
+   API tests at that point). `2ed2425` removes the unused `notImplemented()` and
    `BookingQuery`. The live ticket-limit coverage remains in
    `bookingValidation.test.ts` and `bookingRoutes.test.ts` (§6).
 
@@ -420,9 +477,22 @@ code under test, and both files passed.
 | CI did not exist, so `main` was a convention rather than a gate | `.github/workflows/ci.yml` runs both suites, both typechecks, the production build and a documentation link check on every pull request; `main` requires those two checks, a PR, no force pushes and no deletion — including for the owner. | `feb6d7a` and `5f43edb`; `docs/CI.md` carries the exact `gh api` payload and the read-back command. The workflow's own run is the check's evidence (§CI run `49106567369` failed only because it caught an agent's in-flight red commit, which is what the check is for). |
 | The app told a crawler nothing | A real static `<head>` (title, description, canonical, Open Graph, Twitter card, `WebSite` JSON-LD), `robots.txt`, a twelve-URL `sitemap.xml`, a 1200×630 social card rendered from the design tokens, and per-route heads plus `Event` JSON-LD at runtime. | Ten red-first pairs from `a717c89` to `8a82b62`, then two refactors (`63f2e90`, `11caf96`). `docs/SEO.md` states the limitation honestly: social crawlers do not execute JavaScript, so an event link unfurls with the site-level card. |
 
-The one gap in this table that is still a gap: the **integration suite**. CI is now a real gate, but
-it is a hermetic gate — nothing in it opens a socket, which is both why it needs no secrets and why
-the parallel-booking claim still rests on the live probes in `decisions/phase-6-bookings.md`.
+### 9.5 Closed by the phase-12 scaling tranche
+
+The tranche is `320dc62..7410202`, merged as PR #5 (`6b62370`) and deployed as
+`8e456fd8-c853-4e97-97e8-5d48083ff9cd`. Each row is a gap that was real before the
+tranche closed it:
+
+| Gap | What closed it | Evidence |
+| --- | --- | --- |
+| A request left no structured trace, so a support reply had nothing to quote | One JSON line per request, mounted before the body parser: `ts`, `ray`, `method`, `route` pattern, `status`, `ms`, and `code`/`actor`/`role` when present. Only uneventful 2xx GETs under 500 ms are sampled; writes, refusals and slow reads always log. | `320dc62` (red) → `d7b527d` (green). `requestLog.test.ts` (9 specs) proves the shape and the exclusions, and `is mounted by the app and carries the real response through` proves the route pattern survives an error unwinding, which is why `mountRouter` records the mount. |
+| A public catalogue view cost two Neon round trips, every view | `caches.default` holds the three public reads under the normalised URL for 30 s; `Authorization` bypasses it, and the event writes and console are `private, no-store`. | `766fe1d`/`88edcac` (red) → `227c23e`/`772d52b` (green); `c0748aa` corrected the comment and the claim: `s-maxage` disables `stale-while-revalidate`, so the TTL is 30 s. Proved by the injected-cache specs in `eventRoutes.test.ts`; the deployed headers are quoted in §5. |
+| A retried booking could double-book | Optional `Idempotency-Key` (8–255 characters) with a nullable column and a unique `(user_id, idempotency_key)` index. The replay is a read of the row, answered `201` with `Idempotent-Replay: true` before the rate limiter; a race loser's `23505` is re-read as the replay. | `a80ac85` (red) → `7bca220` (green); the specs are §8's four idempotency rows. The malformed-key `400` was also observed on the deployed Worker: `{"error":{"code":"VALIDATION","message":"The Idempotency-Key header must be 8–255 characters.","fields":{"idempotencyKey":"must be 8–255 characters"}}}`. |
+| Every page paid count-then-fetch in series | The total and the requested page are asked for together, clamped on arrival; only a page past the end pays a second read. Meta and clamping are unchanged. | `df49689` (red) → `c98bffd` (green) for the catalogue; `32f7d18` (red) → `bfca496` (green) for `/api/bookings/me`; `7410202` corrected a route spec that had pinned the old read order. §8's "total and page together" row names the assertions. |
+
+The two limits that remain are the same two §8 states: there is still no committed
+integration suite, and the cache is still not exercised in node against a real
+`caches.default`.
 
 ## 10. Reproduction
 
@@ -434,8 +504,9 @@ npx tsc -p apps/api/tsconfig.json --noEmit
 npm test -w @gatepass/web
 npx tsc -p apps/web/tsconfig.json --noEmit
 npm run build -w @gatepass/web
+node scripts/check-docs-links.mjs
 curl -s https://gatepass.goutamkumar-sharmq.workers.dev/api/health
 git rev-parse --short HEAD
 find apps/api/tests -name '*.test.ts' | wc -l
-find apps/web/src \( -name '*.test.ts' -o -name '*.test.tsx' \) | wc -l
+find apps/web/src apps/web/tests \( -name '*.test.ts' -o -name '*.test.tsx' \) | wc -l
 ```
