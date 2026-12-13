@@ -61,6 +61,13 @@ export function resolveHttpCache(injected?: HttpCache): HttpCache | null {
  * uncacheable as the success it never became. Placed ahead of `authenticate` in
  * the chain for exactly that reason.
  */
+/**
+ * Why a public read was answered the way it was: `hit`, `miss`, `bypass` (a
+ * token was sent, so the cache was not consulted) or `off` (no Cache API in this
+ * runtime — node, or a host without functional cache operations).
+ */
+export const CACHE_STATUS_HEADER = "x-gatepass-cache";
+
 export function privateNoStore(
   _req: ExpressRequest,
   res: ExpressResponse,
@@ -131,7 +138,9 @@ export async function sendPublicJson(
   res.set("Cache-Control", PRIVATE_CACHE_CONTROL);
 
   if (req.header("authorization") !== undefined || req.method !== "GET") {
-    sendJson(res, 200, JSON.stringify(await produce()), PRIVATE_CACHE_CONTROL);
+    const payload = JSON.stringify(await produce());
+    res.set(CACHE_STATUS_HEADER, "bypass");
+    sendJson(res, 200, payload, PRIVATE_CACHE_CONTROL);
     return;
   }
 
@@ -140,6 +149,7 @@ export async function sendPublicJson(
   if (cache !== null) {
     const hit = await matchSafely(cache, key);
     if (hit !== undefined && hit !== null) {
+      res.set(CACHE_STATUS_HEADER, "hit");
       await replayJson(res, hit);
       return;
     }
@@ -151,6 +161,12 @@ export async function sendPublicJson(
     await putSafely(cache, key, jsonResponse(payload));
   }
 
+  // A hit and a miss are otherwise indistinguishable from outside, and the log
+  // line does not count queries yet. This is how the deployment's cache can be
+  // checked at all — and how its absence on a host without functional Cache API
+  // operations shows up as `off` rather than as a silent slowdown. Set before the
+  // body: a header written after `send` is a header the client never sees.
+  res.set(CACHE_STATUS_HEADER, cache === null ? "off" : "miss");
   sendJson(res, 200, payload, PUBLIC_CACHE_CONTROL);
 }
 
