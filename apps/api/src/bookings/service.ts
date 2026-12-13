@@ -66,8 +66,20 @@ export function createBookingService({ bookings, clock }: BookingServiceDeps): B
     },
 
     async mine(actor, query) {
-      const total = await bookings.countByUser(actor.id);
-      const page = clampPage(parseBookingQuery(query), total);
+      // Same shape as the catalogue's page (see events/service.ts): ask for the
+      // total and the requested page together, clamp when the answers arrive,
+      // and pay for a second read only when the request was past the end.
+      const request = parseBookingQuery(query);
+      const [total, asked] = await Promise.all([
+        bookings.countByUser(actor.id),
+        bookings.pageByUser(actor.id, pageWindow(request)),
+      ]);
+      const page = clampPage(request, total);
+
+      if (page.page === request.page || total === 0) {
+        return { data: asked, meta: { ...page, total } };
+      }
+
       const data = await bookings.pageByUser(actor.id, pageWindow(page));
 
       return { data, meta: { ...page, total } };
