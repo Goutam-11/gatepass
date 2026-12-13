@@ -19,6 +19,20 @@ const SALT_BYTES = 16;
 const KEY_BITS = 256;
 const HASH_BYTES = KEY_BITS / 8;
 
+/**
+ * A real record in this file's format that no password matches. Login verifies
+ * against it when the email is unknown, so both failure paths pay one PBKDF2
+ * derivation instead of only the wrong-password path doing the work.
+ *
+ * Generated once with `hashPassword` above from a random 32-byte plaintext that
+ * was discarded immediately; the plaintext is not recoverable from this record
+ * (or this repository) and is deliberately absent from this comment. It is a
+ * fixed constant rather than a per-request hash because minting randomness on
+ * every unknown-email login would add work without changing the cost.
+ */
+export const DUMMY_PASSWORD_HASH =
+  "pbkdf2$sha256$100000$wt1gkan+dsYchxhXb9GIQg==$S6qs9A8n4GjmJOQhPfygUgkC5W47D0F+9+eJcjKIEXw=";
+
 type PasswordRecord = {
   iterations: number;
   salt: Uint8Array;

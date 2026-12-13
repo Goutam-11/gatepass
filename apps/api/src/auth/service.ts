@@ -1,5 +1,5 @@
 import { DomainError } from "../lib/errors.js";
-import { hashPassword, verifyPassword } from "../lib/password.js";
+import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from "../lib/password.js";
 import { signAccessToken, type Role } from "../lib/tokens.js";
 import { assertEmailFormat, assertPasswordStrength, normalizeEmail } from "./credentials.js";
 import {
@@ -38,10 +38,14 @@ export function createAuthService({ users, secret }: AuthServiceDeps): AuthServi
 
     async login({ email, password }: LoginInput): Promise<AuthResult> {
       const user = await users.findByEmail(normalizeEmail(email));
-      const matches =
-        user !== null &&
-        typeof password === "string" &&
-        (await verifyPassword(password, user.passwordHash));
+      // One call site, one derivation per attempt: an unknown email verifies
+      // against a fixed dummy record so it costs the same PBKDF2 work as a
+      // wrong password. Without this the short-circuit leaks account existence
+      // through response time, the one signal the identical 401 does not cover.
+      // The response still depends only on the outcome, never on which record
+      // was verified.
+      const storedHash = user?.passwordHash ?? DUMMY_PASSWORD_HASH;
+      const matches = typeof password === "string" && (await verifyPassword(password, storedHash));
 
       if (user === null || !matches) {
         throw new DomainError("INVALID_CREDENTIALS", "Invalid email or password.", 401);
