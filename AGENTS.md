@@ -23,7 +23,7 @@ Public repo: `https://github.com/Goutam-11/gatepass` · Deployed API: `https://g
 | 11 Hardening (`decisions/phase-11-hardening.md`): CI gate, cron prune, login timing, SEO | **done** |
 | 12 Scaling tranche (`decisions/phase-12-scale-tranche.md`): request log, edge cache, idempotent booking, one-wait pages | **done** |
 
-**Final state: 739 tests green — 427 API across 31 files, 312 web across 35 files — both `tsc --noEmit` clean, CI green, `main` protected behind it.** The arithmetic for every change in that count is in [`docs/TEST-REPORT.md`](docs/TEST-REPORT.md); the last run, durations and build sizes are there too. This file, [`docs/PLAN.md`](docs/PLAN.md) and `decisions/*` are the engineering record.
+**Final state: 740 tests green — 428 API across 31 files, 312 web across 35 files — both `tsc --noEmit` clean, CI green, `main` protected behind it.** The arithmetic for every change in that count is in [`docs/TEST-REPORT.md`](docs/TEST-REPORT.md); the last run, durations and build sizes are there too. This file, [`docs/PLAN.md`](docs/PLAN.md) and `decisions/*` are the engineering record.
 
 ## Stack
 

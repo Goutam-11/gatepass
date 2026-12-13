@@ -387,9 +387,9 @@ and 103 commit messages carry an explicit `(red)` marker.
 
 | Suite | Tests | Files | Proves |
 | --- | --- | --- | --- |
-| API (`apps/api/tests/unit`) | 427 | 31 | auth, rate limits, ownership/IDOR, the booking CTE, cancellation, filters, pagination, error mapping |
+| API (`apps/api/tests/unit`) | 428 | 31 | auth, rate limits, ownership/IDOR, the booking CTE, cancellation, filters, pagination, error mapping |
 | Web (`apps/web/src/**/*.test.tsx`, `apps/web/tests`) | 312 | 35 | every screen state, URL-synced filters, dialog behaviour, the calendar, the console, a11y roles |
-| **Total** | **739** | **66** | both `tsc --noEmit` clean; build 420.48 kB JS (123.69 kB gzip) + 72.19 kB CSS (14.64 kB gzip) |
+| **Total** | **740** | **66** | both `tsc --noEmit` clean; build 420.48 kB JS (123.69 kB gzip) + 72.19 kB CSS (14.64 kB gzip) |
 
 The arithmetic, because a changing count should always be explainable: the API suite went
 375 → 367 in the gap closure (fifteen specs added, twenty-three deleted with the unreachable helper)
