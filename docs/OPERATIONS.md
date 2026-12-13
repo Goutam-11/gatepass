@@ -415,6 +415,20 @@ XDG_CONFIG_HOME="$PWD/.wrangler-home" npx wrangler tail --format json \
 The queries worth having: refusals by `code` (how many people hit a sold-out event?), 5xx by `route`,
 p99 by `route` from `ms`, and `actor` counts for the rate limiter's behaviour.
 
+**Is the cache working?** Every public read answers `x-gatepass-cache`: `hit`, `miss`, `bypass` (a token
+was sent, so the cache was not consulted) or `off` (no usable Cache API in this runtime). Cloudflare
+documents functional cache operations for Workers on custom domains and says nothing about `*.workers.dev`,
+so this was measured rather than assumed:
+
+```bash
+curl -sD- -o /dev/null 'https://gatepass.goutamkumar-sharmq.workers.dev/api/events?pageSize=2' \
+  | grep -i x-gatepass-cache      # miss the first time, hit after that, in that colo
+```
+
+The cache is per data centre, so a `miss` in a colo that has not seen the URL is expected; and client-side
+`time_total` from a distant or mobile network is dominated by the network, not the cache — on this machine
+a hit and a miss differ by too little to read from a stopwatch, which is exactly why the header exists.
+
 **What this does not do yet:** nothing watches these lines. There is no alert on a 5xx spike or a crawl
 failure, and no Logpush sink beyond Workers Logs — `decisions/phase-12-scale-tranche.md` lists both as
 next steps rather than pretending the log is monitoring.

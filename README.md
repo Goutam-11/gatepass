@@ -297,7 +297,9 @@ Browser ── HTTPS ──> Cloudflare Worker "gatepass"        (one origin, D2
   token cannot land in it. That is what makes a 409 countable instead of silent
   ([`docs/OPERATIONS.md`](docs/OPERATIONS.md#9a-reading-the-logs)).
 - **The catalogue is cached, the money is not.** Public reads answer `public, s-maxage=30` and are served
-  from the Worker's own cache on a hit; per-user reads and every write answer `private, no-store`, and a
+  from the Worker's own cache on a hit — and every public read says which happened in
+  `x-gatepass-cache: hit | miss | bypass | off`, so the claim is checkable rather than inferable; per-user
+  reads and every write answer `private, no-store`, and a
   request carrying `Authorization` bypasses the cache entirely. A list seat count may be 30 s old; a
   booking never is.
 - **The visual contract is a file.** [`DESIGN.md`](DESIGN.md) is the direction ("box office"),
