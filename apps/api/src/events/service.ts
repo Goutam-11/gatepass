@@ -187,9 +187,18 @@ function browse(
 }
 
 /**
- * Count first, then clamp, then fetch. A page past the end is a redirect to the
- * last page rather than an empty screen, and an empty result set still reports
- * page 1 so the meta object is always renderable.
+ * Asks for the total and the requested page at the same time, then clamps.
+ *
+ * The obvious shape — count, clamp, fetch — spends two round trips in series on
+ * a database that is a network hop away. Nothing about the clamp needs the count
+ * *before* the read: an out-of-range page comes back empty, and only then is it
+ * worth asking again for the last page. So the common request waits once, and
+ * the rare one (a page past the end) pays a second read rather than every
+ * request paying for the possibility.
+ *
+ * A page past the end is still a redirect to the last page rather than an empty
+ * screen, and an empty catalogue still reports page 1, so the meta object is
+ * always renderable.
  *
  * The reader is a parameter because the admin console's page carries one extra
  * joined field: the counting, clamping and overlap rules stay shared, and only
@@ -206,8 +215,14 @@ async function paginate(
   read: (query: EventQuery, window: PageWindow) => Promise<EventRecord[]> = (scoped, window) =>
     events.page(scoped, window),
 ): Promise<EventPageResult> {
-  const total = await events.count(query);
+  const [total, asked] = await Promise.all([events.count(query), read(query, pageWindow(request))]);
   const clamped = clampPage(request, total);
+
+  // In range, or nothing to clamp to: the first read is the answer.
+  if (clamped.page === request.page || total === 0) {
+    return { data: asked, meta: { ...clamped, total } };
+  }
+
   const data = await read(query, pageWindow(clamped));
 
   return { data, meta: { ...clamped, total } };

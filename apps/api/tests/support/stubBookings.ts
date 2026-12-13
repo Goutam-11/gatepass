@@ -39,14 +39,36 @@ export class StubBookingRepository implements BookingRepository {
   bookCalls: NewBooking[] = [];
   cancelCalls: { bookingId: string; userId: string; now: Date }[] = [];
   mineCalls: { userId: string; skip: number; take: number }[] = [];
+  replayCalls: { userId: string; key: string }[] = [];
 
   bookResult: BookingRecord | null = { ...SAMPLE_BOOKING };
   cancelResult: BookingRecord | null = { ...SAMPLE_BOOKING };
+  replayResult: BookingRecord | null = null;
   rows: BookingWithEvent[] = [{ ...SAMPLE_WITH_EVENT }];
+
+  /**
+   * The race lever: the first N lookups miss even though a row exists, so a
+   * test can make the pre-charge lookup lose to a concurrent writer.
+   */
+  replayMisses = 0;
+  /** The losing side of the unique index, as the driver raises it. */
+  bookError: unknown = null;
 
   async book(input: NewBooking): Promise<BookingRecord | null> {
     this.bookCalls.push(input);
+    if (this.bookError !== null) {
+      throw this.bookError;
+    }
     return this.bookResult;
+  }
+
+  async findByIdempotencyKey(userId: string, key: string): Promise<BookingRecord | null> {
+    this.replayCalls.push({ userId, key });
+    if (this.replayMisses > 0) {
+      this.replayMisses -= 1;
+      return null;
+    }
+    return this.replayResult === null ? null : { ...this.replayResult };
   }
 
   async cancel(bookingId: string, userId: string, now: Date): Promise<BookingRecord | null> {

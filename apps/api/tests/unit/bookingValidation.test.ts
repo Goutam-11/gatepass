@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { assertBookRequest, parseBookingQuery } from "../../src/bookings/validation.js";
+import {
+  assertBookRequest,
+  parseBookingQuery,
+  parseIdempotencyKey,
+} from "../../src/bookings/validation.js";
 import { DomainError } from "../../src/lib/errors.js";
 
 function domainErrorOf(run: () => unknown): DomainError {
@@ -46,6 +50,31 @@ describe("assertBookRequest", () => {
       code: "TICKET_LIMIT",
       status: 400,
       fields: { tickets: "must be <= 10" },
+    });
+  });
+});
+
+describe("parseIdempotencyKey", () => {
+  it("reads an absent header as no key", () => {
+    expect(parseIdempotencyKey(undefined)).toBeNull();
+  });
+
+  it("accepts a string of 8 to 255 characters unchanged", () => {
+    expect(parseIdempotencyKey("abcd1234")).toBe("abcd1234");
+    expect(parseIdempotencyKey("k".repeat(255))).toBe("k".repeat(255));
+  });
+
+  it.each([
+    ["an empty string", ""],
+    ["seven characters", "abcdefg"],
+    ["256 characters", "k".repeat(256)],
+  ])("rejects %s as VALIDATION with the field error", (_label, value) => {
+    const error = domainErrorOf(() => parseIdempotencyKey(value));
+
+    expect(error).toMatchObject({
+      code: "VALIDATION",
+      status: 400,
+      fields: { idempotencyKey: "must be 8–255 characters" },
     });
   });
 });
