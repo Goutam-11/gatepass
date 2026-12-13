@@ -3,6 +3,8 @@ import { Link, useParams } from "react-router";
 import { ApiError } from "../api/client";
 import { eventsApi } from "../api/gateway";
 import { ChevronLeftIcon } from "../components/icons";
+import { eventRouteMeta } from "../lib/eventSeo";
+import { useDocumentMeta } from "../lib/useDocumentMeta";
 import { BookingPanel } from "../features/event/BookingPanel";
 import { EventMain } from "../features/event/EventMain";
 import { EventPageSkeleton } from "../features/event/EventPageSkeleton";
@@ -25,6 +27,22 @@ export function EventPage() {
     enabled: typeof id === "string" && id.length > 0,
   });
 
+  const event = eventQuery.data;
+
+  // The detail page's head is the event's own facts. While the read is in
+  // flight there is nothing honest to say yet, so the title is neutral and the
+  // JSON-LD is absent; when it lands, the hook replaces both.
+  useDocumentMeta(
+    event === undefined
+      ? {
+          title: "Event · Gatepass",
+          description: "Event details, venue and tickets on Gatepass.",
+          path: `/events/${id ?? ""}`,
+          type: "website",
+        }
+      : eventRouteMeta(event, new Date()),
+  );
+
   if (eventQuery.isPending) {
     return <EventPageSkeleton />;
   }
@@ -39,8 +57,6 @@ export function EventPage() {
       <EventError onRetry={() => void eventQuery.refetch()} />
     );
   }
-
-  const event = eventQuery.data;
 
   return (
     <section className="page">
