@@ -74,6 +74,14 @@ In words:
   deliberate about, and to put back.
 - Force pushes and branch deletion are refused.
 
+### The first pull request through it
+
+`#1` (`chore/pr-template`, merged 2026-12-13 12:21 UTC) is the proof that the gate works end to end
+rather than in principle: both contexts reported on the PR path — `verify` in 54 s, `docs` in 18 s —
+the merge went through the protected branch, and `main` advanced by a merge commit. The run before
+the trigger change had only ever executed on `push`, which is exactly the case that would have let
+a merge-required context name go unverified until someone tried to merge.
+
 Read it back with:
 
 ```bash
