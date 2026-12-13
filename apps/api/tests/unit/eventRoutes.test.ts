@@ -14,6 +14,8 @@ const SECRET = "unit-test-secret-that-is-long-enough";
 const NOW = fixedClock("2026-12-11T12:00:00.000Z");
 
 type HttpResult = {
+  /** Why this answer was (or was not) served from the Worker cache. */
+  cache?: string | null;
   status: number;
   body: Record<string, unknown> | null;
   /** The directive the route chose; `null` when the route sets none. */
@@ -61,6 +63,7 @@ async function call(method: string, path: string, options: Call = {}): Promise<H
     status: response.status,
     body: text.length === 0 ? null : (JSON.parse(text) as Record<string, unknown>),
     cacheControl: response.headers.get("cache-control"),
+  cache: response.headers.get("x-gatepass-cache"),
   };
 }
 
@@ -871,6 +874,19 @@ describe("the Worker's own cache on the public reads", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("tells the operator whether the answer came from the cache", async () => {
+    cache.reset();
+
+    const miss = await call("GET", "/api/events", { base: cacheBaseUrl });
+    expect(miss.cache).toBe("miss");
+
+    const hit = await call("GET", "/api/events", { base: cacheBaseUrl });
+    expect(hit.cache).toBe("hit");
+
+    const bypass = await call("GET", "/api/events", { base: cacheBaseUrl, token: "a-token" });
+    expect(bypass.cache).toBe("bypass");
   });
 
   it("serves a repeated list read from the cache without touching the repository", async () => {
