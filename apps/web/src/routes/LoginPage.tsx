@@ -4,6 +4,7 @@ import { ApiError } from "../api/client";
 import { authApi } from "../api/gateway";
 import { useAuth } from "../auth/AuthContext";
 import { AlertIcon } from "../components/icons";
+import { useDocumentMeta } from "../lib/useDocumentMeta";
 import { safeReturnTo } from "../lib/returnTo";
 
 export function LoginPage() {
@@ -16,6 +17,13 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+
+  useDocumentMeta({
+    title: "Sign in · Gatepass",
+    description: "Sign in to book seats and see your tickets.",
+    path: "/login",
+    type: "website",
+  });
 
   if (session !== null) {
     return <Navigate to={returnTo} replace />;

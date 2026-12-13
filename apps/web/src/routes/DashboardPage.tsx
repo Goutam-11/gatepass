@@ -14,6 +14,7 @@ import { EventFilters } from "../features/dashboard/EventFilters";
 import { toApiFilters } from "../features/dashboard/filters";
 import { useDashboardFilters } from "../features/dashboard/useDashboardFilters";
 import { useEventCities } from "../features/dashboard/useEventCities";
+import { useDocumentMeta } from "../lib/useDocumentMeta";
 import { useGeo } from "../lib/useGeo";
 
 export function DashboardPage() {
@@ -41,6 +42,16 @@ export function DashboardPage() {
   const { session } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+
+  // `/` is the sitemap's front door. The filters live in the query string and
+  // never in the canonical: one catalogue, one indexable URL.
+  useDocumentMeta({
+    title: "Events in Jaipur, Mumbai, Bengaluru and New Delhi · Gatepass",
+    description:
+      "Browse nine upcoming events in four cities — concerts, conferences, sport, theatre and food. Prices in INR, seats held instantly, free cancellation.",
+    path: "/",
+    type: "website",
+  });
 
   const apiFilters = toApiFilters(filters);
   const eventsQuery = useQuery({

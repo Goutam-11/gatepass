@@ -4,6 +4,7 @@ import { ApiError } from "../api/client";
 import { authApi } from "../api/gateway";
 import { useAuth } from "../auth/AuthContext";
 import { AlertIcon } from "../components/icons";
+import { useDocumentMeta } from "../lib/useDocumentMeta";
 import { safeReturnTo } from "../lib/returnTo";
 
 export function RegisterPage() {
@@ -16,6 +17,13 @@ export function RegisterPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+
+  useDocumentMeta({
+    title: "Create your account · Gatepass",
+    description: "Book seats in seconds. Organizers can publish events after signing up.",
+    path: "/register",
+    type: "website",
+  });
 
   if (session !== null) {
     return <Navigate to={returnTo} replace />;
